@@ -2,8 +2,8 @@
 local fs = require("@lune/fs")
 local lua = require("@lune/luau")
 local serde = require("@lune/serde")
-local C = require("../src/Shared/Config")
-local profile = require("../src/Server/Profile")
+local C = require("../../src/Shared/Config")
+local profile = require("../../src/Server/Economy/Profile")
 local db = {}
 local records = {}
 local counter = 0
@@ -54,7 +54,7 @@ end
 env.warn = function(msg)
 	assert(msg == "Profile transaction failed")
 end
-local S = lua.load(fs.readFile("src/Server/Store.luau"), { environment = env, injectGlobals = true })()
+local S = lua.load(fs.readFile("src/Server/Economy/Store.luau"), { environment = env, injectGlobals = true })()
 local user = { UserId = 52 }
 local a = S.load(user)
 assert(a and not S.load(user))

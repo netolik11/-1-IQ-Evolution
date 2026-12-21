@@ -8,3 +8,5 @@ blablabla
 Скачайте файл `IQ-Escape-Campus.rbxl`, откройте его в Roblox Studio и нажмите F5.
 
 ![Площадь кампуса в Blender](Campus-0001.png)
+
+[Карта четырёх ролей](IQ3/AGENTS.md) · [Настройки Codex](IQ3/SKILLS-IQ3.md) · [Сборка и тесты](IQ3/README.md)

@@ -1,6 +1,6 @@
 local C = require("../src/Shared/Config")
-local P = require("../src/Server/Profile")(C)
-local Q = require("../src/Server/Questions")
+local P = require("../src/Server/Economy/Profile")(C)
+local Q = require("../src/Server/Gameplay/Questions")
 local E = require("../src/Server/Engine")(C, Q)
 local function new()
 	return { d = P.new(), eggs = true }

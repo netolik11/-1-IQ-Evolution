@@ -2,10 +2,10 @@ local RS = game:GetService("ReplicatedStorage")
 local players = game:GetService("Players")
 local physics = game:GetService("PhysicsService")
 local C = require(RS.Shared.Config)
-local A = require(RS.Shared.Art)
-local E = require(script.Parent.Engine)(C, require(script.Parent.Questions))
-local store = require(script.Parent.Store)
-local map = require(script.Parent.World)()
+local A = require(RS.Shared.Assets.Art)
+local E = require(script.Parent.Engine)(C, require(script.Parent.Gameplay.Questions))
+local store = require(script.Parent.Economy.Store)
+local map = require(script.Parent.World.World)()
 local sessions, loading = {}, {}
 local shutting = false
 -- One collision group per wall and per stage. Players at different stages

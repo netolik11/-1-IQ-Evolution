@@ -1,5 +1,5 @@
 -- Independent arithmetic and general knowledge oracle, limited to generated prompts.
-local gen = require("../src/Server/Questions")
+local gen = require("../../src/Server/Gameplay/Questions")
 local facts = {
 	{ "hexagon", 6 },
 	{ "Right angle", 90 },

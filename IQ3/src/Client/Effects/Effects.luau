@@ -1,7 +1,7 @@
 local RS = game.ReplicatedStorage
 local C = require(RS.Shared.Config)
-local A = require(RS.Shared.Art)
-local U = require(script.Parent.UI)
+local A = require(RS.Shared.Assets.Art)
+local U = require(script.Parent.Parent.UI.UI)
 local players = game.Players
 local me = players.LocalPlayer
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles

@@ -1,5 +1,5 @@
 local U = require(script.Parent.UI)
-local A = require(game.ReplicatedStorage.Shared.Art)
+local A = require(game.ReplicatedStorage.Shared.Assets.Art)
 local C = require(game.ReplicatedStorage.Shared.Config)
 local L, B = U.label, U.button
 local colors = { "7183A8", "28C988", "47CFFF", "CA89FF", "FFD65A" }

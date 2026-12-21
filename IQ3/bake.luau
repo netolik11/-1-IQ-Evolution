@@ -80,10 +80,18 @@ local client = checkData:GetService("StarterPlayer").StarterPlayerScripts.Campus
 local server = checkData:GetService("ServerScriptService").Campus
 local shared = checkData:GetService("ReplicatedStorage").Shared
 assert(not client.Bootstrap.Disabled and not server.Bootstrap.Disabled)
-for path, folder in { Client = client, Server = server, Shared = shared } do
-	for _, file in fs.readDir("src/" .. path) do
-		local obj = folder[file:match("^[^.]+")]
-		assert(obj.Source == fs.readFile("src/" .. path .. "/" .. file), file)
+local function verifySources(path, folder)
+	for _, file in fs.readDir(path) do
+		local fullPath = path .. "/" .. file
+		if fs.isDir(fullPath) then
+			verifySources(fullPath, assert(folder:FindFirstChild(file), fullPath))
+		elseif file:match("%.luau$") then
+			local obj = assert(folder:FindFirstChild(file:match("^[^.]+")), fullPath)
+			assert(obj.Source == fs.readFile(fullPath), fullPath)
+		end
 	end
+end
+for path, folder in { Client = client, Server = server, Shared = shared } do
+	verifySources("src/" .. path, folder)
 end
 print("Embedded sources verified")

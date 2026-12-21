@@ -19,7 +19,7 @@ rb.implementMethod("Model", "PivotTo", function(m, cf)
 		end
 	end
 end)
-local A = lua.load(rs.Shared.Art.Source, { environment = env, injectGlobals = true })()
+local A = lua.load(rs.Shared.Assets.Art.Source, { environment = env, injectGlobals = true })()
 for _, rig in { "R6", "R15" } do
 	local avatar = A.model(nil, rig)
 	local hand = A.part(

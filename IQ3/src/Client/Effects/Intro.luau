@@ -1,6 +1,6 @@
-local U = require(script.Parent.UI)
+local U = require(script.Parent.Parent.UI.UI)
 local C = require(game.ReplicatedStorage.Shared.Config)
-local A = require(game.ReplicatedStorage.Shared.Art)
+local A = require(game.ReplicatedStorage.Shared.Assets.Art)
 local P = game.Players.LocalPlayer
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 return function(done)

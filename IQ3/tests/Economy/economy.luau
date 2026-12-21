@@ -1,4 +1,4 @@
-local C = require("../src/Shared/Config")
+local C = require("../../src/Shared/Config")
 math.randomseed(806)
 local function simulate(cps, seconds, accuracy, pause)
 	local d = { skin = 1, pets = {}, r = 0, iq = 0 }

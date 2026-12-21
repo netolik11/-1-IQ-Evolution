@@ -1,0 +1,4 @@
+- [nonlooped/roblox-suite](https://github.com/nonlooped/roblox-suite/tree/dd9a1daa24519385a028c28784d264f1e92bd10a/) — roblox-datastores roblox-gamepasses roblox-networking roblox-user-interfaces
+- [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman/tree/c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97/skills/) — caveman
+- [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills/tree/43d0e1faa2c671b07264cfd5e2406d6f5745eba5/plugins/obsidian/skills/) — obsidian-cli obsidian-markdown obsidian-bases
+- [figma/mcp-server-guide](https://github.com/figma/mcp-server-guide/tree/e72fb1f3551281c6e044c1fc6fcdb7e70317ff1e/skills/) — figma-spec figma-generate-design figma-use figma-design-to-code

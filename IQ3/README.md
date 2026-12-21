@@ -34,23 +34,23 @@ ReplicatedStorage
   Library                        Folder from assets/Library.rbxm
   Shared                         Folder ← src/Shared
     Config                       ModuleScript, tuning, formatting and formulas
-    Art                          ModuleScript, models, signs, pets and outfits
+    Assets/Art                          ModuleScript, models, signs, pets and outfits
 ServerScriptService
   Campus                         Folder ← src/Server
     Bootstrap                    Script, players, movement, remotes and scoreboards
     Engine                       ModuleScript, synchronous gameplay decisions
-    Questions                    ModuleScript, procedural prompts and answer keys
-    Profile                      ModuleScript, schema v2 and migration
-    Store                        ModuleScript, session leases and DataStore writes
-    World                        ModuleScript, lighting and map lookup
+    Gameplay/Questions                    ModuleScript, procedural prompts and answer keys
+    Economy/Profile                      ModuleScript, schema v2 and migration
+    Economy/Store                        ModuleScript, session leases and DataStore writes
+    World/World                        ModuleScript, lighting and map lookup
 StarterPlayer
   StarterPlayerScripts
     Campus                       Folder ← src/Client
       Bootstrap                  LocalScript, HUD, tutorial, input and board dialogs
-      UI                         ModuleScript, components, audio and feedback
-      Menus                      ModuleScript, economy, settings and rewards
-      Effects                    ModuleScript, local animation and companions
-      Intro                      ModuleScript, local classroom and camera
+      UI/UI                         ModuleScript, components, audio and feedback
+      UI/Menus                      ModuleScript, economy, settings and rewards
+      Effects/Effects                    ModuleScript, local animation and companions
+      Effects/Intro                      ModuleScript, local classroom and camera
 Workspace
   Map                            Model, from assets/Map.rbxm
     Gate1 … Gate15               Part, per-stage collisions
@@ -65,7 +65,7 @@ Workspace
     peak / lifetime / r / correct / best   Part, current-server rankings
 ```
 
-Bootstrap on the server loads Config, Art, Store, Engine and Questions, applying lighting to the baked campus. Store uses Profile and Config. Engine receives Config and Questions, while Profile receives Config. Art clones models from Library. The client bootstrap loads all client modules, Art and Config. Menus and Effects use UI, Config and Art. Intro uses UI and Art. UI creates PlayerGui → HonorRoll at runtime. ServerStorage and StarterGui require no manual inserts.
+Bootstrap on the server loads Config, Art, Store, Engine, World and Questions, applying lighting to the baked campus. Store uses Profile and Config. Engine receives Config and Questions, while Profile receives Config. Art clones models from Library. The client bootstrap loads all client modules, Art and Config. Menus and Effects use UI, Config and Art. Intro uses UI, Config and Art. UI creates PlayerGui → HonorRoll at runtime. ServerStorage and StarterGui require no manual inserts.
 
 ## Rebuild from source
 
@@ -75,10 +75,10 @@ From the extracted source directory use Rojo 7.5.1 and Lune 0.11.2. The test sui
 rojo build -o base.rbxlx
 lune run bake
 luau tests/spec.luau
-luau tests/questions.luau
-lune run tests/save
-lune run tests/models
-luau tests/economy.luau
+luau tests/Gameplay/questions.luau
+lune run tests/Economy/save
+lune run tests/World/models
+luau tests/Economy/economy.luau
 ```
 
 The second command writes IQ-Escape-Campus.rbxl **one directory above** the source directory. It reloads the place and checks the model layout and embedded scripts. Both .rbxm assets are included. No Blender installation is needed to build from those assets.
