@@ -1,0 +1,89 @@
+local fs = require("@lune/fs")
+local rb = require("@lune/roblox")
+local lua = require("@lune/luau")
+local data = rb.deserializePlace(fs.readFile("base.rbxlx"))
+local env = { game = data, workspace = data:GetService("Workspace") }
+data:GetService("Lighting")
+for k, v in rb do
+	env[k] = v
+end
+local function module(path)
+	return lua.load(fs.readFile("src/" .. path .. ".luau"), { environment = env, injectGlobals = true })()
+end
+local C = module("Shared/Config")
+local map = env.workspace.Map
+local lib = data:GetService("ReplicatedStorage").Library
+assert(lib.StudyBook.PrimaryPart.Name == "Spine")
+assert(lib.MsGreen.PrimaryPart.Name == "Jacket")
+for i = 1, 15 do
+	assert(lib["Pet" .. i].PrimaryPart)
+end
+for i = 1, 10 do
+	assert(lib["Look" .. i].Torso and map["Look" .. i])
+end
+for i = 1, 3 do
+	assert(lib["Egg" .. i].Shell and map["Egg" .. i])
+end
+assert(lib.Classroom.Faculty1.Arm and lib.Atlas.Pages)
+for i = 2, 10 do
+	assert(lib["Uniform" .. i].Jacket)
+end
+for _, station in { "Skins", "Pets", "Rebirth", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
+	assert(map[station])
+end
+for _, part in lib.StudyBook:GetChildren() do
+	assert(not part.CanCollide)
+end
+assert(map.SpawnLocation.CFrame.LookVector.Z < -0.99)
+assert(map["Honor stands"] and map.Hatchery and map["Graduation arch"])
+local function check(world)
+	assert(world.MsGreen.Head and world.MsGreen.Jacket and world.MsGreen.Bridge)
+	for _, side in { -1, 1 } do
+		local wall = world["SideWall" .. side]
+		assert(wall.CanCollide and wall.Size.Y >= 24)
+	end
+	for i in C.boards do
+		local gate = world["Gate" .. i]
+		local pad = world["Cash" .. i]
+		local x, z = C.pad(i)
+		assert(gate.CanCollide and gate.Size.X >= 52 and gate.Size.Y >= 24)
+		assert(pad.CanCollide and (pad.CFrame.Position - rb.Vector3.new(x, 0.26, z)).Magnitude < 0.01)
+		assert(math.abs(gate.CFrame.Position.Z - C.boardZ(i)) < 0.01)
+		for _, delta in { -2, 2 } do
+			local t = (C.boardZ(i) + delta - C.schoolZ - 1) / (4 - C.schoolZ - 1)
+			assert(C.flightHeight(t, 2) > gate.CFrame.Position.Y + gate.Size.Y / 2 + 3, "Flight clearance " .. i)
+		end
+		assert(world["Board" .. i].Face.SurfaceGui.TextLabel.Text ~= "")
+	end
+	for i in C.zones do
+		local p = world["Zone" .. i].CFrame.Position
+		assert(C.zone(p.X, 3, p.Z) == i and world["Target" .. i])
+	end
+	assert(world:FindFirstChildOfClass("SpawnLocation"))
+	assert((world.SpawnLocation.CFrame.Position - rb.Vector3.new(0, 0.18, 4)).Magnitude < 0.01)
+	local center = world.SpawnLocation.CFrame.Position
+	assert(world["Compass court"].Seal)
+	assert((world["Compass court"].Seal.CFrame.Position - center).Magnitude < 0.11)
+	print("Campus descendants", #world:GetDescendants())
+end
+check(map)
+for _, l in map:GetDescendants() do
+	if l:IsA("TextLabel") then
+		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
+	end
+end
+local out = rb.serializePlace(data)
+check(rb.deserializePlace(out):GetService("Workspace").Map)
+fs.writeFile("../IQ-Escape-Campus.rbxl", out)
+local checkData = rb.deserializePlace(fs.readFile("../IQ-Escape-Campus.rbxl"))
+local client = checkData:GetService("StarterPlayer").StarterPlayerScripts.Campus
+local server = checkData:GetService("ServerScriptService").Campus
+local shared = checkData:GetService("ReplicatedStorage").Shared
+assert(not client.Bootstrap.Disabled and not server.Bootstrap.Disabled)
+for path, folder in { Client = client, Server = server, Shared = shared } do
+	for _, file in fs.readDir("src/" .. path) do
+		local obj = folder[file:match("^[^.]+")]
+		assert(obj.Source == fs.readFile("src/" .. path .. "/" .. file), file)
+	end
+end
+print("Embedded sources verified")

@@ -1,0 +1,41 @@
+{
+  "name": "IQ Escape Simulator",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "Map": {
+        "$path": "assets/Map.rbxm"
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/Shared"
+      },
+      "Action": {
+        "$className": "RemoteEvent"
+      },
+      "Feed": {
+        "$className": "RemoteEvent"
+      },
+      "Library": {
+        "$path": "assets/Library.rbxm"
+      }
+    },
+    "ServerScriptService": {
+      "Campus": {
+        "$path": "src/Server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Campus": {
+          "$path": "src/Client"
+        }
+      }
+    }
+  }
+}

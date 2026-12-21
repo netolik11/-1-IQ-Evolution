@@ -1,0 +1,104 @@
+return function(C)
+	local P = {}
+	function P.new()
+		return {
+			version = 2,
+			iq = 0,
+			peak = 0,
+			wins = 0,
+			lifetime = 0,
+			r = 0,
+			skin = 1,
+			owned = { true },
+			pets = {},
+			serial = 0,
+			best = 0,
+			correct = 0,
+			step = 1,
+			intro = false,
+			settings = { Music = 2, Sound = 3, Reduced = false, Shake = true, Hide = false },
+			badges = {},
+			day = -1,
+			streak = 0,
+			date = -1,
+			progress = { 0, 0, 0, 0, 0 },
+			claimed = {},
+			pending = 0,
+			index = 1,
+			scale = 1,
+		}
+	end
+	local function integer(n, max)
+		assert(type(n) == "number" and n >= 0 and n <= max and n % 1 == 0, "Invalid number")
+	end
+	local function flags(t, max)
+		for k, v in t do
+			integer(tonumber(k), max)
+			assert(v == true)
+		end
+	end
+	function P.read(d)
+		if d == nil then
+			return P.new()
+		end
+		assert(type(d) == "table")
+		if d.version == 1 then
+			-- v1 used the same economy with no daily quests
+			d.scale = 1
+			d.date = -1
+			d.progress = { 0, 0, 0, 0, 0 }
+			d.claimed = {}
+			d.version = 2
+		end
+		assert(d.version == 2)
+		for k, v in P.new() do
+			assert(type(d[k]) == type(v), k)
+		end
+		for _, k in { "wins", "lifetime", "serial", "correct", "pending", "streak" } do
+			integer(d[k], 9e15)
+		end
+		for _, k in { "iq", "peak" } do
+			assert(d[k] >= 0 and d[k] <= 8e10)
+		end
+		integer(d.scale, 8000000)
+		assert(d.scale >= 1)
+		integer(d.index, #C.boards + 1)
+		assert(d.index > 0)
+		integer(d.best, #C.boards)
+		integer(d.r, #C.needs)
+		integer(d.step, 7)
+		integer(d.skin, #C.skins)
+		assert(d.owned[d.skin] and d.owned[1])
+		for k, v in d.owned do
+			integer(k, #C.skins)
+			assert(type(v) == "boolean")
+		end
+		flags(d.badges, #C.badges)
+		flags(d.claimed, #C.quests)
+		integer(d.day + 1, 9e15)
+		integer(d.date + 1, 9e15)
+		for i = 1, #C.quests do
+			assert(d.progress[i] >= 0 and d.progress[i] < 1e16)
+		end
+		local seen, on = {}, 0
+		assert(#d.pets <= C.capacity)
+		for _, p in d.pets do
+			integer(p.id, d.serial)
+			integer(p.kind, #C.pets)
+			assert(p.kind > 0 and p.id > 0 and not seen[p.id] and type(p.on) == "boolean" and type(p.lock) == "boolean")
+			seen[p.id] = true
+			if p.on then
+				on += 1
+			end
+		end
+		assert(on <= C.slots)
+		for k, v in P.new().settings do
+			assert(type(d.settings[k]) == type(v))
+			if type(v) == "number" then
+				integer(d.settings[k], 4)
+			end
+		end
+		return d
+	end
+	return P
+end

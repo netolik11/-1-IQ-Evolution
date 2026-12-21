@@ -1,0 +1,98 @@
+-- Run from project root with Lune. Mock the service boundary and round-trip through JSON.
+local fs = require("@lune/fs")
+local lua = require("@lune/luau")
+local serde = require("@lune/serde")
+local C = require("../src/Shared/Config")
+local profile = require("../src/Server/Profile")
+local db = {}
+local records = {}
+local counter = 0
+function db:GetDataStore()
+	return self
+end
+function db:GetRequestBudgetForRequestType()
+	return 100
+end
+function db:IsStudio()
+	return false
+end
+function db:GenerateGUID()
+	counter += 1
+	return "lease" .. counter
+end
+function db:UpdateAsync(k, transform)
+	if self.offline then
+		error("Offline")
+	end
+	local nextRow = transform(records[k] and serde.decode("json", records[k]))
+	if nextRow then
+		records[k] = serde.encode("json", nextRow)
+	end
+	return nextRow
+end
+local env = {
+	game = {
+		GetService = function()
+			return db
+		end,
+		ReplicatedStorage = { Shared = { Config = C } },
+	},
+	script = { Parent = { Profile = profile } },
+	require = function(v)
+		return v
+	end,
+	task = {
+		wait = function()
+			error("unexpected yield")
+		end,
+	},
+	Enum = { DataStoreRequestType = { UpdateAsync = "update" } },
+}
+env.task.wait = function(t)
+	assert(t >= 1)
+end
+env.warn = function(msg)
+	assert(msg == "Profile transaction failed")
+end
+local S = lua.load(fs.readFile("src/Server/Store.luau"), { environment = env, injectGlobals = true })()
+local user = { UserId = 52 }
+local a = S.load(user)
+assert(a and not S.load(user))
+a.d.iq = 5.25
+a.d.intro = true
+a.d.pending = 3
+a.d.index = 3
+a.challenge = {
+	index = 3,
+	text = "Which is a star?",
+	options = { "Sun", "Mars", "Moon", "Earth" },
+	key = 1,
+	subject = "Science",
+	level = 1,
+}
+a.d.badges["1"] = true
+a.d.owned = { true, false, true }
+a.d.skin = 3
+assert(S.save(a, false))
+local before = records.student_52
+db.offline = true
+assert(not S.load(user))
+assert(not S.save(a, false))
+assert(records.student_52 == before)
+db.offline = false
+assert(S.save(a, true))
+local b = S.load(user)
+assert(b.challenge.key == 1 and b.challenge.options[1] == "Sun")
+assert(b.d.iq == 5.25 and b.d.pending == 3 and b.d.index == 3 and b.d.skin == 3 and b.d.intro and b.d.badges["1"])
+local row = serde.decode("json", records.student_52)
+row.expires = 1
+records.student_52 = serde.encode("json", row)
+local c = S.load(user)
+assert(c and not S.save(b, true))
+assert(S.save(c, true))
+row.data.version = 999
+row.owner = nil
+records.student_52 = serde.encode("json", row)
+local corrupt = records.student_52
+assert(not S.load(user) and records.student_52 == corrupt)
+print("Mock store passed: JSON rejoin, lease exclusion, outage, expiry, stale write rejection and future schema")

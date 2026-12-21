@@ -1,0 +1,270 @@
+-- Pure synchronous transitions. Only the adapter supplies position, time and policy.
+return function(C, question)
+	local E = {}
+	local function grant(d, n)
+		d.wins += n
+		d.lifetime += n
+		d.progress[5] += n
+	end
+	local function collect(d)
+		local n = d.pending
+		grant(d, n)
+		d.pending = 0
+		d.index = 1
+		d.scale = 1
+		if n > 0 then
+			d.step = math.max(6, d.step)
+		end
+		return n
+	end
+	local function ask(s)
+		local b = s.b
+		s.seq = (s.seq or 0) + 1
+		b.id = s.seq
+		s.history = s.history or {}
+		if not s.challenge then
+			local level = C.level(s.d)
+			local prompt, answers, key, _, subject = question(level, s.history, s.d.index)
+			s.challenge = {
+				text = prompt,
+				options = answers,
+				key = key,
+				subject = subject or "Math",
+				level = level,
+				index = s.d.index,
+			}
+		end
+		local q = s.challenge
+		b.text, b.options, s.key, b.subject, b.level = q.text, q.options, q.key, q.subject, q.level
+	end
+	function E.tick(s, t, day)
+		local d = s.d
+		local changed = false
+		if day > d.date then
+			d.date = day
+			d.claimed = {}
+			d.progress = { 0, 0, 0, 0, 0 }
+			changed = true
+		end
+		if s.b and t >= s.b.finish then
+			local hp = s.b.hp
+			s.b = nil
+			if not C.keepPending then
+				s.challenge = nil
+				d.pending = 0
+				d.index = 1
+				d.scale = 1
+			end
+			return "Timeout", hp
+		end
+		if changed then
+			return "Update"
+		end
+		return nil
+	end
+	local function act(s, a, x, y, t, zone, near)
+		local d = s.d
+		if a == "Sync" then
+			return "Update"
+		end
+		if a == "Intro" then
+			d.intro = true
+			return "Update"
+		end
+		if a == "Exit" then
+			s.b = nil
+			return "Return"
+		end
+		if a == "Answer" then
+			local b = s.b
+			if not b or b.id ~= x or t < b.ready or y < 1 or y > 4 then
+				return
+			end
+			local k = s.key
+			local was = b.options[k]
+			if k ~= y then
+				ask(s)
+				b.ready = t + 0.82
+				return "Miss", was
+			end
+			s.challenge = nil
+			b.hp = math.max(0, math.round((b.hp - d.iq) * 1e5) / 1e5)
+			d.correct += 1
+			d.progress[2] += 1
+			if b.hp > 0 then
+				ask(s)
+				b.ready = t + 0.16
+				return "Hit", d.iq
+			end
+			s.b = nil
+			local i = d.index
+			d.pending += C.board(d)[2]
+			d.best = math.max(i, d.best)
+			d.progress[3] += 1
+			d.step = math.max(d.step, 5)
+			d.index += 1
+			return "Victory", i
+		end
+		if s.b then
+			return
+		end
+		if a == "Study" then
+			local elapsed = t - (s.last or t)
+			s.last = t
+			s.tokens = math.min(2, (s.tokens or 2) + elapsed * C.clickRate)
+			if s.tokens < 1 then
+				return
+			end
+			s.tokens -= 1
+			local gain = C.gain(d, zone)
+			d.iq = math.min(8e10, math.round((d.iq + gain) * 1e5) / 1e5)
+			d.peak = math.max(d.peak, d.iq)
+			d.progress[1] += gain
+			d.step = math.max(d.step, if d.iq >= 5 then 3 else 2)
+			return "Study", gain
+		elseif a == "Honors" and d.best == #C.boards and d.index == 1 and d.pending == 0 then
+			d.scale = if d.scale == 1 then math.max(2, math.floor(d.peak / 10000)) else 1
+			return "Difficulty"
+		elseif a == "Start" and x <= #C.boards and near and x == d.index then
+			if d.iq <= 0 then
+				return "Notice", "Study first to gain IQ!"
+			end
+			s.b = { finish = t + C.duration, ready = t, hp = C.board(d)[1], index = x }
+			d.step = math.max(4, d.step)
+			ask(s)
+			return "Start"
+		elseif a == "Skin" and C.skins[x] then
+			local cost = C.skins[x][2]
+			if not d.owned[x] then
+				if cost > d.wins then
+					return "Notice", "Earn more Wins!"
+				end
+				d.wins -= cost
+				for i = #d.owned + 1, x do
+					d.owned[i] = false
+				end
+				d.owned[x] = true
+			end
+			d.skin = x
+			if x > 1 then
+				d.step = 7
+			end
+			return "Outfit", x
+		elseif a == "Hatch" and C.eggs[x] then
+			if not s.eggs then
+				return "Notice", "Eggs unavailable for this profile"
+			end
+			if t < (s.hatch or 0) then
+				return
+			end
+			if #d.pets >= C.capacity then
+				return "Notice", "Pet inventory full"
+			end
+			local cost = C.eggs[x][2]
+			if cost > d.wins then
+				return "Notice", "Earn more Wins!"
+			end
+			local roll = math.random(100)
+			for i, w in C.odds do
+				roll -= w
+				if roll <= 0 then
+					s.hatch = t + 2
+					d.serial += 1
+					d.wins -= cost
+					d.progress[4] += 1
+					local kind = (x - 1) * 5 + i
+					table.insert(d.pets, { kind = kind, id = d.serial, on = false, lock = false })
+					return "Hatched", kind
+				end
+			end
+		elseif a == "Best" then
+			table.sort(d.pets, function(p, q)
+				return C.bonus[p.kind] > C.bonus[q.kind]
+			end)
+			for i, p in d.pets do
+				p.on = i <= C.slots
+			end
+			return "Pets"
+		elseif a == "Toggle" or a == "Lock" or a == "Delete" then
+			local count = 0
+			for _, p in d.pets do
+				if p.on then
+					count += 1
+				end
+			end
+			for i, p in d.pets do
+				if p.id == x then
+					if a == "Toggle" then
+						if p.on or count < C.slots then
+							p.on = not p.on
+						else
+							return "Notice", "Unequip a pet first"
+						end
+					elseif a == "Lock" then
+						p.lock = not p.lock
+					elseif not p.lock then
+						table.remove(d.pets, i)
+					end
+					return "Pets"
+				end
+			end
+		elseif a == "Rebirth" and C.needs[d.r + 1] and d.iq >= C.needs[d.r + 1] then
+			if d.pending > 0 then
+				return "Notice", "Step on the gold platform first!"
+			end
+			collect(d)
+			d.r += 1
+			d.iq = 0
+			return "Born", d.r
+		elseif a == "Daily" and d.day < d.date then
+			d.day = d.date
+			d.streak += 1
+			local n = C.days[(d.streak - 1) % 7 + 1]
+			grant(d, n)
+			return "Award", n
+		elseif a == "Quest" and C.quests[x] and d.progress[x] >= C.quests[x][2] and not d.claimed[tostring(x)] then
+			d.claimed[tostring(x)] = true
+			grant(d, C.quests[x][3])
+			return "Award", C.quests[x][3]
+		elseif a == "Setting" then
+			local name = ({ "Music", "Sound", "Reduced", "Shake", "Hide" })[x]
+			if name then
+				local v = d.settings[name]
+				if type(v) == "number" then
+					d.settings[name] = (v + 1) % 5
+				else
+					d.settings[name] = not v
+				end
+				return "Settings"
+			end
+		end
+		return nil
+	end
+	-- Only called by the server position sampler. No public collect action.
+	function E.step(s, x, y, z, grounded)
+		local d = s.d
+		if s.b or not C.onPad(d, x, y, z, grounded) then
+			return
+		end
+		local final = d.index > #C.boards
+		s.challenge = nil
+		return if final then "Final" else "Collected", collect(d)
+	end
+	function E.run(s, a, x, y, t, day, z, near)
+		local event, value = E.tick(s, t, day)
+		if event == "Timeout" then
+			return event, value
+		end
+		event, value = act(s, a, x, y, t, z, near)
+		local d = s.d
+		for i, ok in
+			{ d.correct > 0, d.best > 0, d.serial > 0, d.r > 0, d.correct >= 100, d.correct >= 1000, d.peak >= 1e6 }
+		do
+			if ok then
+				d.badges[tostring(i)] = true
+			end
+		end
+		return event, value
+	end
+	return E
+end
