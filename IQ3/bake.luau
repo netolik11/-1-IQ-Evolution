@@ -3,7 +3,13 @@ local rb = require("@lune/roblox")
 local lua = require("@lune/luau")
 local data = rb.deserializePlace(fs.readFile("base.rbxlx"))
 local env = { game = data, workspace = data:GetService("Workspace") }
-data:GetService("Lighting")
+local lighting = data:GetService("Lighting")
+lighting.Technology = rb.Enum.Technology.Future
+lighting.LightingStyle = rb.Enum.LightingStyle.Realistic
+lighting.GlobalShadows = true
+lighting.Brightness = 1.95
+lighting.TimeOfDay = "15:00:00"
+lighting.ExposureCompensation = -0.19
 for k, v in rb do
 	env[k] = v
 end
@@ -67,6 +73,16 @@ local function check(world)
 	print("Campus descendants", #world:GetDescendants())
 end
 check(map)
+local district = map["Sky Academy"]
+assert(district["Meridian gate"] and district.Observatory and district["Hall of scholars"])
+for _, name in {"Orchard", "Tidal gardens", "Sun court", "Amethyst peaks", "Crown walk"} do
+	assert(district[name].Planet)
+end
+for _, part in district:GetDescendants() do
+	if part:IsA("BasePart") then
+		assert(not part.CanCollide or part.Name == "Garden wall", part.Name)
+	end
+end
 for _, l in map:GetDescendants() do
 	if l:IsA("TextLabel") then
 		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")

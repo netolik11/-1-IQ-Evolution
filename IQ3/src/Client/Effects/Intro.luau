@@ -6,7 +6,8 @@ local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 return function(done)
 	local char = P.Character
 	local cam = workspace.CurrentCamera
-	if not char or not char:FindFirstChild("HumanoidRootPart") then
+	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+	if not cam or not humanoid or humanoid.Health <= 0 or not char:FindFirstChild("HumanoidRootPart") or not char:FindFirstChild("Head") then
 		done()
 		return
 	end
@@ -22,13 +23,39 @@ return function(done)
 		actions:UnbindAction("ExamMovement")
 	end
 	local room = A.model(workspace, "MyClass")
-	local layer = U.frame(U.gui, 0, 0, 0, 0)
+	U.inCinema = true
+	local cinema = Instance.new("ScreenGui")
+	cinema.Name = "SkyAcademyCinema"
+	cinema.DisplayOrder = 30
+	cinema.ResetOnSpawn = false
+	cinema.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	cinema.ScreenInsets = Enum.ScreenInsets.None
+	cinema.Parent = U.gui.Parent
+	local layer = U.frame(cinema, 0, 0, 0, 0)
 	layer.BackgroundTransparency = 1
 	layer.ZIndex = 22
 	layer.Size = UDim2.fromScale(1, 1)
+	local reduced = U.settings.Reduced
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "AcademyFilm"
+	grade.TintColor = Color3.fromHex("FFECD6")
+	grade.Contrast = 0.055
+	grade.Parent = cam
+	local focus = Instance.new("DepthOfFieldEffect")
+	focus.Enabled = not reduced
+	focus.InFocusRadius = 6
+	focus.FarIntensity = 0.22
+	focus.NearIntensity = 0.13
+	focus.FocusDistance = 13
+	focus.Parent = cam
+	for _, y in {0, 0.935} do
+		local bar = U.frame(layer, 0, 0, 0, 0, "081427", 0)
+		bar.Size = UDim2.fromScale(1, 0.065)
+		bar.Position = UDim2.fromScale(0, y)
+	end
 	local live = true
 	local hide = {}
-	local old = cam.FieldOfView
+	local old, oldType, oldSubject = cam.FieldOfView, cam.CameraType, cam.CameraSubject
 	local died, removed, shot
 	local function stop()
 		if not live then
@@ -49,11 +76,16 @@ return function(done)
 				part.LocalTransparencyModifier = v
 			end
 		end
+		U.inCinema = false
+		focus:Destroy()
+		grade:Destroy()
 		room:Destroy()
-		layer:Destroy()
+		cinema:Destroy()
 		cam.FieldOfView = old
-		cam.CameraType = Enum.CameraType.Custom
-		if P.Character then
+		cam.CameraType = oldType
+		if oldSubject and oldSubject.Parent then
+			cam.CameraSubject = oldSubject
+		elseif P.Character then
 			cam.CameraSubject = P.Character:FindFirstChildOfClass("Humanoid")
 		end
 		controls:Enable()
@@ -62,11 +94,19 @@ return function(done)
 	removed = P.CharacterRemoving:Connect(stop)
 	died = char.Humanoid.Died:Connect(stop)
 	local skip = U.button(layer, "Skip  ›", 0, 0, 104, 45, U.blue, stop)
-	skip.Position = UDim2.new(1, -115, 0, 7)
+	skip.ZIndex = 10
+	skip.Position = UDim2.new(1, -130, 0, 16)
 	U.focus(skip)
-	local caption = U.label(layer, "FINAL EXAM   •   9:00 AM", 0, 0, 100, 60, 31)
-	caption.Size = UDim2.fromScale(0.92, 0.16)
-	caption.Position = UDim2.fromScale(0.04, 0.81)
+	local subtitle = U.frame(layer, 0, 0, 0, 0, "081427", 12)
+	subtitle.BackgroundTransparency = 0.16
+	subtitle.Size = UDim2.fromScale(0.68, 0.085)
+	subtitle.Position = UDim2.fromScale(0.16, 0.825)
+	local caption = U.label(subtitle, "SKY ACADEMY    /    FINAL EXAM    /    15:00", 0, 0, 100, 60, 25)
+	caption:GetPropertyChangedSignal("Text"):Connect(function()
+		subtitle.Visible = caption.Text ~= ""
+	end)
+	caption.Size = UDim2.fromScale(0.94, 0.86)
+	caption.Position = UDim2.fromScale(0.03, 0.07)
 	caption.TextStrokeTransparency = 0
 	local function sequence()
 		if not live then
@@ -81,6 +121,12 @@ return function(done)
 		local function box(parent, x, y, z, w, h, d, c)
 			return A.part(parent, "Prop", V(w, h, d), F(pos(x, y, z)), c)
 		end
+		local fill = box(room, 1, 8.6, -3, 0.1, 0.1, 0.1, "FFFFFF")
+		fill.Transparency = 1
+		local light = Instance.new("PointLight", fill)
+		light.Color = Color3.fromHex("FFE2B6")
+		light.Range = 19
+		light.Brightness = 0.64
 		local classroom = A.copy("Classroom", room)
 		for _, o in classroom:GetDescendants() do
 			if o:IsA("BasePart") then
@@ -100,8 +146,9 @@ return function(done)
 		-- The avatar clone remains local to this camera.
 		local arch = char.Archivable
 		char.Archivable = true
-		local actor = char:Clone()
+		local cloned, actor = pcall(char.Clone, char)
 		char.Archivable = arch
+		if not cloned or not actor then return end
 		if actor:FindFirstChild("StudyBook") then
 			actor.StudyBook:Destroy()
 		end
@@ -144,9 +191,18 @@ return function(done)
 			end
 		end
 		actor:PivotTo(F(pos(0, 3.3, 0)))
-		A.text(actor.Head, "?!", 80, 50, 1.7)
+		-- During a first-person insert, keep hats and hair out of the camera.
+		local function firstPerson(active)
+			for _, part in actor:GetDescendants() do
+				if part:IsA("BasePart") then
+					part.LocalTransparencyModifier = if active then 1 else 0
+				end
+			end
+		end
 		local paper = box(room, 0, 2.8, -2, 2.5, 0.05, 2.25, "FFFBEB")
-		local exam = A.text(paper, "2 + 2 = 22\n5 − 3 = 53\n10 ÷ 2 = 102", 380, 320, 0, Enum.NormalId.Top)
+		paper.CFrame *= R(-math.pi / 2, 0, 0)
+		paper.Size = V(2.5, 2.25, 0.05)
+		local exam = A.text(paper, "2 + 2 = 22\n5 − 3 = 53\n10 ÷ 2 = 102", 380, 320, 0, Enum.NormalId.Back)
 		exam.TextColor3 = Color3.fromHex("182449")
 		exam.TextStrokeTransparency = 1
 		local function move(f, t)
@@ -154,6 +210,13 @@ return function(done)
 				shot:Cancel()
 			end
 			shot = U.tween(cam, t, { CFrame = f })
+		end
+		local function flash()
+			if reduced then return end
+			local wash = U.frame(layer, 0, 0, 0, 0, "FFF0BD", 0)
+			wash.Size = UDim2.fromScale(1, 1)
+			wash.BackgroundTransparency = 0.52
+			U.tween(wash, 0.32, { BackgroundTransparency = 1 })
 		end
 		local function waitFor(n)
 			task.wait(n)
@@ -184,27 +247,47 @@ return function(done)
 			line.Thickness = 4
 			return field
 		end
+		-- Match cut from the academy clock to the clock above the blackboard.
+		local bell = V(0, 29, C.schoolZ + 1)
+		focus.FocusDistance = 27
+		cam.FieldOfView = 48
+		cam.CFrame = CFrame.lookAt(bell + V(-16, 13, 31), bell)
+		U.sound(1)
+		if not animate(1.65, function(u)
+			local t = u * u * (3 - 2 * u)
+			local eye = bell + V(-16 * (1 - t), 13 * (1 - t), 31 - 19 * t)
+			focus.FocusDistance = (eye - bell).Magnitude
+			cam.CFrame = CFrame.lookAt(eye, bell)
+		end) then return end
+		U.sound(1.5)
+		local clock = pos(0, 10.4, -11)
+		cam.CFrame = CFrame.lookAt(clock + V(0, 0, 3.4), clock)
+		focus.FocusDistance = 3.4
+		if not waitFor(0.45) then return end
+		focus.FocusDistance = 10
 		cam.FieldOfView = 60
 		cam.CFrame = CFrame.lookAt(pos(4.3, 7, 9.3), pos(0, 3.7, -3.8))
-		move(CFrame.lookAt(pos(5, 5.7, 5), pos(-0.8, 3.9, -5)), 2.7)
-		if not waitFor(2.8) then
+		move(CFrame.lookAt(pos(5, 5.7, 5), pos(-0.8, 3.9, -5)), 1.65)
+		if not waitFor(1.7) then
 			return
 		end
 		caption.Text = "Wait… 2 + 2 is 22, right?"
 		cam.CFrame = CFrame.lookAt(pos(1.3, 5.9, -4.95), pos(0, 4, 0))
 		U.sound(1.56)
-		if not waitFor(2.2) then
+		if not waitFor(1.35) then
 			return
 		end
-		move(CFrame.lookAt(pos(0, 5.5, -1.7), paper.Position), 0.48)
-		if not waitFor(1.6) then
+		focus.FocusDistance = 3
+		move(CFrame.lookAt(pos(0, 6.4, -1.93), paper.Position, V(0, 0, -1)), 0.42)
+		if not waitFor(1.22) then
 			return
 		end
 		caption.Text = ""
+		focus.FocusDistance = 6
 		local start = teacher:GetPivot()
 		cam.CFrame = CFrame.lookAt(pos(5.2, 5, 1.2), pos(-0.6, 3.75, -2.6))
 		if
-			not animate(1.6, function(u)
+			not animate(1.15, function(u)
 				teacher:PivotTo(start * F(0, 0.11 * math.abs(math.sin(u * 12)), 3.44 * u))
 			end)
 		then
@@ -212,10 +295,12 @@ return function(done)
 		end
 		U.tween(teacher.Arm, 0.36, { CFrame = teacher.Arm.CFrame * F(0.17, 0.46, 0.66) * R(-1.93, 0, 0) })
 		U.tween(teacher.Hand, 0.36, { CFrame = F(pos(-0.35, 5, -1.57)) })
-		U.tween(paper, 0.36, { CFrame = F(pos(-0.35, 3.95, -1.57)) * R(math.pi / 2, 0, 0.1) })
+		U.tween(paper, 0.36, { CFrame = F(pos(0.93, 4.65, -1.37)) * R(0, -0.15, 0.1) })
 		caption.Text = "What… is THIS?!"
-		move(CFrame.lookAt(pos(1.4, 5.3, 2), pos(-1.35, 4.57, -2)), 0.65)
-		if not waitFor(1.6) then
+		firstPerson(true)
+		cam.CFrame = CFrame.lookAt(pos(-0.6, 5.4, 3.5), pos(-0.35, 4.85, -2))
+		move(CFrame.lookAt(pos(-0.5, 5.3, 2.85), pos(-0.35, 4.85, -2)), 0.65)
+		if not waitFor(1.22) then
 			return
 		end
 		local stamp = U.label(layer, "F   0/100", 0, 0, 1, 1, 155, "F52946")
@@ -225,11 +310,12 @@ return function(done)
 		stamp.Rotation = -14
 		stamp.TextStrokeTransparency = 0.04
 		U.tween(stamp, 0.18, { Size = UDim2.fromScale(0.51, 0.36) })
+		flash()
 		U.cue("fail")
 		U.cue("land")
 		exam.Text = "F\n0 / 100"
 		exam.TextColor3 = Color3.fromHex("EA213C")
-		if U.settings.Shake then
+		if U.settings.Shake and not reduced then
 			cam.CFrame *= R(0, 0, 0.07)
 		end
 		if not waitFor(1.45) then
@@ -237,10 +323,10 @@ return function(done)
 		end
 		stamp:Destroy()
 		caption.Text = ""
-		cam.CFrame = CFrame.lookAt(pos(-2, 5.63, 1), pos(-1.47, 5.45, -2.5))
+		cam.CFrame = CFrame.lookAt(pos(-3.4, 5.63, 1.8), pos(-1.47, 5.1, -2.5))
 		U.tween(teacher.Head, 0.38, { Color = Color3.fromHex("FF8564") })
 		U.tween(teacher.Mouth, 0.24, { Size = V(0.7, 0.36, 0.07) })
-		local speech = bubble("HOW CAN YOU BE SO SILLY?!")
+		local speech = bubble("TWENTY-TWO?!")
 		if not U.settings.Reduced then
 			for _, s in { -1, 1 } do
 				for j = 1, 4 do
@@ -257,12 +343,13 @@ return function(done)
 				end
 			end
 		end
-		if not waitFor(1.85) then
+		if not waitFor(1.18) then
 			return
 		end
 		speech:Destroy()
 		paper:Destroy()
-		caption.Text = "OUT OF MY CLASSROOM!"
+		firstPerson(false)
+		caption.Text = "Pass all 15 gates to come back!"
 		cam.CFrame = CFrame.lookAt(pos(7, 4.6, 1.6), pos(-0.7, 3.5, -1))
 		U.tween(teacher.Leg, 0.23, { CFrame = F(pos(-1.44, 2.1, -1.55)) * R(-1.4, 0, 0) })
 		U.tween(teacher.Shoe, 0.23, { CFrame = F(pos(-1.44, 2.08, -0.45)) * R(-1.4, 0, 0) })
@@ -271,7 +358,7 @@ return function(done)
 		end
 		local boom = U.label(layer, "BOOM!", 0, 0, 0, 0, 140, "FFD431")
 		boom.Size = UDim2.fromScale(0.72, 0.38)
-		boom.Position = UDim2.fromScale(0.14, 0.08)
+		boom.Position = UDim2.fromScale(0.14, 0.45)
 		boom.Rotation = -12
 		boom.Font = Enum.Font.FredokaOne
 		local stroke = Instance.new("UIStroke", boom)
@@ -282,7 +369,24 @@ return function(done)
 				U.tween(joint, 0.24, { C0 = joint.C0 * R(-1.2, 0, 0) })
 			end
 		end
-		U.cue("launch")
+		focus.Enabled = false
+		flash()
+		U.tween(grade, 0.6, { TintColor = Color3.fromHex("EBF8FF"), Contrast = 0.02 })
+		-- Parenting the long flight sound here also stops it when Skip destroys the cinema.
+		for _, cue in {
+			{ "impact_explosion_03.mp3", 1.4, 0.36, 1 },
+			{ "action_falling.ogg", 1.35, 0.27, 5.4 },
+		} do
+			local sound = Instance.new("Sound")
+			sound.SoundId = "rbxasset://sounds/" .. cue[1]
+			sound.PlaybackSpeed = cue[2]
+			sound.Volume = cue[3] * U.settings.Sound / 4
+			sound.Parent = cinema
+			sound:Play()
+			task.delay(cue[4], function()
+				if sound.Parent then U.tween(sound, 0.12, { Volume = 0 }) end
+			end)
+		end
 		if
 			not animate(0.45, function(u)
 				actor:PivotTo(F(pos(0, 3.3 + u * 2.25, 6 * u)) * R(-u * 1.6, 0, 0))
@@ -291,12 +395,18 @@ return function(done)
 			return
 		end
 		boom:Destroy()
-		caption.Text = "Back to school? Only one way in…"
+		caption.Text = ""
 		local root = char.HumanoidRootPart
 		local goal = if (root.Position - Vector3.new(0, 3, 4)).Magnitude < 9
 			then root.Position
 			else Vector3.new(0, 3.4, 4)
 		local launch = V(0, 4.2, C.schoolZ + 1)
+		local joints = {}
+		for _, motor in actor:GetDescendants() do
+			if motor:IsA("Motor6D") and (motor.Name:find("Shoulder") or motor.Name:find("Hip")) then
+				joints[motor] = motor.C0
+			end
+		end
 		if not U.settings.Reduced then
 			local trail = Instance.new("Trail")
 			for i = 0, 1 do
@@ -309,28 +419,51 @@ return function(done)
 			trail.Transparency = NumberSequence.new(0.08, 1)
 			trail.Parent = actor.HumanoidRootPart
 		end
-		cam.FieldOfView = 72
-		if
-			not animate(6.4, function(u)
-				local line = launch:Lerp(goal, u)
-				local here = V(line.X, C.flightHeight(u, goal.Y), line.Z)
-				actor:PivotTo(F(here) * R(-math.pi * 2 * 4 * u, 0, 0))
-				local eye, aim
-				if u < 0.115 then
-					eye = here + V(8, 4, 16)
-					aim = here + V(0, -1, 0)
-				elseif u < 0.8 then
-					eye = here + V(14, 13, -21)
-					aim = here + V(0, -12, 13)
-				else
-					eye = here + V(5, 8, 15)
-					aim = here + V(0, -3, -6)
-				end
-				cam.CFrame = CFrame.lookAt(eye, aim)
-			end)
-		then
-			return
+		-- Four somersaults with a tucked middle and a feet-first landing.
+		local lastBeat = 0
+		local function fly(u)
+			local line = launch:Lerp(goal, u)
+			local here = V(line.X, C.flightHeight(u, goal.Y), line.Z)
+			local t = math.clamp(u / 0.94, 0, 1)
+			local tuck = math.sin(math.pi * t)
+			for joint, rest in joints do
+				local side = if joint.Name:find("Left") then -1 else 1
+				local pose = if joint.Name:find("Hip") then R(1.05 * tuck, 0, 0)
+					else R(0.35 + tuck, 0, side * (1.2 - tuck))
+				joint.C0 = rest * pose
+			end
+			local turn = 4 * t - math.sin(2 * math.pi * t) * 0.28
+			actor:PivotTo(F(here) * R(-2 * math.pi * turn, 0, 0))
+			local beat = math.floor(turn)
+			if beat > lastBeat then
+				lastBeat = beat
+				U.sound(2 ^ ((beat - 1) / 4))
+			end
+			local eye, aim
+			if u > 0.805 then
+				-- Dip below the atlas as it passes between the subject and the lens.
+				local dip = math.exp(-(((u - 0.89) / 0.046) ^ 2))
+				eye = here + V(-4 * (1 - u) / 0.195, 5 - 17 * dip, 13)
+				aim = here + V(0, -1.3, -1)
+			elseif reduced then
+				eye, aim = here + V(10, 8, 18), here + V(0, -3, -4)
+			elseif u < 0.2 then
+				-- From the school doorway into open sky.
+				eye, aim = here + V(6 + u * 24, 3 + u * 24, 15), here + V(0, -u * 27, 0)
+			elseif u < 0.67 then
+				-- Chase over the five districts. Keep the camera above all gate roofs.
+				local arc = (u - 0.2) / 0.47
+				eye = here + V(18 * math.cos(arc * math.pi), 12 + 8 * math.sin(arc * math.pi), -24)
+				aim = here + V(0, -14, 12)
+			else
+				local approach = (u - 0.67) / 0.33
+				eye = here + V(-12 * (1 - approach), 5 + 5 * (1 - approach), 19 - 6 * approach)
+				aim = here + V(0, -4, -6)
+			end
+			cam.FieldOfView = if reduced then 64 else 57 + 19 * tuck
+			cam.CFrame = CFrame.lookAt(eye, aim)
 		end
+		if not animate(6.4, fly) then return end
 		actor:Destroy()
 		for part, v in hide do
 			if part.Parent then
@@ -351,16 +484,21 @@ return function(done)
 				)
 			end
 		end
-		U.burst(24)
+		if not reduced then
+			U.burst(24)
+			local wave = A.part(room, "Landing", V(0.09, 1, 1), F(goal.X, 0.38, goal.Z) * R(0, 0, math.pi / 2),
+				"FFDE82", Enum.Material.Neon, false, Enum.PartType.Cylinder)
+			U.tween(wave, 0.52, { Size = V(0.09, 19, 19), Transparency = 1 })
+		end
 		U.cue("land")
 		caption.Text = "15 gates. One last chance to prove it!"
 		move(CFrame.lookAt(root.Position + V(0, 9, 14), root.Position + V(0, 2, -6)), 1.55)
 		if not waitFor(1.9) then
 			return
 		end
-		caption.Text = "Time to become a GENIUS!"
+		caption.Text = "Open your book. Earn that A+!"
 		U.cue("start")
-		waitFor(1.6)
+		waitFor(1.22)
 	end
 	task.defer(function()
 		local ok, err = pcall(sequence)

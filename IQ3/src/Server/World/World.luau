@@ -1,10 +1,22 @@
 return function()
 	local lighting = game.Lighting
-	lighting.ClockTime = 14
+	lighting.ClockTime = 15
+	lighting.GeographicLatitude = 28
+	lighting.EnvironmentDiffuseScale = 0.39
+	lighting.EnvironmentSpecularScale = 0.32
+	lighting.ExposureCompensation = -0.19
+	local sky = lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	sky.Density = 0.215
+	sky.Offset = 0.16
+	sky.Color = Color3.fromHex("D7EAFF")
+	sky.Decay = Color3.fromHex("94ACDC")
+	sky.Glare = 0.09
+	sky.Haze = 0.75
+	sky.Parent = lighting
 	lighting.GlobalShadows = true
 	lighting.ShadowSoftness = 0.32
 	local tone = Instance.new("ColorCorrectionEffect")
-	tone.Saturation = 0.105
+	tone.Saturation = 0.025
 	tone.Contrast = 0.045
 	tone.TintColor = Color3.fromHex("FFFCF6")
 	tone.Parent = lighting
@@ -12,12 +24,13 @@ return function()
 	rays.Intensity = 0.044
 	rays.Spread = 0.24
 	rays.Parent = lighting
-	lighting.Brightness = 2.4
-	lighting.Ambient = Color3.fromHex("9D9AC2")
-	lighting.OutdoorAmbient = Color3.fromHex("BBDDF5")
+	lighting.Brightness = 1.95
+	lighting.Ambient = Color3.fromHex("77779E")
+	lighting.OutdoorAmbient = Color3.fromHex("A4C4E2")
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.17
-	bloom.Threshold = 1.2
+	bloom.Intensity = 0.085
+	bloom.Size = 22
+	bloom.Threshold = 1.35
 	bloom.Parent = lighting
 	return workspace:WaitForChild("Map")
 end
