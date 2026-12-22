@@ -75,16 +75,10 @@ return function(map, C, A, rb)
 	end
 	for _,egg in C.passEggs do
 		local x = egg.x
-		local group = A.model(map.Hatchery,egg.name)
+		local group = map.Hatchery[egg.name]
 		disc(group,"Plinth",x,0.5,42,12,1,"28365D",false,true)
 		disc(group,"Halo",x,1.1,42,10,0.25,egg.color,true,false)
 		disc(group,"Foot",x,1.65,42,7,1,"42689F",false,true)
-		A.ball(group,F(x,6,42),V(6,8,6),egg.color)
-		disc(group,"Band",x,6,42,6.2,0.32,"FFF3CE",true,false)
-		for j = 1,8 do
-			local a = math.pi*j/4
-			A.ball(group,F(x+3.1*math.cos(a),6,42+3.1*math.sin(a)),V(0.5,0.5,0.5),"FFF6B2")
-		end
 		anchor(egg.key,x,3,37,egg.name .. " Egg • Robux\n" .. C.pets[egg.kind],9)
 	end
 end

@@ -110,7 +110,7 @@ return function(U, A, C)
 			local center = group:WaitForChild("Band").CFrame.Position
 			local pieces = {}
 			for _, p in group:GetChildren() do
-				if p:IsA("BasePart") and p.Position.Y>2.2 then
+				if p:IsA("BasePart") and (p.Name=="Crown" or p.Name=="Base" or p.Name=="Shell" or p.Name=="Band") then
 					pieces[p] = F(-center) * p.CFrame
 				end
 			end
@@ -153,7 +153,7 @@ return function(U, A, C)
 			end
 			for i, row in eggs do
 				if (pos-row[1]).Magnitude>86 then continue end
-				local spin = if quiet then F() else F(0,.29*math.sin(1.75*t+i),0)*R(0,t*.78+i,0)
+				local spin = if quiet then F() else F(0,.15*math.sin(1.75*t+i),0)*R(0,t*.57+i,0)
 				for p,cf in row[2] do p.CFrame = F(row[1])*spin*cf end
 			end
 			local grade = root and tonumber(root.CollisionGroup:match("^Grade(%d+)$"))

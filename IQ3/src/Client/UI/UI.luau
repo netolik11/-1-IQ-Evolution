@@ -628,78 +628,8 @@ function U.statCard(parent, x, y, w, h, labelText, valueText, valueHex)
 	return card, val
 end
 
--- Audio & Feedback
-local function play(file, speed, level, length, music)
-	local volume = if music then U.settings.Music else U.settings.Sound
-	if volume == 0 then
-		return
-	end
-	local s = Instance.new("Sound")
-	s.SoundId = "rbxasset://sounds/" .. file
-	s.PlaybackSpeed = speed
-	s.Volume = level * volume / 4
-	s.Parent = hudGui
-	s:Play()
-	task.delay(length, function()
-		if s.Parent then
-			U.tween(s, 0.12, { Volume = 0 })
-		end
-	end)
-	Debris:AddItem(s, length + 0.18)
-end
-
-function U.sound(pitch, music)
-	play("volume_slider.ogg", pitch, if music then 0.065 else 0.24, if music then 0.56 else 0.17, music)
-end
-
-local cues = {
-	correct = { 0, 7, 12 },
-	mistake = { -2, -7 },
-	open = { 0, 4, 7, 12 },
-	cash = { 7, 12, 16, 19, 24 },
-	graduation = { 0, 4, 7, 12, 11, 14, 19, 24 },
-	fail = { -1, -4, -7, -12 },
-	start = { -5, 2, 7 },
-}
-
-function U.cue(name)
-	if name == "launch" then
-		play("impact_explosion_03.mp3", 1.4, 0.36, 1)
-		play("action_falling.ogg", 1.35, 0.27, 5.4)
-	elseif name == "land" then
-		play("action_jump_land.mp3", 0.78, 0.62, 0.45)
-	elseif name == "study" then
-		play("action_jump.mp3", 1.65, 0.15, 0.1)
-		U.sound(2 ^ (math.random(5, 9) / 12))
-	elseif name == "hover" then
-		play("volume_slider.ogg", 1.5, 0.06, 0.05)
-	elseif name == "tap" then
-		play("action_jump_land.mp3", 2.05, 0.2, 0.09)
-	else
-		for j, n in cues[name] do
-			task.delay((j - 1) * (if name == "correct" then 0.055 else 0.11), function()
-				play("volume_slider.ogg", 2 ^ (n / 12), 0.32, 0.32)
-			end)
-		end
-	end
-end
-
-task.spawn(function()
-	local bars = { { -12, 4, 7, 12, 7 }, { -17, 2, 7, 11, 7 }, { -15, 0, 4, 9, 4 }, { -19, 0, 5, 9, 7 } }
-	while hudGui.Parent do
-		for _, bar in bars do
-			for step = 1, 8 do
-				if step == 1 or step == 5 then
-					U.sound(2 ^ (bar[1] / 12), true)
-				end
-				if step % 2 == 1 then
-					U.sound(2 ^ (bar[2 + (step - 1) / 2] / 12), true)
-				end
-				task.wait(0.29)
-			end
-		end
-	end
-end)
+-- The World mixer owns both the soundtrack and one-shot cues.
+require(script.Parent.Parent.Effects.Audio)(U)
 
 local function isLightBg(hex)
 	return hex == U.gold or hex == U.slate or hex == U.navy or hex == U.cardBg or hex == U.cardAlt
@@ -1575,6 +1505,7 @@ function U.rays()
 	return nil
 end
 
+local Motion = require(script.Parent.Parent.Effects.Motion)
 function U.viewport(parent, m, x, y, w, h, accentHex)
 	local stage = U.card(parent, x, y, w, h, {
 		bg = "E7EFFD",
@@ -1610,8 +1541,13 @@ function U.viewport(parent, m, x, y, w, h, accentHex)
 		local pop = Instance.new("UIScale", stage)
 		pop.Scale = 0.92
 		U.tween(pop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		local pose, shell = Motion.bind(m), Motion.egg(m)
+		local elapsed = 0
 		local conn = RunService.RenderStepped:Connect(function(dt)
-			angle += dt * 0.65
+			angle += dt * (if pose or shell then .38 else .66)
+			elapsed += dt
+			if pose then pose(elapsed,.28,false) end
+			if shell then shell(elapsed,U.mode=="Reveal") end
 			setCam(angle)
 		end)
 		v.Destroying:Once(function()

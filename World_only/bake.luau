@@ -35,6 +35,13 @@ end
 if table.find(require("@lune/process").args, "export-map") then
 	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
 end
+for i = 1, 7 do
+	assert(lib["Expression"..i].PrimaryPart.Name=="Head")
+end
+assert(lib.Expression1.Drip and lib.Expression6.Bridge and lib.Expression7.Teeth)
+for i,skin in C.skins do
+	assert(map["Look"..i].BillboardGui.TextLabel.Text:find(skin[1],1,true),skin[1])
+end
 assert(lib.StudyBook.PrimaryPart.Name == "Spine")
 assert(lib.MsGreen.PrimaryPart.Name == "Jacket")
 for i = 1, 17 do

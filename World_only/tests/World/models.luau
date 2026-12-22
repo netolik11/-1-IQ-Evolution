@@ -37,6 +37,20 @@ for _, rig in { "R6", "R15" } do
 		rb.CFrame.new(4, 3, 0),
 		"FFFFDD"
 	)
+	local arm = A.part(avatar,if rig=="R15" then "RightLowerArm" else "Right Arm",
+		rb.Vector3.new(1,1,1),rb.CFrame.new(),"715345")
+	for _,expected in {{0,1},{.25,1},{4.99,1},{5,2},{25,3},{100,4},{500,5},{2500,6},{10000,7},{8e10,7},{0,1}} do
+		A.expression(avatar,expected[1])
+		local mask=avatar.IQFace
+		assert(mask:GetAttribute("Stage")==expected[2] and avatar.Head.Transparency==1)
+		for _,piece in mask:GetChildren() do
+			assert(piece.WeldConstraint.Part0==avatar.Head and piece.WeldConstraint.Part1==piece)
+			assert(not piece.Anchored and not piece.CanCollide and piece.Massless)
+		end
+		A.expression(avatar,expected[1])
+		assert(avatar.IQFace==mask)
+	end
+	assert(avatar.IQFace.Drip and avatar.StarterColors.Panel)
 	A.equipBook(avatar)
 	A.equipBook(avatar)
 	local book = avatar.StudyBook
@@ -49,7 +63,15 @@ for _, rig in { "R6", "R15" } do
 	end
 	for i = 2, 15 do
 		A.outfit(avatar, i)
-		assert(avatar.Uniform.Jacket and avatar.StudyBook == book)
+		assert(avatar.Uniform.Jacket and avatar.StudyBook == book and avatar.IQFace.Drip)
+		assert(not avatar:FindFirstChild("StarterColors"))
+		local identity = {"Apple","Spyglass","Finch","Sample","Copper","Card","Pea pod","Element","Magnet","H_Diadem","Sun","DNA","Singularity","Chalkboard"}
+		assert(avatar.Uniform:FindFirstChild(identity[i-1]), "Wearable "..i)
+		local matched=false
+		for _,part in avatar.Uniform:GetChildren() do
+			if part.Name=="Cuff" and part.WeldConstraint.Part0==arm then matched=true end
+		end
+		assert(matched, rig.." sleeve")
 		assert(book.PrimaryPart.ReadGrip.Part0 == hand)
 		if i >= 10 then
 			assert(book.Core and not book:FindFirstChild("Digit"))
@@ -60,6 +82,9 @@ for _, rig in { "R6", "R15" } do
 		end
 	end
 	A.outfit(avatar, 1)
+	assert(avatar.StarterColors.Panel)
+	A.expression(avatar,5)
+	assert(not avatar:FindFirstChild("StarterColors"))
 	assert(book.Spine.Transparency == 0 and not book:FindFirstChild("Core"))
 	book:Destroy()
 	A.outfit(avatar, 15)

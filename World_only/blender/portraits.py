@@ -4,7 +4,7 @@ from mathutils import Vector,Matrix
 from math import pi
 scene=bpy.context.scene
 B=Matrix(((1,0,0),(0,0,-1),(0,1,0)))
-scene.cycles.samples=10
+scene.cycles.samples=4
 scene.render.resolution_percentage=100
 cam=scene.camera
 cam.data.type='ORTHO'
@@ -34,20 +34,29 @@ sun=bpy.data.objects['Afternoon']
 sun.rotation_euler=(.65,-.4,2.7)
 sun.data.energy=2.3
 shot('Wardrobe',1440,1260,30.5,(0,1,-30),(0,.51,0))
+shot('Equipment',1440,1260,30.5,(0,4,45),(0,.51,0))
+for o,path in parts:
+    o.hide_render=not path.startswith('Library/Expression')
+    if o.hide_render:continue
+    i=int(path.split('Expression')[1])-1
+    o.location+=B@Vector(((3-i)*1.96,0,0))
+shot('IQ',1540,280,13.9,(0,.12,-24),(0,0,0))
 for o,path in parts:
     o.hide_render=not (path.startswith('Library/Classroom') or path=='Library/MsGreen')
     if path=='Library/MsGreen':o.location+=B@Vector((-.72,0,-5.21))
-cam.data.type='PERSP'
-cam.data.lens=23
-sun.rotation_euler=(.76,-.44,.28)
-scene.cycles.samples=5
 for o,path in parts:
-    o.hide_render=not path.startswith('Map/') and path!='Map' or json.loads(o['roblox'])['alpha']>.42
-for name,eye,aim in [('Schoolyard',(-6,10,-59),(-33,6,-78)),('Lab',(3,10,-220),(-34,7,-246)),('Academy',(8,11,-476),(-10,15,-511))]:
-    shot(name,1080,608,12,eye,aim)
+    o.hide_render=not (path.startswith('Library/Egg') or path.startswith('Library/Pet'))
+    if o.hide_render:continue
+    if 'Egg' in path:
+        i=int(path[11:])-1
+        o.location+=B@Vector(((2-i)*4.28,5.45,0))
+    else:
+        i=int(path[11:])-1
+        o.location+=B@Vector(((2.5-i%6)*3.68,-(i//6)*3.07+1.45,0))
+shot('Companions',1440,978,23.6,(-9.6,9.2,-42),(0,.76,0))
 for o,path in parts:
     o.hide_render=not (path.startswith('Library/Classroom') or path=='Library/MsGreen')
-scene.cycles.samples=10
+scene.cycles.samples=4
 sun.rotation_euler=(.65,-.4,2.7)
 for x,y,z in [(2,8,0),(-6,5,-6)]:
     l=bpy.data.lights.new('Softbox','POINT')
@@ -57,5 +66,5 @@ for x,y,z in [(2,8,0),(-6,5,-6)]:
     scene.collection.objects.link(p)
     p.location=B@Vector((x,y,z))
 cam.data.type='PERSP'
-cam.data.lens=27
-shot('Classroom',1152,720,12,(2.57,5.65,5),(-.45,4.19,-5))
+cam.data.lens=32
+shot('Classroom',1152,720,12,(2.57,5.65,5),(-.45,4.52,-5))

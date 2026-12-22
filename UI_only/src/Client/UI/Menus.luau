@@ -517,19 +517,15 @@ function M.hatch(id, d, send, replay)
 			if not v.Parent then
 				return
 			end
-			if not U.isReduced() then
-				v.Rotation = if i % 2 == 0 then 8 else -8
-			end
-			if i == 5 then
-				L(v, "⚡", 64, 24, 120, 150, 88, U.gold).Font = U.fonts.display
-			end
-			U.sound(0.65 + i * 0.06)
+			if i == 1 then U.cue("tap") end
+			if i == 5 then U.cue("launch") end
 			task.wait(0.115)
 		end
 		if not v.Parent then
 			return
 		end
 		v:Destroy()
+		U.cue("hatch")
 
 		local tier = (id - 1) % 5 + 1
 		local revealPanel = U.open("Reveal", C.rarity[tier] .. "  ·  " .. C.pets[id])

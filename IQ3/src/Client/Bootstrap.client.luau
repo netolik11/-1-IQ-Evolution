@@ -97,8 +97,7 @@ iqCard.ZIndex = 2
 U.applyPillArt(iqCard, "iq_hud")
 U.dropShadow(wallet, iqCard, 999, 4, 4, 0.82)
 local iqPop = Instance.new("UIScale", iqCard)
-local iqIcon = U.icon(iqCard, "brain", 10, 7, 28, 28, 21, U.pink)
-iqIcon.ZIndex = 3
+local showIQFace = require(script.Parent.Effects.Portrait)(iqCard, Art, U)
 local iq = L(iqCard, "", 44, 5, 138, 32, 18, U.blue, Enum.TextXAlignment.Left)
 iq.Font = U.fonts.display
 iq.ZIndex = 2
@@ -499,8 +498,8 @@ local function refresh()
 		target = map:FindFirstChild("Board1")
 	elseif d.step == 6 then
 		text = if d.wins >= 5
-			then "Go to the School Nerd stand!"
-			else "Earn 5 Wins for School Nerd  ·  " .. C.eggs[1][2] .. " for Eggs"
+			then "Go to the " .. C.skins[2][1] .. " stand!"
+			else "Earn " .. C.skins[2][2] .. " Wins for " .. C.skins[2][1] .. "  ·  " .. C.eggs[1][2] .. " for Eggs"
 		target = map:FindFirstChild("Look2")
 	end
 	goal.Text = text
@@ -727,6 +726,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 	if event == "Study" then
 		if d then
 			d.iq = data
+			showIQFace(d.iq)
 			d.step = fight
 			X.study(zone, value)
 			iq.Text = f(data) .. " IQ"
@@ -744,6 +744,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 	d = data
 	b = fight
 	U.settings = d.settings
+	showIQFace(d.iq)
 	route()
 	if not first then
 		first = true

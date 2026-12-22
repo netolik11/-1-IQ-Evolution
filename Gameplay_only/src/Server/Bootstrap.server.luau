@@ -60,6 +60,7 @@ local function root(p)
 end
 local function dress(p, s)
 	if p.Character then
+		A.expression(p.Character, s.d.iq, true)
 		A.outfit(p.Character, s.d.skin)
 		A.equipBook(p.Character)
 	end
@@ -86,6 +87,7 @@ local function send(p, s, event, value)
 		return
 	end
 	local d = s.d
+	if p.Character then A.expression(p.Character, d.iq) end
 	syncDoors(p, s)
 	if event == "Return" or event == "Collected" or event == "Final" or event == "Born" then
 		local c = p.Character

@@ -1,80 +1,105 @@
--- The HUD owns the sound/music settings and clock. Supply its playback hooks here
--- so menus, the classroom, the exam and world events share the same dynamics.
+-- Creator Store IDs. Local mix follows the player's existing sliders.
+local tracks = {9043887091, 9042666728, 9048510043} -- Lo-fi Chill A / Chillin at Home / Neon Sky
+local click, glass, page, bell = 113397864512278, 82845990304289, 9117229644, 9119802009
+local deny, coins, wind, folder = 122104756433042, 1169806635, 18264807747, 9125557143
+-- sample, rate, gain, sustain
+local cues = {
+	hover = {click,1.14,.046,.11}, tap = {glass,1,.19,.24}, study = {page,1.28,.185,.24},
+	correct = {bell,1.36,.21,.41}, mistake = {deny,1,.135,.51}, fail = {deny,.76,.15,.64},
+	open = {wind,.84,.19,.76}, cash = {coins,1,.23,.77}, graduation = {1835270782,1,.21,3.8},
+	stamp = {folder,1.24,.31,.31}, launch = {wind,.71,.25,1.15}, land = {folder,.79,.22,.45},
+	start = {bell,1.05,.19,.7}, flick = {page,.96,.19,.29}, hatch = {coins,1.17,.21,.68},
+}
 return function(U)
-	local ping = "volume_slider.ogg"
-	local touch = "action_jump_land.mp3"
-	local air = "action_falling.ogg"
-	local last = {}
-	local function play(parent, sample, rate, gain, length, music)
-		local volume = if music then U.settings.Music else U.settings.Sound
-		if volume <= 0 or not parent.Parent then return end
-		local sound = Instance.new("Sound")
-		sound.Name = if music then "Campus Music" else "Campus FX"
-		sound.SoundId = "rbxasset://sounds/" .. sample
-		sound.PlaybackSpeed = math.clamp(rate, .42, 2.2)
-		sound.Volume = 0
-		local eq = Instance.new("EqualizerSoundEffect")
-		eq.HighGain = if music then -15 elseif sample == ping then -8 else -12
-		eq.MidGain = if music then -4 else -1
-		eq.LowGain = if sample == air then -9 else 0
-		eq.Parent = sound
-		sound.Parent = parent
-		sound:Play()
-		U.tween(sound, if music then .083 else .013, {Volume = gain * volume / 4})
-		local release = if music then .46 elseif sample == air then .36 else .13
-		task.delay(length, function()
-			if sound.Parent then U.tween(sound, release, {Volume = 0}) end
+	local service = game:GetService("SoundService")
+	local content = game:GetService("ContentProvider")
+	local samples, last = {}, {}
+	local function sound(id, name)
+		local s = Instance.new("Sound")
+		s.Name = name
+		s.SoundId = "rbxassetid://"..id
+		s.Volume = 0
+		s.Parent = service
+		return s
+	end
+	local warm = {}
+	for name, spec in cues do
+		if not samples[spec[1]] then
+			local sample = sound(spec[1], "Foley "..name)
+			samples[spec[1]] = sample
+			table.insert(warm, sample)
+		end
+	end
+	task.spawn(function() pcall(function() content:PreloadAsync(warm) end) end)
+
+	local function play(id, pitch, gain, length, parent)
+		local volume = U.settings.Sound / 4
+		if volume <= 0 or (parent and not parent.Parent) then return end
+		local sample = samples[id]
+		if not sample.IsLoaded and samples[click].IsLoaded then sample = samples[click] end
+		local voice = sample:Clone()
+		voice.PlaybackSpeed = math.clamp(pitch,.58,1.8)
+		voice.Volume = volume * gain
+		voice.Parent = parent or U.gui
+		voice:Play()
+		task.delay(length,function()
+			if voice.Parent then U.tween(voice,.13,{Volume=0}) end
 		end)
-		game.Debris:AddItem(sound, length + release + .04)
+		game.Debris:AddItem(voice,length+.18)
+	end
+	local step = 0
+	function U.cue(name,parent)
+		local spec = cues[name]
+		if not spec then return end
+		local t = os.clock()
+		local gap = if name=="study" then .145 elseif name=="hover" then .18 else .055
+		if t-(last[name] or -1)<gap then return end
+		last[name] = t
+		local rate = spec[2]
+		if name=="study" then
+			step = step%4+1
+			rate *= ({.93,1.05,.99,1.11})[step]
+		end
+		play(spec[1],rate,spec[3],spec[4],parent)
+		if name=="open" or name=="start" then
+			task.delay(.17,function() play(bell,1.46,.12,.48,parent) end)
+		end
+	end
+	function U.sound(pitch, _, parent)
+		play(if pitch>1.7 then coins else glass,pitch,.14,.26,parent)
 	end
 
-	local phrases = {
-		-- Time, semitone, level. Limit the upper register on repeated wins.
-		correct = {{0, 2, .157}, {.083, 9, .124}},
-		mistake = {{0, -2, .104}, {.126, -5, .078}},
-		open = {{0, -5, .16}, {.084, 2, .15}, {.174, 7, .132}, {.29, 11, .086}},
-		cash = {{0, 2, .15}, {.082, 6, .112}, {.157, 9, .13}, {.32, 14, .081}},
-		graduation = {{0, -5, .14}, {.117, 2, .14}, {.24, 4, .124}, {.39, 7, .15},
-			{.68, 2, .108}, {.79, 9, .132}, {1, 7, .118}, {1, 14, .076}},
-		fail = {{0, 2, .103}, {.175, -3, .091}, {.374, -5, .078}},
-		start = {{0, -3, .11}, {.134, 4, .133}, {.29, 9, .103}},
-		stamp = {{.039, -2, .105}, {.23, -7, .093}},
-		launch = {{0, -5, .14}, {.086, 2, .121}, {.18, 9, .088}},
-	}
-	local step = 0
-	local scale = {0, 2, 4, 7, 9, 7, 4, 2}
-	function U.sound(pitch, music, parent)
-		if music and U.inCinema then return end
-		local bass = pitch < .9
-		play(parent or U.gui, ping, pitch * (if music then .89 else .93),
-			if music then (if bass then .05 else .036) else .119, if music then .44 else .124, music)
+	-- Separate decks allow a continuous transition. Keep the current track if another is unavailable.
+	local decks = {}
+	for i,id in tracks do
+		local s = sound(id,"Institute score "..i)
+		s.Looped = true
+		decks[i] = s
+		task.spawn(function() pcall(function() content:PreloadAsync({s}) end) end)
 	end
-	function U.cue(name, parent)
-		parent = parent or U.gui
-		local now = os.clock()
-		local gap = if name == "study" then .116 elseif name == "hover" then .14 else .061
-		if now - (last[name] or -1) < gap then return end
-		last[name] = now
-		if name == "study" then
-			step = step % #scale + 1
-			play(parent, ping, .88 * 2^(scale[step]/12), .084, .071)
-		elseif name == "tap" then
-			play(parent, touch, 1.69, .088, .046)
-			play(parent, ping, 1.14, .064, .041)
-		elseif name == "hover" then
-			play(parent, ping, 1.32, .033, .031)
-		elseif name == "launch" then
-			play(parent, "action_jump.mp3", 1.14, .118, .19)
-			play(parent, air, 1.07, .081, 2.6)
-		elseif name == "stamp" or name == "land" then
-			play(parent, touch, if name == "stamp" then 1.29 else .94, .168, .21)
-		elseif name == "open" then
-			play(parent, air, 1.85, .088, .34)
+	local player = game.Players.LocalPlayer
+	task.spawn(function()
+		local current
+		while U.gui.Parent do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			local distance = if root then -root.Position.Z else 0
+			local zone = if distance>360 then 3 elseif distance>200 then 2 else 1
+			if decks[zone].IsLoaded then current = decks[zone] end
+			if not current then
+				for _,s in decks do if s.IsLoaded then current=s break end end
+			end
+			local gain = U.settings.Music/4 * (if U.inCinema then .178 else .37)
+			for _,s in decks do
+				local target = if current==s then gain else 0
+				if target>0 and not s.IsPlaying then
+					if s.TimePosition>0 then s:Resume() else s:Play() end
+				end
+				s.Volume = if gain==0 then 0 else s.Volume + (target-s.Volume)*.16
+				if target==0 and s.Volume<.002 and s.IsPlaying then s:Pause() end
+			end
+			task.wait(.09)
 		end
-		for _, note in phrases[name] or {} do
-			task.delay(note[1], function()
-				play(parent, ping, .87 * 2^(note[2]/12), note[3], .164)
-			end)
-		end
-	end
+		for _,s in decks do s:Destroy() end
+		for _,s in samples do s:Destroy() end
+	end)
 end

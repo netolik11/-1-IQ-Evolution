@@ -2,11 +2,11 @@ local RS = game.ReplicatedStorage
 local C = require(RS.Shared.Config)
 local A = require(RS.Shared.Assets.Art)
 local U = require(script.Parent.Parent.UI.UI)
-require(script.Parent.Audio)(U)
 local campus = require(script.Parent.Campus)(U, A, C)
 local players = game.Players
 local me = players.LocalPlayer
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
+local Motion = require(script.Parent.Motion)
 local cache = {}
 local map = workspace:WaitForChild("Map")
 local function clear(p)
@@ -30,7 +30,7 @@ local function refresh(p, c)
 	local row = cache[p]
 	if not row or row.str ~= str or row.c ~= c then
 		clear(p)
-		row = { str = str, c = c, models = {} }
+		row = { str = str, c = c, models = {}, animate = {} }
 		cache[p] = row
 		for n in str:gmatch("%d+") do
 			local m = A.pet(workspace, tonumber(n))
@@ -38,6 +38,7 @@ local function refresh(p, c)
 			m:PivotTo(c:GetPivot())
 			campus.trail(m.PrimaryPart)
 			table.insert(row.models, m)
+			row.animate[m] = Motion.bind(m)
 		end
 	end
 	if not row.label and c:FindFirstChild("Head") then
@@ -51,10 +52,12 @@ end
 local ticked = 0
 game:GetService("RunService").Heartbeat:Connect(function(dt)
 	ticked += dt
-	if ticked < 0.04 then
+	if ticked < 1/40 then
 		return
 	end
+	local blend = 1 - math.exp(-9*ticked)
 	ticked = 0
+	local quiet = campus.reduced()
 	local t = os.clock()
 	for _, p in players:GetPlayers() do
 		local c = p.Character
@@ -67,16 +70,25 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 			continue
 		end
 		local row = refresh(p, c)
+		local root = c.HumanoidRootPart
+		local velocity = root.AssemblyLinearVelocity
+		local speed = math.clamp(velocity.Magnitude/25,0,1)
+		local far = workspace.CurrentCamera and (workspace.CurrentCamera.CFrame.Position-root.Position).Magnitude>92
 		for i, m in row.models do
-			local trail = m.PrimaryPart.Wake
-			local distance = (m:GetPivot().Position - c.HumanoidRootPart.Position).Magnitude
-			trail.Enabled = not campus.reduced() and not U.inCinema and distance < 12
-			if distance > 30 then m:PivotTo(c:GetPivot()) end
-			local y = if campus.reduced() then 0 else math.sin(t * 3 + i) * 0.33
-			m:PivotTo(
-				m:GetPivot():Lerp(c.HumanoidRootPart.CFrame * F((i - (#row.models + 1) / 2) * 2.25, y, 3.4), 0.24)
-			)
+			local phase = t + i*.74
+			local still = quiet or far or U.inCinema
+			local distance = (m:GetPivot().Position-root.Position).Magnitude
+			m.PrimaryPart.Wake.Enabled = not still and speed>.16 and distance<12
+			local bob = if still then 0 else .168*math.sin(phase*3.45)+speed*.23
+			local side = (i-(#row.models+1)*.5)*2.56
+			local roll = if still then 0 else -.095*math.sin(phase*2)+.11*speed
+			local yaw = if still then 0 else math.sin(phase*1.82)*.138
+			local pitch = if still then 0 else -speed*.135+.059*math.cos(phase*3.45)
+			local goal = root.CFrame*F(side,bob+.38,3.65+math.abs(side)*.23)*R(pitch,yaw,roll)
+			m:PivotTo(if distance>30 then goal else m:GetPivot():Lerp(goal,blend))
+			if not far or not row.far then row.animate[m](phase,speed,still) end
 		end
+		row.far = far
 	end
 end)
 local X = {}
@@ -123,9 +135,9 @@ function X.spark(p, event)
 	emitter:Emit(if event == "Start" then 5 else 18)
 	game.Debris:AddItem(emitter, 1.3)
 	if event == "Born" then
-		local o = A.ball(workspace, r.CFrame, V(2, 2, 2), "AC6BFF")
+		local o = A.part(workspace, "Pulse", V(2,.1,2), r.CFrame*CFrame.Angles(0,.785,0), "AC6BFF", Enum.Material.Neon)
 		o.Transparency = 0.42
-		U.tween(o, 1, { Size = V(23, 23, 23), Transparency = 1 })
+		U.tween(o, 1, { Size = V(23, .05, 23), Transparency = 1 })
 		game.Debris:AddItem(o, 1)
 		for i = 1, 4 do
 			local m = A.model(workspace, "Pages")
@@ -138,7 +150,6 @@ function X.spark(p, event)
 	end
 end
 function X.study(zone, n)
-	U.float("+" .. C.f(n) .. " IQ", "80F6FF")
 	U.cue("study")
 	if campus.reduced() then
 		return

@@ -150,6 +150,7 @@ return function(done)
 		local cloned, actor = pcall(char.Clone, char)
 		char.Archivable = arch
 		if not cloned or not actor then return end
+		if not actor:FindFirstChild("IQFace") then A.expression(actor,0,true) end
 		if actor:FindFirstChild("StudyBook") then
 			actor.StudyBook:Destroy()
 		end
@@ -246,9 +247,10 @@ return function(done)
 		end
 		local headParts, feet = {}, {}
 		local start = teacher:GetPivot()
+		local headHeight = teacher.Head.Position.Y - teacher.Jacket.Position.Y
 		for _, p in teacher:GetChildren() do
 			if p:IsA("BasePart") then
-				if p.Position.Y > 4.58 then
+				if p.Position.Y > 4.32 or p.Name=="Skin" then
 					headParts[p] = teacher.Head.CFrame:ToObjectSpace(p.CFrame)
 				elseif p.Position.Y < 1.5 then
 					feet[p] = start:ToObjectSpace(p.CFrame)
@@ -256,7 +258,7 @@ return function(done)
 			end
 		end
 		local function look(pitch, yaw, tilt)
-			local frame = F(teacher.Jacket.Position + V(0, 2.16, 0)) * R(pitch, yaw, tilt) * R(0, math.pi, 0)
+			local frame = F(teacher.Jacket.Position + V(0, headHeight, 0)) * R(pitch, yaw, tilt) * R(0, math.pi, 0)
 			for p, delta in headParts do p.CFrame = frame * delta end
 		end
 		local function segment(p, a, b)
@@ -265,7 +267,7 @@ return function(done)
 		end
 		local function reach(side, wrist)
 			local sign = if side == "R" then 1 else -1
-			local shoulder = teacher.Jacket.Position + V(sign*1.02, 0.55, 0)
+			local shoulder = teacher.Jacket.Position + V(sign*1.264, 0.55, 0)
 			local elbow = shoulder:Lerp(wrist, 0.51) + V(sign*0.22, -0.29, 0)
 			if wrist.Z > base - 3.7 then
 				elbow = V(elbow.X, math.max(3.24, elbow.Y), elbow.Z)
@@ -295,12 +297,12 @@ return function(done)
 		local raised = F(pos(1.75, 4.82, -3.81)) * R(0.09, -0.18, -0.08)
 		-- The hero's point of view starts with the clock on the school's facade.
 		local bell = V(0, 29, C.schoolZ + 1)
-		U.sound(1)
+		U.cue("start",cinema)
 		if not animate(1.75, function(u)
 			local t = ease(u)
 			shotAt(bell + V(-16*(1-t), 13*(1-t), 31-19*t), bell, 48)
 		end) then return end
-		U.sound(1.5)
+		U.cue("tap",cinema)
 		local clock = pos(0, 10.63, -11.17)
 		shotAt(clock + V(0,0,3.4), clock, 48)
 		if not waitFor(0.58) then return end
@@ -310,9 +312,10 @@ return function(done)
 		end) then return end
 		caption.Text = "Wait… 2 + 2 is 22, right?"
 		local puzzle = A.text(actor.Head, "?!", 68, 42, 1.55)
-		U.sound(1.56)
+		U.cue("mistake",cinema)
 		if not animate(2.12, function(u)
-			shotAt(pos(1.75-1.25*ease(u), 5.36, -5.28), pos(0,4.66,0), 52-6*ease(u))
+			local center = actor.Head.Position
+			shotAt(center + V(1.62-1.35*ease(u),.41,-4.91+.95*ease(u)),center,49-11*ease(u))
 		end) then return end
 		puzzle.Parent:Destroy()
 		caption.Text = ""
@@ -344,6 +347,7 @@ return function(done)
 			reach("R", rest:Lerp(wrist, t) + V(0, .83*math.sin(math.pi*t), 0))
 			shotAt(pos(.22,5.6,2.13),pos(.12,3.95,-3.47),51)
 		end) then return end
+		U.cue("flick",cinema)
 		if not animate(1.14, function(u)
 			local t = ease(u)
 			-- Raise the lower edge before rotating the page upright.
@@ -360,7 +364,7 @@ return function(done)
 			shotAt(pos(.1,5.61,1.49),pos(.25-t,5.08+.29*t,-4.5),48-17*t)
 		end) then return end
 		caption.Text = "How did you get EVERY answer wrong?!"
-		U.tween(teacher.Mouth,.25,{Size=V(.54,.32,.11)})
+		U.tween(teacher.Mouth,.25,{Size=V(.28,.102,.054)})
 		if not animate(1.86,function(u)
 			local t = math.sin(u*math.pi)
 			look(-.1*t,.17*math.sin(2*math.pi*u),.12*(1-u))
@@ -405,7 +409,11 @@ return function(done)
 		reach("R",rest)
 		if not waitFor(1.12) then return end
 		caption.Text = "OUT OF MY CLASSROOM!"
-		U.tween(teacher.Head,.38,{Color=Color3.fromHex("FF9B76")})
+		for p in headParts do
+			if p.Name=="Skin" then
+				U.tween(p,.38,{Color=p.Color:Lerp(Color3.fromHex("DA684D"),.29)})
+			end
+		end
 		local idle = teacher.LPalm.Position
 		if not animate(1.82,function(u)
 			local t = ease(math.min(1,u*2.7))
@@ -536,7 +544,7 @@ return function(done)
 		table.clear(hide)
 		if not reduced then
 			for i = 1, 12 do
-				local dust = A.ball(room, F(0, 1, 4), V(1, 1, 1), "FFE3A8")
+				local dust = A.part(room,"Paper",V(.36,.06,.62),F(0,1,4),"FFE3A8")
 				U.tween(
 					dust,
 					0.65,
@@ -549,8 +557,8 @@ return function(done)
 		end
 		if not reduced then
 			U.burst(24)
-			local wave = A.part(room, "Landing", V(0.09, 1, 1), F(goal.X, 0.38, goal.Z) * R(0, 0, math.pi / 2),
-				"FFDE82", Enum.Material.Neon, false, Enum.PartType.Cylinder)
+			local wave = A.part(room, "Landing", V(0.09, 1, 1), F(goal.X, 0.38, goal.Z) * R(0, math.pi / 4, math.pi / 2),
+				"FFDE82", Enum.Material.Neon, false, Enum.PartType.Block)
 			U.tween(wave, 0.52, { Size = V(0.09, 19, 19), Transparency = 1 })
 		end
 		U.cue("land", cinema)
