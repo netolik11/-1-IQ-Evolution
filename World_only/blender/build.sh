@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run from IQ3. Default rebuild uses the user-edited .blend file.
+set -eu
+if [ "${1:-}" = "--regenerate" ]; then
+    rojo build -o base.rbxlx
+    lune run blender/seed
+    blender -b --python-exit-code 1 -P blender/campus.py
+    blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/sky.py
+fi
+blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/export.py
+lune run blender/import
+rojo build -o base.rbxlx
+lune run bake
