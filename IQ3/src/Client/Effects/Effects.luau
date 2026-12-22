@@ -9,6 +9,9 @@ local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 local Motion = require(script.Parent.Motion)
 local cache = {}
 local map = workspace:WaitForChild("Map")
+require(script.Parent.Bounds).bind(me,map,C,U)
+local life=require(script.Parent.Life)(map,A,U,campus)
+require(script.Parent.WorldEvents).bind(map,U,A,campus)
 local function clear(p)
 	local row = cache[p]
 	if row then
@@ -65,7 +68,7 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 			clear(p)
 			continue
 		end
-		if p == me and U.inCinema then
+		if U.inCinema then
 			clear(p)
 			continue
 		end
@@ -75,14 +78,15 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 		local speed = math.clamp(velocity.Magnitude/25,0,1)
 		local far = workspace.CurrentCamera and (workspace.CurrentCamera.CFrame.Position-root.Position).Magnitude>92
 		for i, m in row.models do
-			local phase = t + i*.74
+			local phase = t + i*.74 + (p.UserId%53)*.11
 			local still = quiet or far or U.inCinema
 			local distance = (m:GetPivot().Position-root.Position).Magnitude
 			m.PrimaryPart.Wake.Enabled = not still and speed>.16 and distance<12
-			local bob = if still then 0 else .168*math.sin(phase*3.45)+speed*.23
+			local win=math.clamp(((row.cheer or 0)-t)/.88,0,1)
+			local bob = if still then 0 else .168*math.sin(phase*3.45)+speed*.23+1.21*math.sin(win*math.pi)
 			local side = (i-(#row.models+1)*.5)*2.56
 			local roll = if still then 0 else -.095*math.sin(phase*2)+.11*speed
-			local yaw = if still then 0 else math.sin(phase*1.82)*.138
+			local yaw = if still then 0 else math.sin(phase*1.82)*.138+math.clamp((i-(#row.models+1)*.5)*.43,-.63,.63)*(1-speed)
 			local pitch = if still then 0 else -speed*.135+.059*math.cos(phase*3.45)
 			local goal = root.CFrame*F(side,bob+.38,3.65+math.abs(side)*.23)*R(pitch,yaw,roll)
 			m:PivotTo(if distance>30 then goal else m:GetPivot():Lerp(goal,blend))
@@ -118,6 +122,8 @@ task.spawn(function()
 	end
 end)
 function X.spark(p, event)
+	if cache[p] and event=="Victory" then cache[p].cheer=os.clock()+.88 end
+	if p==me and event=="Born" then U.cue("rebirth") end
 	if campus.reduced() or not p.Character then
 		return
 	end
@@ -199,8 +205,10 @@ function X.hit(i, broken)
 		return
 	end
 	local face = m.Face
+	life.impact(face,i,broken)
 	local pos = face.Position
 	if broken then
+		U.cue("breakBoard")
 		campus.breakGate(face, i)
 		X.spark(me, "Victory")
 	else

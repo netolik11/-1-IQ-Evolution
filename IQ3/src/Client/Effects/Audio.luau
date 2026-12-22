@@ -4,6 +4,9 @@ local click, glass, page, bell = 113397864512278, 82845990304289, 9117229644, 91
 local deny, coins, wind, folder = 122104756433042, 1169806635, 18264807747, 9125557143
 -- sample, rate, gain, sustain
 local cues = {
+	evolve={bell,1.12,.19,.43}, electric={glass,.68,.094,.35}, lift={wind,1.21,.09,.94},
+	rebirth={coins,.84,.19,.93}, breakBoard={folder,.69,.21,.48}, suit={page,.93,.13,.41},
+	border={bell,.86,.12,.77},
 	hover = {click,1.14,.046,.11}, tap = {glass,1,.19,.24}, study = {page,1.28,.185,.24},
 	correct = {bell,1.36,.21,.41}, mistake = {deny,1,.135,.51}, fail = {deny,.76,.15,.64},
 	open = {wind,.84,.19,.76}, cash = {coins,1,.23,.77}, graduation = {1835270782,1,.21,3.8},
@@ -32,17 +35,20 @@ return function(U)
 	end
 	task.spawn(function() pcall(function() content:PreloadAsync(warm) end) end)
 
+	local voices=0
 	local function play(id, pitch, gain, length, parent)
 		local volume = U.settings.Sound / 4
-		if volume <= 0 or (parent and not parent.Parent) then return end
+		if voices>=8 or volume <= 0 or (parent and not parent.Parent) then return end
 		local sample = samples[id]
 		if not sample.IsLoaded and samples[click].IsLoaded then sample = samples[click] end
 		local voice = sample:Clone()
 		voice.PlaybackSpeed = math.clamp(pitch,.58,1.8)
 		voice.Volume = volume * gain
 		voice.Parent = parent or U.gui
+		voices+=1
 		voice:Play()
 		task.delay(length,function()
+			voices-=1
 			if voice.Parent then U.tween(voice,.13,{Volume=0}) end
 		end)
 		game.Debris:AddItem(voice,length+.18)
@@ -61,7 +67,10 @@ return function(U)
 			rate *= ({.93,1.05,.99,1.11})[step]
 		end
 		play(spec[1],rate,spec[3],spec[4],parent)
-		if name=="open" or name=="start" then
+		if name=="evolve" or name=="rebirth" then
+			task.delay(.13,function() play(bell,1.32,.13,.43,parent) end)
+			task.delay(.28,function() play(bell,1.64,.13,.51,parent) end)
+		elseif name=="open" or name=="start" then
 			task.delay(.17,function() play(bell,1.46,.12,.48,parent) end)
 		end
 	end
@@ -79,11 +88,15 @@ return function(U)
 	end
 	local player = game.Players.LocalPlayer
 	task.spawn(function()
-		local current
+		local current,lastZone
 		while U.gui.Parent do
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			local distance = if root then -root.Position.Z else 0
-			local zone = if distance>360 then 3 elseif distance>200 then 2 else 1
+			local area=math.clamp(1+math.floor((distance-40)/96),1,5)
+			if lastZone and area~=lastZone and not U.inCinema then U.cue("border") end
+			lastZone=area
+			local zone=({1,2,1,3,2})[area]
+			decks[zone].PlaybackSpeed=({1,.965,1.085,1.035,.91})[area]
 			if decks[zone].IsLoaded then current = decks[zone] end
 			if not current then
 				for _,s in decks do if s.IsLoaded then current=s break end end

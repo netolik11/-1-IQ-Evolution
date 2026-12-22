@@ -90,6 +90,33 @@ for _, rig in { "R6", "R15" } do
 	A.outfit(avatar, 15)
 	A.equipBook(avatar)
 	assert(avatar.StudyBook.Core and avatar.StudyBook.Spine.ReadGrip.Part0 == hand)
+	local restored=avatar.StudyBook
+	local motor=restored.Spine.ReadGrip
+	for skin=1,15 do
+		A.outfit(avatar,skin)
+		for level,threshold in A.thresholds do
+			A.expression(avatar,threshold)
+			local suit=avatar.Evolution
+			assert(A.evolution(threshold)==level and suit:GetAttribute("Level")==level)
+			if level>1 then assert(A.evolution(threshold-.01)==level-1) end
+			assert(avatar:GetAttribute("Scholar")==skin)
+			assert(restored.Spine.ReadGrip==motor and motor.Part0==hand)
+			assert(restored.Dogear.Transparency==(if level==1 and skin<6 then 0 else 1))
+			if skin>1 then
+				assert(avatar.Uniform:GetAttribute("Pattern")==skin)
+				assert(not suit:FindFirstChild("Blazer") and not suit:FindFirstChild("Part"))
+			end
+			for _,p in suit:GetChildren() do
+				assert(p.Massless and not p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery)
+				assert(p.WeldConstraint.Part0.Parent==avatar and p.WeldConstraint.Part1==p)
+			end
+			A.expression(avatar,threshold)
+			assert(avatar.Evolution==suit,"Duplicate evolution")
+		end
+		A.expression(avatar,0)
+		assert(avatar:GetAttribute("IQLevel")==1 and avatar.IQFace.Drip)
+	end
+	print(rig,"225 level and outfit combinations passed")
 end
 for i = 1, 17 do
 	assert(A.pet(nil, i).PrimaryPart)

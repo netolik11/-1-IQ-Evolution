@@ -2,6 +2,7 @@
 return function(map, C)
 	local zones = {}
 	local black = Color3.fromRGB(6, 6, 9)
+	local slate = Color3.fromRGB(33, 48, 78)
 	local white = Color3.fromRGB(255, 255, 255)
 	for i, v in C.zones do
 		local pad = map:WaitForChild("Zone" .. i)
@@ -38,7 +39,7 @@ return function(map, C)
 			mat.Size = if locked then Vector3.new(size.X, pad.Size.Y - 0.24, pad.Size.Z - 0.24) else size
 			outline.Enabled = locked
 			for part, original in parts do
-				part.Color = if locked then black else original[1]
+				part.Color = if locked then slate:Lerp(original[1], if part.Name=="Cap" then .64 else .29) else original[1]
 				part.Material = if locked then Enum.Material.SmoothPlastic else original[2]
 			end
 			for gui, enabled in labels do gui.Enabled = enabled and not locked end

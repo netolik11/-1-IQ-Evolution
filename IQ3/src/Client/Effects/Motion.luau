@@ -18,7 +18,7 @@ function Motion.bind(model)
 	end
 	return function(t,speed,still)
 		local root=model:GetPivot()
-		local blink=math.max(0,math.cos(t*1.67+id))^125
+		local blink=math.max(0,math.cos(t*(1.35+id%5*.11)+id))^125
 		local wave=math.sin(t*(3.1+speed*1.4))
 		for _,joint in moving do
 			local p,cf,s=joint.part,joint.rest,joint.side
@@ -64,6 +64,31 @@ function Motion.egg(model)
 	if not model.Name:match("^Egg%d+$") then return nil end
 	local center = model:GetPivot()
 	local pieces = {}
+	local cracks = {}
+	local primary=model.PrimaryPart
+	local span=math.max(primary.Size.X,primary.Size.Y,primary.Size.Z)
+	-- The pivot is the inset latch, not the outer surface of the shell.
+	local front=0
+	for _,piece in model:GetChildren() do
+		if piece.Name=="Crown" or piece.Name=="Base" then
+			local cf=center:ToObjectSpace(piece.CFrame)
+			local ext=piece.Size
+			local dz=(math.abs(cf.RightVector.Z)*ext.X+math.abs(cf.UpVector.Z)*ext.Y+math.abs(cf.LookVector.Z)*ext.Z)*.5
+			front=math.max(front,-cf.Z+dz)
+		end
+	end
+	for j=-1,1 do
+		local p=Instance.new("Part")
+		p.Name="Seam light"
+		p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery=true,false,false,false
+		p.Material=Enum.Material.Neon
+		p.Color=Color3.fromHex("FFF4B2")
+		p.Transparency=1
+		p.Size=Vector3.new(.029*span,.345*span,.035*span)
+		p.CFrame=center*F(-.04*span,j*.302*span,-front-.025+.045*math.abs(j))*R(0,0,if j==0 then -.46 else .46)
+		p.Parent=model
+		cracks[p]=true
+	end
 	for _, p in model:GetChildren() do
 		pieces[p]=center:ToObjectSpace(p.CFrame)
 	end
@@ -71,10 +96,13 @@ function Motion.egg(model)
 		local u = if opening then math.clamp((age-.43)/.45,0,1) else 0
 		local lift = u*u*(3-2*u)
 		local wobble = if opening then .086*math.sin(age*31)*(1-lift) else .022*math.sin(age*2.4)
-		local frame = center*R(0,0,wobble)
+		local frame = center*F(0,.22*math.sin(u*math.pi),0)*R(0,0,wobble)
 		local crown = frame*F(0,lift*.92,0)*R(-.24*lift,lift*1.65,0)
 		local base = frame*F(0,-lift*.38,0)*R(0,-lift*.61,0)
 		for p,cf in pieces do
+			if cracks[p] then
+				p.Transparency=if opening then 1-math.clamp((age-.18)*5,0,1)*(1-lift) else 1
+			end
 			p.CFrame = (if p.Name=="Crown" then crown elseif p.Name=="Base" then base else frame)*cf
 		end
 	end

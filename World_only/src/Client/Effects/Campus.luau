@@ -2,6 +2,7 @@
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 local lighting = game.Lighting
 local rgb = Color3.fromHex
+local tints={"FFAC53","FFCF64","56D7BC","72CAFF","D7A2FF"}
 local neon = Enum.Material.Neon
 local function clamp(n)
 	n = math.clamp(n, 0, 1)
@@ -62,14 +63,15 @@ return function(U, A, C)
 		local burst = A.model(workspace, "Gate release")
 		game.Debris:AddItem(burst, 1.4)
 		local z = C.boardZ(index)
-		local tint = if index<=5 then "FFBD65" elseif index<=10 then "61FFE5" else "E3B4FF"
+		local zone=math.ceil(index/3)
+		local tint=tints[zone]
 		local fragments = {}
 		for x = -2, 2 do
 			for y = -1, 1 do
 				local side = if x == 0 then (if y==0 then 1 else -1) else math.sign(x)
 				local cf = face.CFrame * F(x*face.Size.X/5,y*face.Size.Y/3,0)
-				local p = piece(burst,"Panel",cf,V(face.Size.X/5-.06,face.Size.Y/3-.05,.32),face.Color:ToHex(),Enum.Material.Wood)
-				table.insert(fragments, {p,cf,V(side*(14+math.random()*10),10+6*y,-5-math.random()*11),side})
+				local p = piece(burst,"Panel",cf,V(face.Size.X/5-.06,face.Size.Y/3-.05,.32),if zone<=2 then face.Color:ToHex() else tint,({Enum.Material.Wood,Enum.Material.WoodPlanks,Enum.Material.Glass,Enum.Material.Metal,Enum.Material.Marble})[zone])
+				table.insert(fragments, {p,cf,V(side*(10+zone*2+math.random()*8),8+zone+6*y,-5-math.random()*11),side})
 			end
 		end
 		for _, side in {-1,1} do
@@ -88,7 +90,7 @@ return function(U, A, C)
 			while time < .85 and burst.Parent do
 				time += game:GetService("RunService").Heartbeat:Wait()
 				for _, f in fragments do
-					f[1].CFrame = (f[2] + f[3]*time + V(0,-35*time*time,0)) * R(time*5,f[4]*time*4,-time*3)
+					f[1].CFrame = (f[2] + f[3]*time + V(0,(-43+4*zone)*time*time,0)) * R(time*5,f[4]*time*4,-time*3)
 					f[1].Transparency = clamp((time-.23)/.55)
 				end
 			end
@@ -137,16 +139,19 @@ return function(U, A, C)
 			local quiet = reduced() or U.inCinema
 			local t = os.clock()
 			local travel = if U.inCinema or not root then 0 else -root.Position.Z
-			local science = clamp((travel-174)/52)
-			local space = clamp((travel-334)/52)
-			phase += (science+space-phase)*.16
-			local a,b = math.min(phase,1), math.max(phase-1,0)
-			tone.TintColor = rgb("FFFCF6"):Lerp(rgb("E2FAFF"),a):Lerp(rgb("F6E5FF"),b)
-			lighting.ClockTime = 15 - a*2.2 + b*5
-			lighting.OutdoorAmbient = rgb("A4C4E2"):Lerp(rgb("94CBDB"),a):Lerp(rgb("AB96DB"),b)
+			local goal=0
+			for j=1,4 do goal+=clamp((travel-96*j-20)/40) end
+			phase+=(goal-phase)*.14
+			local k=math.min(4,1+math.floor(phase))
+			local a=phase-k+1
+			local function grade(list) return rgb(list[k]):Lerp(rgb(list[k+1]),a) end
+			tone.TintColor=grade({"FFFCF6","FFEFD8","E1FAFB","E4F0FF","F7E9FF"})
+			local times={14.5,16.15,13.15,16.4,17.85}
+			lighting.ClockTime=times[k]+a*(times[k+1]-times[k])
+			lighting.OutdoorAmbient=grade({"A4C4E2","C6B7A4","91BFCB","99B6D8","A399D6"})
 			if sky then
-				sky.Color = rgb("D7EAFF"):Lerp(rgb("B4F0FA"),a):Lerp(rgb("BFACFF"),b)
-				sky.Haze = .75 + b*.38
+				sky.Color=grade({"B9E4FF","FFDBB2","BCF5F4","A9DBFF","CFB8FA"})
+				sky.Haze=.65+phase*.09
 			end
 			for part, emitter in emitters do
 				emitter.Enabled = not quiet and (pos-part.Position).Magnitude<65
@@ -162,7 +167,7 @@ return function(U, A, C)
 			if on and oldIndex~=index then
 				for _, item in arrows do
 					item[1].CFrame = F(0,0,C.boardZ(index))*item[2]
-					item[1].Color = rgb(if index<=5 then "FFBD65" elseif index<=10 then "32DACC" else "B482FF")
+					item[1].Color = rgb(tints[math.ceil(index/3)])
 				end
 				oldIndex=index
 			end

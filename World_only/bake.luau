@@ -7,9 +7,10 @@ local lighting = data:GetService("Lighting")
 lighting.Technology = rb.Enum.Technology.Future
 lighting.LightingStyle = rb.Enum.LightingStyle.Realistic
 lighting.GlobalShadows = true
-lighting.Brightness = 2.27
+lighting.Brightness = 2.52
+lighting.ShadowSoftness = .53
 lighting.TimeOfDay = "15:00:00"
-lighting.ExposureCompensation = -0.19
+lighting.ExposureCompensation = -.09
 for k, v in rb do
 	env[k] = v
 end
@@ -22,7 +23,10 @@ local lib = data:GetService("ReplicatedStorage").Library
 rb.implementMethod("Instance", "WaitForChild", function(obj, key)
 	return assert(obj:FindFirstChild(key), key)
 end)
-require("./blender/expansion")(map, C, module("Shared/Assets/Art"), rb)
+local art = module("Shared/Assets/Art")
+require("./blender/expansion")(map, C, art, rb)
+require("./blender/collection")(map, lib, art, rb)
+require("./blender/studs")(map, C, art, rb)
 for i in C.zones do
 	local pad = map["Zone"..i]
 	for _, part in map:GetChildren() do
@@ -34,6 +38,7 @@ for i in C.zones do
 end
 if table.find(require("@lune/process").args, "export-map") then
 	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
+	fs.writeFile("assets/Library.rbxm", rb.serializeModel({lib}))
 end
 for i = 1, 7 do
 	assert(lib["Expression"..i].PrimaryPart.Name=="Head")

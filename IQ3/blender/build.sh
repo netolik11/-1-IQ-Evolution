@@ -6,7 +6,7 @@ if [ "${1:-}" = "--regenerate" ]; then
     lune run blender/seed
     blender -b --python-exit-code 1 -P blender/campus.py
     blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/sky.py
-    blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/film.py -P blender/discovery.py
+    blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/film.py -P blender/discovery.py -P blender/next.py
 fi
 blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/export.py
 lune run blender/import

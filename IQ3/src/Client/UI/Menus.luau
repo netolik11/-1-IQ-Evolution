@@ -510,10 +510,12 @@ function M.hatch(id, d, send, replay)
 	local eggIdx = math.clamp(math.ceil(id / 5), 1, #C.eggs)
 	local p = U.open("Reveal", "Hatching Egg")
 	local v = U.viewport(p, A.copy("Egg" .. eggIdx), 192, 80, 248, 224)
-	L(p, "Opening your new companion…", 44, 326, 544, 38, 19, U.textSecondary)
+	local skip=U.isReduced()
+	B(p, "Skip", 248, 326, 136, 38, U.slate, function() skip=true end)
 
 	task.spawn(function()
-		for i = 1, 8 do
+		for i = 1, 10 do
+			if skip then break end
 			if not v.Parent then
 				return
 			end
