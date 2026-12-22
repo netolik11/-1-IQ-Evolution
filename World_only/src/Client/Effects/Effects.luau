@@ -2,6 +2,8 @@ local RS = game.ReplicatedStorage
 local C = require(RS.Shared.Config)
 local A = require(RS.Shared.Assets.Art)
 local U = require(script.Parent.Parent.UI.UI)
+require(script.Parent.Audio)(U)
+local campus = require(script.Parent.Campus)(U, A, C)
 local players = game.Players
 local me = players.LocalPlayer
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
@@ -34,6 +36,7 @@ local function refresh(p, c)
 			local m = A.pet(workspace, tonumber(n))
 			A.text(m.PrimaryPart, C.pets[tonumber(n)], 90, 17, 1.4)
 			m:PivotTo(c:GetPivot())
+			campus.trail(m.PrimaryPart)
 			table.insert(row.models, m)
 		end
 	end
@@ -65,7 +68,11 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 		end
 		local row = refresh(p, c)
 		for i, m in row.models do
-			local y = if U.settings.Reduced then 0 else math.sin(t * 3 + i) * 0.33
+			local trail = m.PrimaryPart.Wake
+			local distance = (m:GetPivot().Position - c.HumanoidRootPart.Position).Magnitude
+			trail.Enabled = not campus.reduced() and not U.inCinema and distance < 12
+			if distance > 30 then m:PivotTo(c:GetPivot()) end
+			local y = if campus.reduced() then 0 else math.sin(t * 3 + i) * 0.33
 			m:PivotTo(
 				m:GetPivot():Lerp(c.HumanoidRootPart.CFrame * F((i - (#row.models + 1) / 2) * 2.25, y, 3.4), 0.24)
 			)
@@ -84,7 +91,7 @@ task.spawn(function()
 		symbols[i] = map:WaitForChild("Symbol" .. i):WaitForChild("BillboardGui")
 	end
 	while task.wait(0.07) do
-		if U.settings.Reduced then
+		if campus.reduced() or U.inCinema or not workspace.CurrentCamera then
 			continue
 		end
 		local t = os.clock()
@@ -99,7 +106,7 @@ task.spawn(function()
 	end
 end)
 function X.spark(p, event)
-	if U.settings.Reduced or not p.Character then
+	if campus.reduced() or not p.Character then
 		return
 	end
 	local r = p.Character:FindFirstChild("HumanoidRootPart")
@@ -133,7 +140,7 @@ end
 function X.study(zone, n)
 	U.float("+" .. C.f(n) .. " IQ", "80F6FF")
 	U.cue("study")
-	if U.settings.Reduced then
+	if campus.reduced() then
 		return
 	end
 	local avatar = me.Character
@@ -177,29 +184,30 @@ function X.study(zone, n)
 end
 function X.hit(i, broken)
 	local m = map:FindFirstChild("Board" .. i)
-	if not m or U.settings.Reduced then
+	if not m or campus.reduced() then
 		return
 	end
 	local face = m.Face
 	local pos = face.Position
-	for j = 1, if broken then 22 else 6 do
-		local o = A.part(
-			workspace,
-			"Chalk",
-			V(0.29, 0.55, 0.22),
-			F(pos + V(math.random(-5, 5), 0, 1)),
-			if broken then "FFBD55" else "FFFFFF"
-		)
-		U.tween(
-			o,
-			0.65,
-			{ CFrame = o.CFrame * F(math.random(-4, 4), math.random(-5, 4), 3) * R(3, 1, 1), Transparency = 1 }
-		)
-		game.Debris:AddItem(o, 0.7)
-	end
 	if broken then
+		campus.breakGate(face, i)
 		X.spark(me, "Victory")
 	else
+		for _ = 1, 6 do
+			local o = A.part(
+				workspace,
+				"Chalk",
+				V(0.29, 0.55, 0.22),
+				F(pos + V(math.random(-5, 5), 0, 1)),
+				"FFFFFF"
+			)
+			U.tween(
+				o,
+				0.65,
+				{ CFrame = o.CFrame * F(math.random(-4, 4), math.random(-5, 4), 3) * R(3, 1, 1), Transparency = 1 }
+			)
+			game.Debris:AddItem(o, 0.7)
+		end
 		face.Position += V(0.32, 0, 0)
 		U.tween(face, 0.14, { Position = pos })
 	end

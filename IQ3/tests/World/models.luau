@@ -50,8 +50,21 @@ for _, rig in { "R6", "R15" } do
 	for i = 2, 15 do
 		A.outfit(avatar, i)
 		assert(avatar.Uniform.Jacket and avatar.StudyBook == book)
+		assert(book.PrimaryPart.ReadGrip.Part0 == hand)
+		if i >= 10 then
+			assert(book.Core and not book:FindFirstChild("Digit"))
+		elseif i >= 6 then
+			assert(book.Digit and book.Spine.Transparency == 1)
+		else
+			assert(book.Spine.Transparency == 0)
+		end
 	end
 	A.outfit(avatar, 1)
+	assert(book.Spine.Transparency == 0 and not book:FindFirstChild("Core"))
+	book:Destroy()
+	A.outfit(avatar, 15)
+	A.equipBook(avatar)
+	assert(avatar.StudyBook.Core and avatar.StudyBook.Spine.ReadGrip.Part0 == hand)
 end
 for i = 1, 17 do
 	assert(A.pet(nil, i).PrimaryPart)

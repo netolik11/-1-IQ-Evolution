@@ -6,8 +6,11 @@ if [ "${1:-}" = "--regenerate" ]; then
     lune run blender/seed
     blender -b --python-exit-code 1 -P blender/campus.py
     blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/sky.py
+    blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/film.py
 fi
 blender -b ../IQ-Campus.blend --python-exit-code 1 -P blender/export.py
 lune run blender/import
+rojo build -o base.rbxlx
+lune run bake export-map
 rojo build -o base.rbxlx
 lune run bake

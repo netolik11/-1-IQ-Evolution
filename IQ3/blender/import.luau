@@ -40,7 +40,23 @@ for _, v in records do
 	p.Color = rb.Color3.fromHex(v.color)
 	p.Material = rb.Enum.Material[v.material]
 	p.Transparency = v.alpha
-	p.Shape = rb.Enum.PartType[v.shape]
+	-- Roblox Ball parts force all three axes to the smallest dimension.
+	local oval = math.abs(v.size[1]-v.size[2]) > 0.001 or math.abs(v.size[2]-v.size[3]) > 0.001
+	if v.shape == "Ball" and oval and not v.solid then
+		p.Shape = rb.Enum.PartType.Block
+		local mesh = rb.Instance.new("SpecialMesh")
+		mesh.MeshType = rb.Enum.MeshType.Sphere
+		mesh.Scale = rb.Vector3.new(1, 1, 1)
+		mesh.Parent = p
+	elseif not v.solid and v.shape == "Cylinder" and math.abs(v.size[2]-v.size[3]) > 0.01 then
+		local mesh = rb.Instance.new("SpecialMesh")
+		mesh.MeshType = rb.Enum.MeshType.Cylinder
+		p.CFrame *= rb.CFrame.Angles(0, 0, -math.pi/2)
+		p.Size = rb.Vector3.new(v.size[2], v.size[1], v.size[3])
+		mesh.Parent = p
+	else
+		p.Shape = rb.Enum.PartType[v.shape]
+	end
 	if v.alpha > 0.45 then
 		p.CastShadow = false
 	end

@@ -22,7 +22,15 @@ function A.part(parent, name, size, cf, color, material, solid, shape)
 end
 local part = A.part
 function A.ball(parent, cf, size, color)
-	return part(parent, "Orb", size, cf, color, nil, false, Enum.PartType.Ball)
+	local p = part(parent, "Orb", size, cf, color)
+	if size.X == size.Y and size.Y == size.Z then
+		p.Shape = Enum.PartType.Ball
+	else
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+	return p
 end
 function A.model(parent, name)
 	local m = Instance.new("Model")
@@ -55,59 +63,8 @@ function A.text(p, str, w, h, offset, face)
 end
 -- Blender export library. Models are stored in local coordinates.
 local library = game:GetService("ReplicatedStorage"):WaitForChild("Library")
--- Advanced uniforms use the same head accessories in both rigs and previews.
-local styles = {
-	[11] = { "126B74", "6BFFCA", "Wings" },
-	[12] = { "AC3B1F", "FFD052", "Sun" },
-	[13] = { "613DB5", "F8A2FF", "Prism" },
-	[14] = { "183F8E", "60DEFF", "Visor" },
-	[15] = { "241A43", "FFCB56", "Crown" },
-}
-local function decorate(m, style, preview)
-	local coat, glow, motif = table.unpack(style)
-	for _, p in m:GetChildren() do
-		if p.Name == "Pin" or p.Name == "Honor" then
-			p:Destroy()
-		elseif p.Name == "Torso" or p.Name == "Jacket" or p.Name == "Arm" or p.Name == "Cap" then
-			p.Color = rgb(coat)
-		elseif p.Name == "Tie" or p.Name == "Mortarboard" or p.Name == "Brim" then
-			p.Color = rgb(glow)
-			p.Material = Enum.Material.Neon
-		end
-	end
-	local origin = if preview then m.Head.CFrame * F(0, 0.2, 0) else F()
-	local function gem(x, y, z, w, h, angle)
-		part(m, motif, V(w, h, 0.18), origin * F(x, y, z) * CFrame.Angles(0, 0, angle), glow, Enum.Material.Neon)
-	end
-	if motif == "Visor" then
-		gem(0, 0, -0.81, 1.9, 0.26, 0)
-	elseif motif == "Prism" then
-		gem(0, 1.38, 0, 0.56, 0.56, math.pi / 4)
-	elseif motif == "Crown" then
-		for i = -2, 2 do
-			gem(i * 0.34, 1.16, -0.58, 0.2, if i % 2 == 0 then 0.76 else 0.44, -i * 0.1)
-		end
-	elseif motif == "Sun" then
-		for i = -3, 3 do
-			local a = i * 0.44
-			gem(math.sin(a) * 1.25, 0.5 + math.cos(a) * 0.9, 0, 0.14, 0.54, -a)
-		end
-	else
-		for _, side in { -1, 1 } do
-			for j = 0, 2 do
-				gem(side * (1.12 - j * 0.12), 0.86 + j * 0.18, 0, 0.62, 0.12, side * 0.52)
-			end
-		end
-	end
-end
 function A.copy(name, parent)
-	local kind, index = name:match("^(%a+)(%d+)$")
-	local style = (kind == "Uniform" or kind == "Look") and styles[tonumber(index)]
-	local m = library:WaitForChild(if style then kind .. "10" else name):Clone()
-	if style then
-		m.Name = name
-		decorate(m, style, kind == "Look")
-	end
+	local m = library:WaitForChild(name):Clone()
 	m.Parent = parent
 	return m
 end
@@ -123,24 +80,41 @@ function A.book(parent, cf, col)
 	m:Destroy()
 end
 function A.pet(parent, id)
-	if id ~= 16 and id ~= 17 then return A.copy("Pet" .. id, parent) end
-	local m = A.copy(if id == 16 then "Pet6" else "Pet11")
-	local accent = if id == 16 then "FF9238" else "A496FF"
-	m.Name = "Pet" .. id
-	m.PrimaryPart.Color = rgb(accent)
-	for i = 1, 7 do
-		local angle = i * math.pi * 2 / 7
-		local cf = m.PrimaryPart.CFrame * F(0.73 * math.cos(angle), 1.15, 0.73 * math.sin(angle))
-		part(m, "Halo", V(0.18, 0.18, 0.18), cf, accent, Enum.Material.Neon, false, Enum.PartType.Ball)
-	end
-	m.Parent = parent
-	return m
+	return A.copy("Pet" .. id, parent)
 end
 function A.teacher(parent, cf)
 	local m = A.copy("MsGreen")
 	m:PivotTo(cf * F(0, 3.22, 0))
 	m.Parent = parent
 	return m
+end
+-- Keep the same Motor6D throughout an outfit change, even during a page flip.
+local function instrument(book, tier)
+	if book:GetAttribute("Instrument") == tier then return end
+	local spine = book.PrimaryPart
+	for _, piece in book:GetChildren() do
+		if piece:GetAttribute("Overlay") then
+			piece:Destroy()
+		else
+			piece.Transparency = if tier == "Notebook" then 0 else 1
+		end
+	end
+	if tier ~= "Notebook" then
+		local overlay = A.copy(tier)
+		for _, piece in overlay:GetChildren() do
+			piece:SetAttribute("Overlay", true)
+			piece.CFrame = spine.CFrame * piece.CFrame
+			piece.Massless = true
+			piece.CastShadow = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = spine, piece
+			w.Parent = piece
+			piece.Anchored = false
+			piece.Parent = book
+		end
+		overlay:Destroy()
+	end
+	book:SetAttribute("Instrument", tier)
 end
 function A.equipBook(char)
 	if char:FindFirstChild("StudyBook") then
@@ -171,9 +145,14 @@ function A.equipBook(char)
 	motor.Part1 = spine
 	motor.C0 = grip
 	motor.Parent = spine
+	instrument(m, char:GetAttribute("Instrument") or "Notebook")
 	m.Parent = char
 end
 function A.outfit(char, id)
+	local tier = if id >= 10 then "Cosmos" elseif id >= 6 then "Calculator" else "Notebook"
+	char:SetAttribute("Instrument", tier)
+	local book = char:FindFirstChild("StudyBook")
+	if book then instrument(book, tier) end
 	local old = char:FindFirstChild("Uniform")
 	if old then
 		old:Destroy()
@@ -189,14 +168,14 @@ function A.outfit(char, id)
 	local m = A.copy("Uniform" .. id)
 	m.Name = "Uniform"
 	for _, p in m:GetChildren() do
-		local body = p.Name == "Jacket" or p.Name == "Tie" or p.Name == "Pack"
-		local base = if body then torso else head
+		-- H_ pieces are authored relative to the head, the rest in torso space.
+		local hat = p.Name:sub(1, 2) == "H_"
+		local base = if hat then head else torso
 		local offset = p.CFrame
-		if body then
-			local stretch = torso.Size / V(2, 2, 1)
-			p.Size *= stretch
-			offset = F(offset.Position * stretch) * offset.Rotation
-		end
+		local stretch = if hat then V(1, 1, 1) * math.clamp(head.Size.Y, 0.9, 1.35)
+			else torso.Size / V(2, 2, 1)
+		p.Size *= stretch
+		offset = F(offset.Position * stretch) * offset.Rotation
 		p.CFrame = base.CFrame * offset
 		p.Massless = true
 		p.Anchored = false

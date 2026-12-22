@@ -16,21 +16,23 @@ return function()
 	lighting.GlobalShadows = true
 	lighting.ShadowSoftness = 0.32
 	local tone = Instance.new("ColorCorrectionEffect")
-	tone.Saturation = 0.025
+	tone.Name = "CampusTone"
+	tone.Saturation = 0.085
 	tone.Contrast = 0.045
 	tone.TintColor = Color3.fromHex("FFFCF6")
 	tone.Parent = lighting
 	local rays = Instance.new("SunRaysEffect")
-	rays.Intensity = 0.044
+	rays.Intensity = 0.065
 	rays.Spread = 0.24
 	rays.Parent = lighting
-	lighting.Brightness = 1.95
+	lighting.Brightness = 2.27
 	lighting.Ambient = Color3.fromHex("77779E")
 	lighting.OutdoorAmbient = Color3.fromHex("A4C4E2")
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.085
+	bloom.Intensity = 0.154
 	bloom.Size = 22
-	bloom.Threshold = 1.35
+	bloom.Threshold = 1.16
 	bloom.Parent = lighting
+	require(script.Parent.Runway).start(require(game.ReplicatedStorage.Shared.Config))
 	return workspace:WaitForChild("Map")
 end

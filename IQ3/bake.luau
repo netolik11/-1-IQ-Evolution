@@ -7,7 +7,7 @@ local lighting = data:GetService("Lighting")
 lighting.Technology = rb.Enum.Technology.Future
 lighting.LightingStyle = rb.Enum.LightingStyle.Realistic
 lighting.GlobalShadows = true
-lighting.Brightness = 1.95
+lighting.Brightness = 2.27
 lighting.TimeOfDay = "15:00:00"
 lighting.ExposureCompensation = -0.19
 for k, v in rb do
@@ -28,17 +28,17 @@ if table.find(require("@lune/process").args, "export-map") then
 end
 assert(lib.StudyBook.PrimaryPart.Name == "Spine")
 assert(lib.MsGreen.PrimaryPart.Name == "Jacket")
-for i = 1, 15 do
+for i = 1, 17 do
 	assert(lib["Pet" .. i].PrimaryPart)
 end
-for i = 1, 10 do
+for i = 1, 15 do
 	assert(lib["Look" .. i].Torso and map["Look" .. i])
 end
 for i = 1, 3 do
 	assert(lib["Egg" .. i].Shell and map["Egg" .. i])
 end
 assert(lib.Classroom.Faculty1.Arm and lib.Atlas.Pages)
-for i = 2, 10 do
+for i = 2, 15 do
 	assert(lib["Uniform" .. i].Jacket)
 end
 for _, station in { "Skins", "Pets", "Rebirth", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
@@ -97,8 +97,23 @@ end
 check(map)
 local district = map["Sky Academy"]
 assert(district["Meridian gate"] and district.Observatory and district["Hall of scholars"])
-for _, name in {"Orchard", "Tidal gardens", "Sun court", "Amethyst peaks", "Crown walk"} do
-	assert(district[name].Planet)
+assert(district.Schoolyard.Locker and district.Schoolyard.Rim and district.Schoolyard.Slat)
+assert(district["Science Hall"].Flask and district["Science Hall"].Hologram and district["Science Hall"].Telescope)
+assert(district["Space Academy"]["Gold stage"] and district["Space Academy"]["Flying arch"])
+assert(lib.Calculator.Digit and lib.Cosmos.Core)
+for _, egg in C.passEggs do
+	local center = map.Hatchery[egg.name].Foot.CFrame.Position
+	for _,name in {"Rebirth","peak","r","best","lifetime","correct"} do
+		local point = map[name].CFrame.Position
+		assert(math.abs(center.Z-point.Z)>7 or math.abs(center.X-point.X)>12, name)
+	end
+end
+for _,piece in district["Space Academy"]:GetChildren() do
+	local p = piece.CFrame.Position
+	if math.abs(p.X)<5 and p.Y>1 then
+		local t = (p.Z-C.schoolZ-1)/(4-C.schoolZ-1)
+		assert(C.flightHeight(t,2)>p.Y+piece.Size.Y/2+3, piece.Name)
+	end
 end
 for _, part in district:GetDescendants() do
 	if part:IsA("BasePart") then
