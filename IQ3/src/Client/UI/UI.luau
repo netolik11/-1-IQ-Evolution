@@ -105,7 +105,6 @@ local SPRITE_CELLS = {
 	training = { "iconsExtra", 268, 15, 232, 226 },
 }
 local ICON_ALIASES = {
-	skins = "shirt",
 	pets = "paw",
 	eggs = "egg",
 	rebirth = "sparkles",
@@ -166,7 +165,6 @@ local function autoButtonSkin(colorHex, w, h)
 end
 
 local WINDOW_RECTS = {
-	skins = { "windows1", 0, 0, 508, 380 },
 	pets = { "windows1", 516, 0, 508, 380 },
 	eggs = { "windows1", 0, 388, 508, 380 },
 	rebirth = { "windows1", 516, 388, 508, 380 },
@@ -1303,7 +1301,6 @@ local panelScale = Instance.new("UIScale", panel)
 local panelTween, scaleTween, shadowScaleTween, shadowFadeTween
 
 local ACCENT = {
-	Skins = U.pink,
 	Pets = "F59E0B",
 	Eggs = U.blue,
 	Rebirth = U.purple,

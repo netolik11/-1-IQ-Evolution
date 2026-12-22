@@ -5,4 +5,4 @@
 - Вопросы и ротация тем находятся в src/Server/Gameplay/Questions.luau.
 - Engine управляет экзаменами и покупками. Оба Bootstrap связывают сервер и клиент.
 - Проверки находятся в tests/Gameplay и tests/spec.luau.
-- Цены и множители лежат в [Config](../IQ3/src/Shared/Config.luau), модели в [Art](../IQ3/src/Shared/Assets/Art.luau). Все 15 скинов доступны через меню Skins и стенды. [Пропуска и карта](../IQ3/ROBLOX-PASSES.md).
+- Цены и множители лежат в [Config](../IQ3/src/Shared/Config.luau), модели в [Art](../IQ3/src/Shared/Assets/Art.luau). Все 15 скинов доступны только у своих стендов. [Пропуска и карта](../IQ3/ROBLOX-PASSES.md).

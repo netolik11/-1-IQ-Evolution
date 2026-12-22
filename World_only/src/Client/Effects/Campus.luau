@@ -105,7 +105,7 @@ return function(U, A, C)
 				arrows[#arrows+1] = {p, F(2.13*s,.235,-4.1*i)*R(0,-s*.48,0),i}
 			end
 		end
-		local eggs, emitters, holograms = {}, {}, {}
+		local eggs, emitters = {}, {}
 		local function addEgg(group)
 			local center = group:WaitForChild("Band").CFrame.Position
 			local pieces = {}
@@ -124,16 +124,6 @@ return function(U, A, C)
 		for i in C.boards do
 			local vip = map:WaitForChild("VIPCash"..i)
 			emitters[vip] = dust(vip,"CE8CFF",false)
-		end
-		for i in C.courts do
-			local m = map:WaitForChild("Target"..i)
-			local pivot = m:WaitForChild("Heart").Position
-			-- Rotate only the raised crystal, leaving the ground runes level.
-			local pieces = {}
-			for _, p in m:GetChildren() do
-				if p.Name~="Rune" then pieces[p] = F(-pivot)*p.CFrame end
-			end
-			table.insert(holograms,{pivot,pieces})
 		end
 		local tone = lighting:WaitForChild("CampusTone")
 		local sky = lighting:FindFirstChildOfClass("Atmosphere")
@@ -161,12 +151,10 @@ return function(U, A, C)
 			for part, emitter in emitters do
 				emitter.Enabled = not quiet and (pos-part.Position).Magnitude<65
 			end
-			for _, group in {eggs,holograms} do
-				for i, row in group do
-					if (pos-row[1]).Magnitude>86 then continue end
-					local spin = if quiet then F() else F(0,.29*math.sin(1.75*t+i),0)*R(0,t*.78+i,0)
-					for p,cf in row[2] do p.CFrame = F(row[1])*spin*cf end
-				end
+			for i, row in eggs do
+				if (pos-row[1]).Magnitude>86 then continue end
+				local spin = if quiet then F() else F(0,.29*math.sin(1.75*t+i),0)*R(0,t*.78+i,0)
+				for p,cf in row[2] do p.CFrame = F(row[1])*spin*cf end
 			end
 			local grade = root and tonumber(root.CollisionGroup:match("^Grade(%d+)$"))
 			local index = if grade then grade-1 else 0

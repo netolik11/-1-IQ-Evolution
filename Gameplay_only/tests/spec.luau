@@ -256,16 +256,23 @@ for i = 2, 15 do
 	assert(run("Skin", i) == "Outfit" and s.d.skin == i and s.d.wins == 0)
 end
 print("Sequential shop upgrades passed")
-for i,v in C.courts do
-	s = new()
-	assert(C.zone(v[4],3,v[5]) == i and C.multiplier(s.d,i) == 1)
-	s.d.access = { ["Zone"..i] = true }
-	assert(C.multiplier(s.d,i) == v[3])
-	s.d.access = nil
-	for k = 2,15 do
-		s.d.owned[k] = true
-		assert(C.multiplier(s.d,i) == (if v[2] > 0 and k >= v[2] then v[3] else 1))
-	end
+for _,x in {-31,-55,-79} do
+	for _,z in {-12,20} do assert(C.zone(x,3,z) == nil) end
+end
+assert(C.atStand(6) and not C.atStand(6.01))
+for i in C.boards do
+	local z = C.boardZ(i)
+	local index, open = C.boardApproach(i,0,3,z+9,nil)
+	assert(not open)
+	index, open = C.boardApproach(i,0,3,z+4,index)
+	assert(open and index == i)
+	index, open = C.boardApproach(i,0,3,z+3,index)
+	assert(not open)
+	index, open = C.boardApproach(i,0,3,z+8,index)
+	assert(not index and not open)
+	index, open = C.boardApproach(i,0,3,z+2,index)
+	assert(open)
+	assert(not C.boardApproach(i,17,3,z+3,nil))
 end
 for i in C.boards do
 	s = new()
@@ -286,4 +293,4 @@ s = new()
 s.d.access = {EggSolar=true, EggLunar=true}
 assert(C.gain(s.d) == 0.25 * 49)
 assert(not run("Hatch",4) and #s.d.pets == 0)
-print("Training passes, guaranteed companions and 15 VIP pads passed")
+print("Board approach, stands, guaranteed companions and 15 VIP pads passed")

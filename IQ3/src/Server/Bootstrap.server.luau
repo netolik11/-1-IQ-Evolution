@@ -227,12 +227,19 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 		return
 	end
 	if a == "Preview" then
-		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar" else "Zone" .. x
+		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar" else ""
 		passes.preview(p, s, key)
 		return
 	end
 	local r = root(p)
 	local pos = if r then r.Position else Vector3.new(0, -100, 0)
+	if a == "Skin" then
+		local stand = C.skins[x] and map:FindFirstChild("Look" .. x)
+		if not r or not stand or not C.atStand((pos - stand.Position).Magnitude) then
+			send(p, s, "Notice", "Move closer to this uniform stand.")
+			return
+		end
+	end
 	local z = C.zone(pos.X, pos.Y, pos.Z)
 	local near = C.near(s.d.index, pos.X, pos.Y, pos.Z)
 	if a == "Answer" and not near then
@@ -777,7 +784,7 @@ for i, row in C.boards do
 		)
 
 		-- Chalk prompt cleanly above the wooden shelf
-		chalkLine(chalkRoot, 190, 268, 310, 28, 20, "CBEFE2", Enum.TextXAlignment.Center, "[E] Start Quiz", Enum.Font.IndieFlower)
+		chalkLine(chalkRoot, 190, 268, 310, 28, 20, "CBEFE2", Enum.TextXAlignment.Center, "Walk up to start", Enum.Font.IndieFlower)
 
 		-- Warm wooden chalk shelf along bottom edge with white chalk stick & yellow sponge (from Image 3)
 		local shelf = Instance.new("Frame")

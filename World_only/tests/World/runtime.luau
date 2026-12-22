@@ -25,7 +25,9 @@ local map = scene.Map
 for _, hatch in map.Hatchery:GetChildren() do
 	assert(hatch.Band and hatch.Foot)
 end
-for i in C.courts do assert(map["Target"..i].Heart) end
+for i = 9,14 do assert(not map:FindFirstChild("Zone"..i) and not map:FindFirstChild("Target"..i)) end
+assert(not map:FindFirstChild("Core"))
+for i in C.boards do assert(map["VIPCash"..i].SurfaceGui.TextLabel.Text == "VIP") end
 for i = 1, 8 do assert(map["Target"..i]) end
 for i = 1, 6 do assert(map["Symbol"..i].BillboardGui) end
 assert(map["Graduation arch"].Portal)
@@ -79,3 +81,30 @@ U.sound(1)
 U.sound(1,true)
 assert(#samples==before)
 print("15 strips, gate direction, VIP boundaries, animation anchors, teacher stride, audio cues and mute passed")
+-- Exercise local zone appearance against the actual place.
+rb.implementMethod("Instance","WaitForChild",function(self,name)
+	return assert(self:FindFirstChild(name),name)
+end)
+local envTraining = {}
+for key,value in rb do envTraining[key] = value end
+local original = {}
+for i,v in C.zones do
+	local mat = map["TrainingMat"..i]
+	original[i] = {mat.Color,mat.Size,map["Zone"..i].Color}
+end
+local update = lua.load(client.Training.Source,{environment=envTraining,injectGlobals=true})()(map,C)
+for _,level in {0,1,2,3,5,7,10,15,0} do
+	update(level)
+	for i,v in C.zones do
+		local mat,pad = map["TrainingMat"..i],map["Zone"..i]
+		local locked = level < v[2]
+		assert(map["Target"..i].Highlight.Enabled == locked)
+		assert((pad.BillboardGui.TextLabel.Text:find("LOCKED") ~= nil) == locked)
+		if locked then
+			assert(mat.Color.R < 0.04 and pad.Color.R == 1 and pad.Size.Y - mat.Size.Y < 0.25)
+		else
+			assert(mat.Color == original[i][1] and mat.Size == original[i][2] and pad.Color == original[i][3])
+		end
+	end
+end
+print("Training lock, outline and original colors passed")

@@ -23,6 +23,15 @@ rb.implementMethod("Instance", "WaitForChild", function(obj, key)
 	return assert(obj:FindFirstChild(key), key)
 end)
 require("./blender/expansion")(map, C, module("Shared/Assets/Art"), rb)
+for i in C.zones do
+	local pad = map["Zone"..i]
+	for _, part in map:GetChildren() do
+		if part.Name == "Mat" and (part.CFrame.Position - pad.CFrame.Position).Magnitude < 0.2 then
+			part.Name = "TrainingMat"..i
+		end
+	end
+	assert(map["TrainingMat"..i])
+end
 if table.find(require("@lune/process").args, "export-map") then
 	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
 end
@@ -77,13 +86,8 @@ local function check(world)
 		local p = world["VIPCash"..i]
 		assert((p.CFrame.Position - rb.Vector3.new(x,0.26,z)).Magnitude < 0.01 and p.CanCollide)
 	end
-	for i,v in C.courts do
-		local pos = world["Zone"..i].CFrame.Position
-		assert(C.zone(pos.X,3,pos.Z) == i and world["Target"..i])
-		assert(pos.Z == C.zones[1][5] or pos.Z == C.zones[2][5])
-		for j = 1,14 do
-			if i ~= j then assert((pos - world["Zone"..j].CFrame.Position).Magnitude >= 11.9) end
-		end
+	for i = 9,14 do
+		assert(not world:FindFirstChild("Zone"..i) and not world:FindFirstChild("Target"..i))
 	end
 	for i = 11,15 do assert(world["Look"..i] and world["Honor stands"]["Look"..i]) end
 	for _,egg in C.passEggs do assert(world[egg.key] and world.Hatchery[egg.name]) end

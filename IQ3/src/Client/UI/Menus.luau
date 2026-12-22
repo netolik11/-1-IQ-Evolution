@@ -15,7 +15,7 @@ local colors = U.rarity
 local M = {}
 local page = 1
 
-local HUB_TABS = { "Skins", "Pets", "Eggs", "Rebirth", "Rewards", "Settings" }
+local HUB_TABS = { "Pets", "Eggs", "Rebirth", "Rewards", "Settings" }
 
 local function passButton(card, d, key, previewId, send)
 	local id = C.passes[key]
@@ -65,12 +65,6 @@ end
 
 local function getAlerts(d)
 	local a = {}
-	for i, sk in C.skins do
-		if i == C.nextSkin(d) and d.wins >= sk[2] then
-			a.Skins = true
-			break
-		end
-	end
 	a.Eggs = C.eggs[1] ~= nil and d.wins >= C.eggs[1][2]
 	a.Rebirth = C.needs[d.r + 1] ~= nil and d.iq >= C.needs[d.r + 1]
 	a.Rewards = d.day ~= d.date
@@ -101,7 +95,7 @@ function M.show(name, d, send, replay, keep, selection)
 
 	local isHub = table.find(HUB_TABS, name) ~= nil or name == "Honors"
 	local activeTab = if name == "Honors" then "Rewards" else name
-	local showWins = name == "Skins" or name == "Eggs" or name == "Pets" or name == "Rewards"
+	local showWins = name == "Eggs" or name == "Pets" or name == "Rewards"
 
 	local p = U.open(name, name, nil, {
 		badge = if showWins then C.f(d.wins) .. " Wins" else nil,
@@ -136,115 +130,16 @@ function M.show(name, d, send, replay, keep, selection)
 		end, { textSize = 24, font = U.fonts.display, quiet = true })
 	end
 
-	if name == "VIP" or name == "Training" then
-		local v = C.courts[page]
-		local vip = name == "VIP"
-		local key = if vip then "VIP" else "Zone" .. page
-		local accent = if vip then U.purple else (v and v[6]) or U.blue
-
-		local showcase = U.card(p, 16, yTop, 236, 304, {
-			bg = if vip then "F5F3FF" else "EFF6FF",
-			stroke = accent,
-			strokeWidth = 2,
-			radius = 16,
-			gradTop = "FFFFFF",
-			gradBot = if vip then "EDE9FE" else "DBEAFE",
-		})
-		U.icon(showcase, if vip then "vip" else "training", 86, 20, 64, 64, 44, if vip then U.purple else U.cyan)
-		L(showcase, if vip then "×3" else "×" .. v[3], 16, 98, 204, 110, 62, if vip then U.purple else U.blue).Font = U.fonts.display
-		local tag = U.pill(showcase, 28, 224, 180, 38, U.ink)
-		L(tag, if vip then "TRIPLE WINS" else "STUDY IQ", 8, 4, 164, 30, 15, U.gold).Font = U.fonts.display
-
-		local card = U.card(p, 266, yTop, 350, 304, {
-			bg = U.cardBg,
-			stroke = U.borderSubtle,
-			strokeWidth = 1.6,
-			radius = 14,
-			cardArt = true,
-		})
-		rarityPill(card, 18, 16, if vip then "VIP GAME PASS" else "TRAINING COURT", accent)
-		local headline = if vip then "VIP  ×3 Wins" else v[1] .. "  ·  ×" .. v[3] .. " IQ"
-		L(card, headline, 18, 54, 314, 38, 24, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
-		local details = if vip
-			then "Collect triple pending Wins on the purple LEFT pad after each board. Gold pads still pay normal Wins."
-			elseif v[2] == 0 then "Exclusive training court. Study here for the highest IQ multiplier across campus."
-			else "Free with skin #" .. v[2] .. " (" .. C.skins[v[2]][1] .. "). This pass unlocks only this court early."
-		L(card, details, 18, 102, 314, 116, 15, U.textSecondary, Enum.TextXAlignment.Left)
-		if not vip and v[2] > 0 and C.nextSkin(d) > v[2] then
-			local donePill = U.card(card, 16, 232, 318, 56, {
-				bg = "D1FAE5",
-				stroke = "10B981",
-				strokeWidth = 1.8,
-				radius = 12,
-			})
-			L(donePill, "Unlocked by skins", 12, 8, 294, 40, 19, "047857").Font = U.fonts.display
-		else
-			passButton(card, d, key, if vip then 1 else page, send)
-		end
-	elseif name == "Skins" then
-		pager(#C.skins)
-		local v = C.skins[page]
-		local tier = math.min(#C.rarity, math.ceil(page / 2))
-		local tierHex = colors[tier]
-		local skinStage = U.viewport(p, A.copy("Look" .. page), 16, yTop, 236, 246, tierHex)
-		local nextSkin = C.nextSkin(d)
-		local locked = not d.owned[page] and page ~= nextSkin
-		local badgeText = if d.skin == page then "EQUIPPED" elseif d.owned[page] then "OWNED" elseif locked then "LOCKED" else "NEXT UNLOCK"
-		local badgeBg = if d.skin == page then "D1FAE5" elseif d.owned[page] then "DBEAFE" elseif locked then U.cardAlt else "FEF3C7"
-		local badgeFg = if d.skin == page then "047857" elseif d.owned[page] then U.blue elseif locked then U.textMuted else "B45309"
-		local statusChip = U.pill(skinStage, 10, 10, 108, 24, badgeBg, badgeFg)
-		statusChip.ZIndex = 3
-		L(statusChip, badgeText, 6, 1, 96, 22, 11, badgeFg).Font = U.fonts.display
-
-		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
-		rarityPill(card, 18, 16, string.upper(C.rarity[tier]) .. "  ·  ×" .. v[3] .. " IQ", tierHex)
-		L(card, v[1], 18, 52, 314, 36, 24, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
-		L(
-			card,
-			"Permanent uniform multiplier across all campus zones and rebirths.",
-			18,
-			94,
-			314,
-			54,
-			14,
-			U.textSecondary,
-			Enum.TextXAlignment.Left
-		)
-
-		local curMult = (C.skins[d.skin] or C.skins[1])[3]
-		if d.owned[page] then
-			local cmpPill = U.card(card, 18, 168, 314, 42, { bg = U.cardAlt, stroke = U.borderSubtle, strokeWidth = 1.3, radius = 10 })
-			L(cmpPill, "Equipped ×" .. C.f(curMult) .. "  →  This uniform ×" .. C.f(v[3]), 10, 5, 294, 32, 14, U.ink).Font = U.fonts.display
-		else
-			local ratio = math.clamp(d.wins / math.max(1, v[2]), 0, 1)
-			local needTxt = if d.wins >= v[2] then "Ready to buy!" else "Need " .. C.f(v[2] - d.wins) .. " more Wins"
-			L(card, needTxt, 18, 162, 184, 20, 13, if d.wins >= v[2] then "059669" else U.textSecondary, Enum.TextXAlignment.Left).Font = U.fonts.display
-			L(card, C.f(math.min(d.wins, v[2])) .. " / " .. C.f(v[2]), 204, 162, 128, 20, 13, U.textMuted, Enum.TextXAlignment.Right).Font = U.fonts.body
-			U.progress(card, 18, 188, 314, 12, if ratio >= 1 then U.green else U.pink, ratio)
-		end
-
-		local ctaText = if locked
-			then "First: " .. C.skins[nextSkin][1]
-			elseif d.skin == page then "Equipped"
-			elseif d.owned[page] then "Equip Uniform"
-			else "Buy + Equip  ·  " .. C.f(v[2]) .. " Wins"
-		local ctaColor = if locked or d.skin == page then U.slate elseif d.owned[page] then U.blue else U.pink
-		local ctaBtn = B(card, ctaText, 18, 230, 314, 56, ctaColor, function()
-			if locked then
-				page = nextSkin
-				redraw()
-			else
-				send("Skin", page)
-			end
-		end, {
-			font = U.fonts.display,
-			textSize = 19,
-			quiet = locked or d.skin == page,
-		})
-		U.focus(ctaBtn)
-		if not locked and d.skin ~= page and not d.owned[page] and d.wins >= v[2] then
-			U.setPulse(ctaBtn, true)
-		end
+	if name == "VIP" then
+		local card = U.card(p, 16, yTop, 588, 300, { bg = U.cardBg, stroke = U.purple, radius = 16 })
+		U.icon(card, "vip", 46, 50, 120, 120, 82, U.purple)
+		L(card, "VIP", 24, 180, 168, 44, 28, U.purple).Font = U.fonts.display
+		L(card, "Triple Wins", 212, 40, 350, 48, 26, U.purple).Font = U.fonts.display
+		L(card, "Use the purple pad on the left to triple your pending Wins. Gold pads still pay the normal amount.",
+			212, 94, 350, 110, 17, U.textSecondary)
+		local footer = U.frame(card, 128, 0, 350, 296, U.cardBg, 0)
+		footer.BackgroundTransparency = 1
+		passButton(footer, d, "VIP", 1, send)
 	elseif name == "Eggs" then
 		pager(#C.eggs + #C.passEggs)
 		local egg = C.passEggs[page - #C.eggs]

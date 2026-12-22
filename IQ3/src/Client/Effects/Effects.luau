@@ -163,7 +163,7 @@ function X.study(zone, n)
 		end)
 	end
 	zone = zone or 1
-	local page = A.part(workspace, "Page", V(0.5, 0.035, 0.66), F(pos + V(0, 0.25, 0)), if C.courts[zone] then C.courts[zone][6] else A.colors[zone])
+	local page = A.part(workspace, "Page", V(0.5, 0.035, 0.66), F(pos + V(0, 0.25, 0)), A.colors[zone])
 	A.text(page, ({ "＋", "π", "×", "√", "%", "Σ", "∞", "÷" })[zone] or "★", 27, 27, 1)
 	U.tween(page, 0.54, { CFrame = page.CFrame * F(math.random(-2, 2), 3, 0) * R(0, 0, 2.8), Transparency = 1 })
 	game.Debris:AddItem(page, 0.55)

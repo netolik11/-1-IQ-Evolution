@@ -18,7 +18,7 @@ return function(map, C, A, rb)
 		part.CastShadow = false
 		label(part, caption, 152, 38, height).Parent.MaxDistance = 26
 	end
-	-- Interleave the six new courts between existing stations in both rows.
+	-- Position the eight study bays in two rows.
 	for i,v in C.zones do
 		local pad = map["Zone"..i]
 		local old = pad.CFrame.Position
@@ -68,28 +68,10 @@ return function(map, C, A, rb)
 		pad.Name = "VIPCash" .. i
 		pad.CFrame = F(x,0.26,z)
 		pad.Color = rb.Color3.fromHex("8D46E8")
-		pad.SurfaceGui.TextLabel.Text = "VIP ×3"
+		pad.SurfaceGui.TextLabel.Text = "VIP"
 		pad.Parent = map
-		label(pad, "VIP ×3 WINS", 154, 38, 3.2).Parent.MaxDistance = 45
+		label(pad, "VIP WINS", 154, 38, 3.2).Parent.MaxDistance = 45
 		A.part(map, "VIP trim", V(11.7,0.18,9.7), F(x,0.16,z), "E6BCFF", neon)
-	end
-	for i,v in C.courts do
-		local x,z,color = v[4],v[5],v[6]
-		local pad = disc(map,"Zone"..i,x,0.14,z,10,0.26,color,true,false)
-		disc(map,"Core",x,0.16,z,9.1,0.26,"29345C",false,false)
-		local hint = if v[2] == 0 then "Robux only" else "Skin #" .. v[2] .. " / Robux"
-		label(pad,v[1] .. " ×" .. v[3] .. "\n" .. hint,138,42,7).Parent.MaxDistance = 24
-		local m = A.model(map,"Target"..i)
-		local count = i - 6
-		for j = 1,count do
-			local a = j * math.pi*2/count
-			local cf = F(x+3.8*math.cos(a),0.34,z+3.8*math.sin(a))*R(0,-a,0)
-			A.part(m,"Rune",V(0.7,0.07,0.3),cf,color,neon)
-		end
-		local cf = F(x,2.6,z + (if z > 4 then 4.2 else -4.2))*R(0,0,math.pi/4)
-		A.part(m,"Crystal",V(1.65,1.65,0.52),cf,color,neon)
-		A.part(m,"Facet",V(1.1,1.1,0.58),cf,"373165")
-		A.part(m,"Heart",V(0.62,0.62,0.63),cf,color,neon)
 	end
 	for _,egg in C.passEggs do
 		local x = egg.x
