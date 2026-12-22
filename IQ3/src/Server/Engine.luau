@@ -22,10 +22,18 @@ return function(C, question)
 		s.seq = (s.seq or 0) + 1
 		b.id = s.seq
 		s.history = s.history or {}
-		if not s.challenge then
+		local q = s.challenge
+		if
+			type(q) ~= "table"
+			or (q.index ~= nil and q.index ~= s.d.index)
+			or type(q.text) ~= "string"
+			or type(q.options) ~= "table"
+			or (q.key ~= 1 and q.key ~= 2 and q.key ~= 3 and q.key ~= 4)
+			or q.options[q.key] == nil
+		then
 			local level = C.level(s.d)
 			local prompt, answers, key, _, subject = question(level, s.history, s.d.index)
-			s.challenge = {
+			q = {
 				text = prompt,
 				options = answers,
 				key = key,
@@ -33,8 +41,8 @@ return function(C, question)
 				level = level,
 				index = s.d.index,
 			}
+			s.challenge = q
 		end
-		local q = s.challenge
 		b.text, b.options, s.key, b.subject, b.level = q.text, q.options, q.key, q.subject, q.level
 	end
 	function E.tick(s, t, day)
@@ -77,7 +85,7 @@ return function(C, question)
 		end
 		if a == "Answer" then
 			local b = s.b
-			if not b or b.id ~= x or t < b.ready or y < 1 or y > 4 then
+			if not b or b.id ~= x or t < b.ready or (y ~= 1 and y ~= 2 and y ~= 3 and y ~= 4) then
 				return
 			end
 			local k = s.key
@@ -109,7 +117,7 @@ return function(C, question)
 			return
 		end
 		if a == "Study" then
-			local elapsed = t - (s.last or t)
+			local elapsed = math.max(0, t - (s.last or t))
 			s.last = t
 			s.tokens = math.min(2, (s.tokens or 2) + elapsed * C.clickRate)
 			if s.tokens < 1 then
@@ -125,7 +133,7 @@ return function(C, question)
 		elseif a == "Honors" and d.best == #C.boards and d.index == 1 and d.pending == 0 then
 			d.scale = if d.scale == 1 then math.max(2, math.floor(d.peak / 10000)) else 1
 			return "Difficulty"
-		elseif a == "Start" and x <= #C.boards and near and x == d.index then
+		elseif a == "Start" and x == d.index and x <= #C.boards and near then
 			if d.iq <= 0 then
 				return "Notice", "Study first to gain IQ!"
 			end

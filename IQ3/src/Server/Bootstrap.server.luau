@@ -263,26 +263,592 @@ task.spawn(function()
 		end
 	end
 end)
-task.spawn(function()
-	local labels =
-		{ peak = "PEAK IQ", lifetime = "TOTAL WINS", r = "REBIRTHS", correct = "CORRECT", best = "TOP BOARD" }
-	while task.wait(4) do
-		local list = {}
-		for p, s in sessions do
-			table.insert(list, { p.DisplayName, s.d })
-			updateAvatar(p, s.d)
-		end
-		for k, title in labels do
-			table.sort(list, function(a, b)
-				return a[2][k] > b[2][k]
-			end)
-			local lines = { title, " " }
-			for i, v in list do
-				if i <= 10 then
-					table.insert(lines, i .. "  " .. v[1] .. "   " .. C.f(v[2][k]))
-				end
+local function hex(c)
+	return Color3.fromHex(c)
+end
+
+local function makeStroke(parent, colorHex, thickness, mode)
+	local s = Instance.new("UIStroke")
+	s.Color = hex(colorHex)
+	s.Thickness = thickness
+	s.ApplyStrokeMode = mode or Enum.ApplyStrokeMode.Border
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	s.Parent = parent
+	return s
+end
+
+local function makeBoardLabel(parent, x, y, w, h, size, colorHex, alignX, font)
+	local l = Instance.new("TextLabel")
+	l.Position = UDim2.fromOffset(x, y)
+	l.Size = UDim2.fromOffset(w, h)
+	l.BackgroundTransparency = 1
+	l.TextColor3 = hex(colorHex)
+	l.Font = font or Enum.Font.GothamBold
+	l.TextScaled = true
+	l.TextTruncate = Enum.TextTruncate.AtEnd
+	if alignX then
+		l.TextXAlignment = alignX
+	end
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = size
+	cap.MinTextSize = 8
+	cap.Parent = l
+	makeStroke(l, "070D1F", 2.2, Enum.ApplyStrokeMode.Contextual)
+	l.Parent = parent
+	return l
+end
+
+local BOARD_META = {
+	best = { title = "⭐  TOP BOARD", accent = "9A4DFF" },
+	correct = { title = "✔  CORRECT", accent = "10B2C4" },
+	r = { title = "⚡  REBIRTHS", accent = "2E8BFF" },
+	lifetime = { title = "🏆  TOTAL WINS", accent = "FFCC29" },
+	peak = { title = "🧠  PEAK IQ", accent = "FF428E" },
+}
+
+local MEDAL_STYLE = {
+	{ bg = "28244E", stroke = "FFCC29", pill = "FFCC29", pillText = "070D1F", val = "FFCC29" },
+	{ bg = "1F3266", stroke = "A8CEFF", pill = "A8CEFF", pillText = "070D1F", val = "7CE8FF" },
+	{ bg = "242958", stroke = "FF9452", pill = "FF9452", pillText = "070D1F", val = "FFB078" },
+}
+
+local boardRows = {}
+for k, meta in BOARD_META do
+	local sg = map[k].SurfaceGui
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	sg.CanvasSize = Vector2.new(500, 600)
+	sg.LightInfluence = 0.12
+	local legacy = sg:FindFirstChild("TextLabel")
+	if legacy then
+		legacy.Visible = false
+	end
+
+	local root = Instance.new("Frame")
+	root.Name = "BoardRoot"
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = hex("101B3B")
+	root.BorderSizePixel = 0
+	local bgGrad = Instance.new("UIGradient")
+	bgGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(182, 196, 230))
+	bgGrad.Rotation = 90
+	bgGrad.Parent = root
+	root.Parent = sg
+
+	local header = Instance.new("Frame")
+	header.Position = UDim2.fromOffset(18, 16)
+	header.Size = UDim2.fromOffset(464, 82)
+	header.BackgroundColor3 = hex(meta.accent)
+	header.BorderSizePixel = 0
+	Instance.new("UICorner", header).CornerRadius = UDim.new(0, 16)
+	makeStroke(header, "070D1F", 4)
+	local hGrad = Instance.new("UIGradient")
+	hGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 188, 220))
+	hGrad.Rotation = 90
+	hGrad.Parent = header
+	local gloss = Instance.new("Frame")
+	gloss.Position = UDim2.fromOffset(6, 4)
+	gloss.Size = UDim2.new(1, -12, 0, 26)
+	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
+	gloss.BackgroundTransparency = 0.78
+	gloss.BorderSizePixel = 0
+	Instance.new("UICorner", gloss).CornerRadius = UDim.new(0, 12)
+	gloss.Parent = header
+	header.Parent = root
+
+	local hTitle = makeBoardLabel(header, 16, 8, 432, 46, 36, "FFFFFF", Enum.TextXAlignment.Center, Enum.Font.FredokaOne)
+	hTitle.Text = meta.title
+	hTitle.ZIndex = 2
+	local hSub = makeBoardLabel(header, 16, 54, 432, 22, 15, "E8F2FF", Enum.TextXAlignment.Center, Enum.Font.GothamBlack)
+	hSub.Text = "🏫  SCHOOL HONOR ROLL  •  TOP 10"
+	hSub.ZIndex = 2
+
+	local rows = {}
+	for i = 1, 10 do
+		local medal = MEDAL_STYLE[i]
+		local row = Instance.new("Frame")
+		row.Position = UDim2.fromOffset(18, 110 + (i - 1) * 47)
+		row.Size = UDim2.fromOffset(464, 42)
+		row.BackgroundColor3 = hex(if medal then medal.bg elseif i % 2 == 0 then "15234E" else "1A2B5E")
+		row.BorderSizePixel = 0
+		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 11)
+		makeStroke(row, if medal then medal.stroke else "2F4888", if medal then 2.5 else 1.5)
+		row.Parent = root
+
+		local rankPill = Instance.new("Frame")
+		rankPill.Position = UDim2.fromOffset(8, 6)
+		rankPill.Size = UDim2.fromOffset(44, 30)
+		rankPill.BackgroundColor3 = hex(if medal then medal.pill else "253B7A")
+		rankPill.BorderSizePixel = 0
+		Instance.new("UICorner", rankPill).CornerRadius = UDim.new(0, 8)
+		rankPill.Parent = row
+		local rankLbl = makeBoardLabel(
+			rankPill,
+			0,
+			2,
+			44,
+			26,
+			18,
+			if medal then medal.pillText else "CEE0FF",
+			Enum.TextXAlignment.Center,
+			Enum.Font.FredokaOne
+		)
+		rankLbl.Text = "#" .. i
+		if medal then
+			rankLbl.TextStrokeTransparency = 1
+			local st = rankLbl:FindFirstChildOfClass("UIStroke")
+			if st then
+				st:Destroy()
 			end
-			map[k].SurfaceGui.TextLabel.Text = table.concat(lines, "\n")
 		end
+
+		local nameLbl = makeBoardLabel(row, 60, 4, 266, 34, 21, "FFFFFF", Enum.TextXAlignment.Left, Enum.Font.GothamBold)
+		local valLbl = makeBoardLabel(
+			row,
+			330,
+			4,
+			122,
+			34,
+			23,
+			if medal then medal.val else "FFFFFF",
+			Enum.TextXAlignment.Right,
+			Enum.Font.FredokaOne
+		)
+		rows[i] = {
+			frame = row,
+			name = nameLbl,
+			val = valLbl,
+			nameStroke = nameLbl:FindFirstChildOfClass("UIStroke"),
+			valStroke = valLbl:FindFirstChildOfClass("UIStroke"),
+		}
+	end
+	boardRows[k] = rows
+end
+
+-- Authentic handwritten classroom chalkboards on Board1..Board15 (preserving legacy TextLabel)
+local DIFF_CHALK = { "9FFFD2", "9EE8FF", "FFE885", "DFB8FF", "FF9EC0" }
+
+local function chalkStroke(parent, x, y, w, thickness, colorHex, rot, alpha)
+	local line = Instance.new("Frame")
+	line.Position = UDim2.fromOffset(x, y)
+	line.Size = UDim2.fromOffset(w, thickness or 2.5)
+	line.Rotation = rot or 0
+	line.BackgroundColor3 = hex(colorHex or "F2FAF4")
+	line.BackgroundTransparency = alpha or 0.25
+	line.BorderSizePixel = 0
+	Instance.new("UICorner", line).CornerRadius = UDim.new(0, 99)
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.72),
+		NumberSequenceKeypoint.new(0.15, 0),
+		NumberSequenceKeypoint.new(0.85, 0.06),
+		NumberSequenceKeypoint.new(1, 0.75),
+	})
+	g.Parent = line
+	line.Parent = parent
+	return line
+end
+
+local function chalkLine(parent, x, y, w, h, size, colorHex, alignX, text, font, alpha)
+	local f = font or Enum.Font.Kalam
+	local a = alpha or 0.06
+	-- Soft chalk dust ghost shadow when foreground text is bright
+	if a < 0.35 then
+		local ghost = Instance.new("TextLabel")
+		ghost.Position = UDim2.fromOffset(x + 2, y + 1)
+		ghost.Size = UDim2.fromOffset(w, h)
+		ghost.BackgroundTransparency = 1
+		ghost.TextColor3 = hex(colorHex or "F4FAF5")
+		ghost.TextTransparency = 0.78
+		ghost.Font = f
+		ghost.TextScaled = true
+		ghost.Text = text
+		if alignX then
+			ghost.TextXAlignment = alignX
+		end
+		local gCap = Instance.new("UITextSizeConstraint")
+		gCap.MaxTextSize = size
+		gCap.MinTextSize = 8
+		gCap.Parent = ghost
+		ghost.Parent = parent
+	end
+
+	local main = Instance.new("TextLabel")
+	main.Position = UDim2.fromOffset(x, y)
+	main.Size = UDim2.fromOffset(w, h)
+	main.BackgroundTransparency = 1
+	main.TextColor3 = hex(colorHex or "F4FAF5")
+	main.TextTransparency = a
+	main.TextStrokeColor3 = hex("DFF5EC")
+	main.TextStrokeTransparency = if a < 0.35 then 0.9 else 1
+	main.Font = f
+	main.TextScaled = true
+	main.Text = text
+	if alignX then
+		main.TextXAlignment = alignX
+	end
+	local mCap = Instance.new("UITextSizeConstraint")
+	mCap.MaxTextSize = size
+	mCap.MinTextSize = 8
+	mCap.Parent = main
+	main.Parent = parent
+	return main
+end
+
+local BG_FORMULAS = {
+	"y = k / x",
+	"H2O  •  CO2",
+	"y' = -a x^-2",
+	"a^2 + b^2 = c^2",
+	"(1 + x)^2",
+	"E = m c^2",
+	"sin(x) + cos(x)",
+	"CH3-CH(OH)",
+}
+
+local function addChalkTexture(root, seed)
+	local rng = Random.new(seed * 131 + 17)
+	-- Circular & wide wiped-eraser chalk swirls
+	for _ = 1, 7 do
+		local smudge = Instance.new("Frame")
+		smudge.Position = UDim2.fromOffset(rng:NextInteger(16, 490), rng:NextInteger(14, 210))
+		smudge.Size = UDim2.fromOffset(rng:NextInteger(110, 230), rng:NextInteger(34, 78))
+		smudge.Rotation = rng:NextInteger(-18, 18)
+		smudge.BackgroundColor3 = hex("D8F5E9")
+		smudge.BackgroundTransparency = rng:NextNumber(0.915, 0.955)
+		smudge.BorderSizePixel = 0
+		Instance.new("UICorner", smudge).CornerRadius = UDim.new(0, 99)
+		local g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.88),
+			NumberSequenceKeypoint.new(0.5, 0),
+			NumberSequenceKeypoint.new(1, 0.9),
+		})
+		g.Parent = smudge
+		smudge.Parent = root
+	end
+	-- Fine chalk dust grain
+	for _ = 1, 26 do
+		local speck = Instance.new("Frame")
+		speck.Position = UDim2.fromOffset(rng:NextInteger(12, 675), rng:NextInteger(12, 296))
+		speck.Size = UDim2.fromOffset(rng:NextInteger(2, 5), rng:NextInteger(2, 3))
+		speck.Rotation = rng:NextInteger(-40, 40)
+		speck.BackgroundColor3 = hex("E8FAF2")
+		speck.BackgroundTransparency = rng:NextNumber(0.65, 0.87)
+		speck.BorderSizePixel = 0
+		Instance.new("UICorner", speck).CornerRadius = UDim.new(0, 2)
+		speck.Parent = root
+	end
+	-- Faint background watermark formulas like a real lived-in blackboard
+	for fIdx = 1, 3 do
+		local formula = BG_FORMULAS[((seed + fIdx * 2) % #BG_FORMULAS) + 1]
+		local fx = rng:NextInteger(30, 480)
+		local fy = rng:NextInteger(68, 245)
+		local fLbl = chalkLine(root, fx, fy, 170, 28, 18, "DFF7EE", Enum.TextXAlignment.Left, formula, Enum.Font.IndieFlower, 0.81)
+		fLbl.Rotation = rng:NextInteger(-6, 6)
+	end
+end
+
+local function addStickyNote(root, x, y, rot, pinHex, text)
+	local note = Instance.new("Frame")
+	note.Position = UDim2.fromOffset(x, y)
+	note.Size = UDim2.fromOffset(66, 58)
+	note.Rotation = rot
+	note.BackgroundColor3 = hex("F8FAFC")
+	note.BorderSizePixel = 0
+	Instance.new("UICorner", note).CornerRadius = UDim.new(0, 4)
+	makeStroke(note, "0A241E", 1.5).Transparency = 0.4
+	note.Parent = root
+
+	-- Subtle ruled lines on the pinned note
+	for l = 1, 3 do
+		local line = Instance.new("Frame")
+		line.Position = UDim2.fromOffset(8, 16 + (l - 1) * 12)
+		line.Size = UDim2.fromOffset(50, 1)
+		line.BackgroundColor3 = hex("BFD4EA")
+		line.BorderSizePixel = 0
+		line.Parent = note
+	end
+
+	local pin = Instance.new("Frame")
+	pin.Position = UDim2.fromOffset(28, -4)
+	pin.Size = UDim2.fromOffset(10, 10)
+	pin.BackgroundColor3 = hex(pinHex)
+	pin.BorderSizePixel = 0
+	Instance.new("UICorner", pin).CornerRadius = UDim.new(0, 99)
+	makeStroke(pin, "070D1F", 1.2)
+	pin.Parent = note
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Position = UDim2.fromOffset(4, 14)
+	lbl.Size = UDim2.fromOffset(58, 38)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = hex("1B2A4A")
+	lbl.Font = Enum.Font.IndieFlower
+	lbl.TextScaled = true
+	lbl.Text = text
+	lbl.Parent = note
+end
+
+local function drawDoodle(root, kind, x, y, colorHex)
+	local box = Instance.new("Frame")
+	box.Position = UDim2.fromOffset(x, y)
+	box.Size = UDim2.fromOffset(96, 86)
+	box.BackgroundTransparency = 1
+	box.Parent = root
+
+	if kind == 1 then
+		-- Tic-Tac-Toe grid with X & O
+		chalkStroke(box, 10, 26, 62, 2, colorHex, -1, 0.3)
+		chalkStroke(box, 10, 48, 62, 2, colorHex, 1, 0.3)
+		chalkStroke(box, 3, 36, 56, 2, colorHex, 89, 0.3)
+		chalkStroke(box, 23, 36, 56, 2, colorHex, 91, 0.3)
+		chalkLine(box, 11, 5, 20, 22, 18, "FF9EC0", Enum.TextXAlignment.Center, "X", Enum.Font.IndieFlower)
+		chalkLine(box, 31, 26, 20, 22, 18, "9EE8FF", Enum.TextXAlignment.Center, "O", Enum.Font.IndieFlower)
+		chalkLine(box, 51, 48, 20, 22, 18, "FF9EC0", Enum.TextXAlignment.Center, "X", Enum.Font.IndieFlower)
+	elseif kind == 2 then
+		-- Sunny yellow chalk Sun with dashed rays (from Image 2)
+		local sun = Instance.new("Frame")
+		sun.Position = UDim2.fromOffset(29, 23)
+		sun.Size = UDim2.fromOffset(30, 30)
+		sun.BackgroundColor3 = hex("FFE44D")
+		sun.BackgroundTransparency = 0.12
+		sun.BorderSizePixel = 0
+		Instance.new("UICorner", sun).CornerRadius = UDim.new(0, 99)
+		sun.Parent = box
+		for r = 0, 7 do
+			local ang = math.rad(r * 45)
+			chalkStroke(box, 42 + math.cos(ang) * 23 - 5, 37 + math.sin(ang) * 23, 10, 2.5, "FFE44D", r * 45, 0.18)
+		end
+	elseif kind == 3 then
+		-- Geometry triangle with A, B, C, D vertices & dashed altitude (from Image 3)
+		chalkStroke(box, 14, 56, 60, 2, "F4FAF5", 0, 0.25)
+		chalkStroke(box, 6, 36, 40, 2, "F4FAF5", 66, 0.25)
+		chalkStroke(box, 32, 36, 44, 2, "F4FAF5", -54, 0.25)
+		chalkStroke(box, 20, 36, 38, 1.5, "9EE8FF", 90, 0.45)
+		chalkLine(box, 26, 2, 22, 18, 14, "FFE885", Enum.TextXAlignment.Center, "A", Enum.Font.IndieFlower)
+		chalkLine(box, 2, 56, 20, 18, 14, "FFE885", Enum.TextXAlignment.Center, "B", Enum.Font.IndieFlower)
+		chalkLine(box, 72, 56, 20, 18, 14, "FFE885", Enum.TextXAlignment.Center, "C", Enum.Font.IndieFlower)
+	elseif kind == 4 then
+		-- Coordinate graph y = k/x with curve (from Image 3)
+		chalkStroke(box, 14, 62, 66, 2, "F4FAF5", 0, 0.28)
+		chalkStroke(box, -8, 38, 52, 2, "F4FAF5", 90, 0.28)
+		chalkStroke(box, 20, 28, 24, 2, "9FFFD2", 62, 0.25)
+		chalkStroke(box, 38, 46, 28, 2, "9FFFD2", 24, 0.25)
+		chalkLine(box, 38, 10, 44, 20, 14, "FFE885", Enum.TextXAlignment.Center, "(k>0)", Enum.Font.IndieFlower)
+		chalkLine(box, 8, 6, 18, 18, 14, "F4FAF5", Enum.TextXAlignment.Center, "y", Enum.Font.IndieFlower)
+	elseif kind == 5 then
+		-- Chemistry ball-and-stick molecule (from Image 3)
+		chalkStroke(box, 26, 38, 28, 2, "F4FAF5", -25, 0.3)
+		chalkStroke(box, 44, 46, 28, 2, "F4FAF5", 25, 0.3)
+		for _, pt in { { 20, 38 }, { 45, 24 }, { 68, 44 }, { 44, 56 } } do
+			local atom = Instance.new("Frame")
+			atom.Position = UDim2.fromOffset(pt[1], pt[2])
+			atom.Size = UDim2.fromOffset(10, 10)
+			atom.BackgroundTransparency = 1
+			Instance.new("UICorner", atom).CornerRadius = UDim.new(0, 99)
+			makeStroke(atom, "9EE8FF", 2).Transparency = 0.22
+			atom.Parent = box
+		end
+		chalkLine(box, 12, 60, 70, 20, 14, "9FFFD2", Enum.TextXAlignment.Center, "H2O", Enum.Font.IndieFlower)
+	elseif kind == 6 then
+		-- Paper airplane + dashed flight trail
+		chalkLine(box, 50, 12, 34, 32, 26, "FFF6D6", Enum.TextXAlignment.Center, "✈", Enum.Font.IndieFlower)
+		for dIdx = 1, 4 do
+			chalkStroke(box, 8 + (dIdx - 1) * 11, 42 - dIdx * 4, 7, 2, "FFF6D6", -20, 0.35)
+		end
+	else
+		-- Chalk Star, Music notes & Pi
+		chalkLine(box, 10, 12, 34, 34, 28, "FFE885", Enum.TextXAlignment.Center, "★", Enum.Font.IndieFlower)
+		chalkLine(box, 44, 34, 38, 30, 22, "9EE8FF", Enum.TextXAlignment.Center, "♪ ♫", Enum.Font.IndieFlower)
+		chalkLine(box, 12, 54, 56, 22, 16, "FF9EC0", Enum.TextXAlignment.Left, "π≈3.14", Enum.Font.IndieFlower)
+	end
+end
+
+for i, row in C.boards do
+	local board = map:FindFirstChild("Board" .. i)
+	local face = board and board:FindFirstChild("Face")
+	local sg = face and face:FindFirstChildOfClass("SurfaceGui")
+	if sg then
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		sg.CanvasSize = Vector2.new(690, 330)
+		sg.LightInfluence = 0.14
+		local legacy = sg:FindFirstChild("TextLabel")
+		if legacy then
+			legacy.Visible = false
+		end
+
+		local chalkRoot = Instance.new("Frame")
+		chalkRoot.Name = "ChalkboardRoot"
+		chalkRoot.Size = UDim2.fromScale(1, 1)
+		chalkRoot.BackgroundColor3 = hex("134834")
+		chalkRoot.BorderSizePixel = 0
+		local cg = Instance.new("UIGradient")
+		cg.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(192, 222, 210))
+		cg.Rotation = 90
+		cg.Parent = chalkRoot
+		chalkRoot.Parent = sg
+
+		-- Chalk dust smudges, flecks & faint background math watermark
+		addChalkTexture(chalkRoot, i)
+
+		-- Hand-drawn sketchy chalk edge highlight
+		chalkStroke(chalkRoot, 14, 10, 662, 2, "CBEFE2", 0.15, 0.62)
+
+		-- Pinned paper sticky note on top-right corner (from Image 3)
+		local noteTexts = { "15s\nQuiz!", "Good\nluck!", "A+\nGoal!", "Show\nwork!" }
+		addStickyNote(chalkRoot, 594, 16, if i % 2 == 0 then 6 else -5, if i % 2 == 0 then "FF4268" else "FFCC29", noteTexts[((i - 1) % #noteTexts) + 1])
+
+		-- Random school doodles in left & right open margins
+		drawDoodle(chalkRoot, ((i * 3) % 7) + 1, 18, 122, "DDF7EE")
+		drawDoodle(chalkRoot, ((i * 5 + 2) % 7) + 1, 574, 128, "DDF7EE")
+
+		-- Top header: chalk-circled stage number + handwritten subject + difficulty note
+		local circle = Instance.new("Frame")
+		circle.Position = UDim2.fromOffset(22, 20)
+		circle.Size = UDim2.fromOffset(58, 44)
+		circle.Rotation = -4
+		circle.BackgroundTransparency = 1
+		Instance.new("UICorner", circle).CornerRadius = UDim.new(0, 99)
+		makeStroke(circle, "FFE885", 2.5).Transparency = 0.2
+		circle.Parent = chalkRoot
+		chalkLine(circle, 0, 2, 58, 40, 28, "FFE885", Enum.TextXAlignment.Center, string.format("%02d", i), Enum.Font.IndieFlower)
+
+		local subject = C.subjects[i] or "Math"
+		chalkLine(chalkRoot, 92, 14, 340, 50, 42, "F6FCF7", Enum.TextXAlignment.Left, subject, Enum.Font.Kalam)
+		-- Sketchy colorful chalk underlines beneath subject
+		chalkStroke(chalkRoot, 92, 66, 260, 3, if i == 1 then "FF9EC0" else "FFE885", -0.7, 0.22)
+		chalkStroke(chalkRoot, 104, 71, 210, 2, "9EE8FF", 0.5, 0.45)
+
+		local diffTier = row[3]
+		local diffColor = DIFF_CHALK[diffTier] or "FFFFFF"
+		chalkLine(
+			chalkRoot,
+			410,
+			22,
+			168,
+			38,
+			24,
+			diffColor,
+			Enum.TextXAlignment.Right,
+			(C.levels[diffTier] or "Beginner"),
+			Enum.Font.IndieFlower
+		)
+
+		-- Clean, uncluttered center chalk info (HP, IQ, Wins) in natural handwritten chalk
+		chalkLine(chalkRoot, 132, 104, 426, 68, 58, "FF9EC0", Enum.TextXAlignment.Center, C.f(row[1]) .. " HP", Enum.Font.PatrickHand)
+		chalkStroke(chalkRoot, 232, 173, 226, 2.5, "FF9EC0", 0.6, 0.35)
+
+		chalkLine(
+			chalkRoot,
+			124,
+			192,
+			210,
+			50,
+			36,
+			"9EE8FF",
+			Enum.TextXAlignment.Right,
+			C.f(math.ceil(row[1] / 4)) .. " IQ",
+			Enum.Font.Kalam
+		)
+		chalkLine(chalkRoot, 336, 196, 32, 42, 30, "E4F7EE", Enum.TextXAlignment.Center, "/", Enum.Font.IndieFlower)
+		chalkLine(
+			chalkRoot,
+			368,
+			192,
+			204,
+			50,
+			36,
+			"FFE885",
+			Enum.TextXAlignment.Left,
+			"+" .. C.f(row[2]) .. " Wins",
+			Enum.Font.Kalam
+		)
+
+		-- Chalk prompt cleanly above the wooden shelf
+		chalkLine(chalkRoot, 190, 268, 310, 28, 20, "CBEFE2", Enum.TextXAlignment.Center, "[E] Start Quiz", Enum.Font.IndieFlower)
+
+		-- Warm wooden chalk shelf along bottom edge with white chalk stick & yellow sponge (from Image 3)
+		local shelf = Instance.new("Frame")
+		shelf.Position = UDim2.fromOffset(0, 306)
+		shelf.Size = UDim2.new(1, 0, 0, 24)
+		shelf.BackgroundColor3 = hex("C98C4E")
+		shelf.BorderSizePixel = 0
+		local sGrad = Instance.new("UIGradient")
+		sGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(168, 114, 64))
+		sGrad.Rotation = 90
+		sGrad.Parent = shelf
+		shelf.Parent = chalkRoot
+
+		local shelfTop = Instance.new("Frame")
+		shelfTop.Size = UDim2.new(1, 0, 0, 3)
+		shelfTop.BackgroundColor3 = hex("E8B880")
+		shelfTop.BorderSizePixel = 0
+		shelfTop.Parent = shelf
+
+		local chalkStick = Instance.new("Frame")
+		chalkStick.Position = UDim2.fromOffset(536, 297)
+		chalkStick.Size = UDim2.fromOffset(22, 8)
+		chalkStick.Rotation = -10
+		chalkStick.BackgroundColor3 = hex("F8FAF7")
+		chalkStick.BorderSizePixel = 0
+		Instance.new("UICorner", chalkStick).CornerRadius = UDim.new(0, 3)
+		chalkStick.Parent = chalkRoot
+
+		local sponge = Instance.new("Frame")
+		sponge.Position = UDim2.fromOffset(572, 287)
+		sponge.Size = UDim2.fromOffset(56, 20)
+		sponge.BackgroundColor3 = hex("F6B73C")
+		sponge.BorderSizePixel = 0
+		Instance.new("UICorner", sponge).CornerRadius = UDim.new(0, 6)
+		makeStroke(sponge, "9A5F12", 1.5)
+		sponge.Parent = chalkRoot
+	end
+end
+
+local function refreshBoards()
+	local list = {}
+	for p, s in sessions do
+		table.insert(list, { p.DisplayName, s.d })
+		updateAvatar(p, s.d)
+	end
+	for k in BOARD_META do
+		table.sort(list, function(a, b)
+			return a[2][k] > b[2][k]
+		end)
+		for i, row in boardRows[k] do
+			local entry = list[i]
+			if entry then
+				row.frame.BackgroundTransparency = 0
+				row.name.TextTransparency = 0
+				row.val.TextTransparency = 0
+				if row.nameStroke then
+					row.nameStroke.Transparency = 0
+				end
+				if row.valStroke then
+					row.valStroke.Transparency = 0
+				end
+				row.name.Text = entry[1]
+				row.val.Text = C.f(entry[2][k])
+			else
+				row.frame.BackgroundTransparency = 0.55
+				row.name.TextTransparency = 0.65
+				row.val.TextTransparency = 0.65
+				if row.nameStroke then
+					row.nameStroke.Transparency = 0.75
+				end
+				if row.valStroke then
+					row.valStroke.Transparency = 0.75
+				end
+				row.name.Text = "—"
+				row.val.Text = ""
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	refreshBoards()
+	while task.wait(3) do
+		refreshBoards()
 	end
 end)

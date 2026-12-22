@@ -113,7 +113,7 @@ local C = {
 	},
 }
 function C.board(d)
-	local base = C.boards[d.index]
+	local base = C.boards[math.clamp(d.index, 1, #C.boards)]
 	return { base[1] * d.scale, base[2] * math.min(8, math.ceil(math.sqrt(d.scale))), base[3] }
 end
 function C.boardZ(i)
@@ -170,10 +170,11 @@ function C.gain(d, i)
 	local bonus = 100
 	for _, p in d.pets do
 		if p.on then
-			bonus += C.bonus[p.kind]
+			bonus += C.bonus[p.kind] or 0
 		end
 	end
-	return 0.25 * C.skins[d.skin][3] * bonus / 100 * (1 + d.r) * C.multiplier(d, i)
+	local skin = C.skins[d.skin] or C.skins[1]
+	return 0.25 * skin[3] * bonus / 100 * (1 + d.r) * C.multiplier(d, i)
 end
 function C.f(n: number): string
 	for i = 4, 1, -1 do
