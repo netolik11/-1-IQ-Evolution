@@ -149,6 +149,7 @@ function S.save(s, release)
 	local lost = false
 	local ok, result = pcall(function()
 		local data = copy(s.d)
+		data.access = nil -- Never persist Marketplace or Studio entitlements.
 		local challenge = copy(s.challenge)
 		return transact(s.key, function(old)
 			lost = false

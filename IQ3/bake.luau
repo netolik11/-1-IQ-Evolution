@@ -19,6 +19,13 @@ end
 local C = module("Shared/Config")
 local map = env.workspace.Map
 local lib = data:GetService("ReplicatedStorage").Library
+rb.implementMethod("Instance", "WaitForChild", function(obj, key)
+	return assert(obj:FindFirstChild(key), key)
+end)
+require("./blender/expansion")(map, C, module("Shared/Assets/Art"), rb)
+if table.find(require("@lune/process").args, "export-map") then
+	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
+end
 assert(lib.StudyBook.PrimaryPart.Name == "Spine")
 assert(lib.MsGreen.PrimaryPart.Name == "Jacket")
 for i = 1, 15 do
@@ -65,6 +72,21 @@ local function check(world)
 		local p = world["Zone" .. i].CFrame.Position
 		assert(C.zone(p.X, 3, p.Z) == i and world["Target" .. i])
 	end
+	for i in C.boards do
+		local x,z = C.vipPad(i)
+		local p = world["VIPCash"..i]
+		assert((p.CFrame.Position - rb.Vector3.new(x,0.26,z)).Magnitude < 0.01 and p.CanCollide)
+	end
+	for i,v in C.courts do
+		local pos = world["Zone"..i].CFrame.Position
+		assert(C.zone(pos.X,3,pos.Z) == i and world["Target"..i])
+		assert(pos.Z == C.zones[1][5] or pos.Z == C.zones[2][5])
+		for j = 1,14 do
+			if i ~= j then assert((pos - world["Zone"..j].CFrame.Position).Magnitude >= 11.9) end
+		end
+	end
+	for i = 11,15 do assert(world["Look"..i] and world["Honor stands"]["Look"..i]) end
+	for _,egg in C.passEggs do assert(world[egg.key] and world.Hatchery[egg.name]) end
 	assert(world:FindFirstChildOfClass("SpawnLocation"))
 	assert((world.SpawnLocation.CFrame.Position - rb.Vector3.new(0, 0.18, 4)).Magnitude < 0.01)
 	local center = world.SpawnLocation.CFrame.Position

@@ -80,14 +80,14 @@ local C = {
 	bonus = { 25, 40, 65, 100, 200, 100, 150, 225, 350, 600, 400, 600, 900, 1400, 2500 },
 	needs = { 1000, 5000, 25000, 100000, 500000, 2000000, 1e7, 5e7, 25e7, 1e9, 2e9, 4e9, 8e9, 16e9, 32e9 },
 	zones = {
-		{ "Basic Book", 0, 2, -24, 20 },
-		{ "Large Textbook", 1, 3, -24, -12 },
+		{ "Basic Book", 0, 2, -19, 20 },
+		{ "Large Textbook", 1, 3, -19, -12 },
 		{ "Golden Calculator", 2, 4, -43, 20 },
 		{ "School Computer", 3, 8, -43, -12 },
-		{ "Science Lab", 5, 15, -62, 20 },
-		{ "Supercomputer", 7, 30, -62, -12 },
-		{ "Quantum Brain", 10, 60, -81, 20 },
-		{ "Cosmic Knowledge", 15, 120, -81, -12 },
+		{ "Science Lab", 5, 15, -67, 20 },
+		{ "Supercomputer", 7, 30, -67, -12 },
+		{ "Quantum Brain", 10, 60, -91, 20 },
+		{ "Cosmic Knowledge", 15, 120, -91, -12 },
 	},
 	days = { 1, 2, 3, 5, 8, 10, 20 },
 	quests = {
@@ -117,6 +117,39 @@ local C = {
 		"Galaxy Brain",
 	},
 }
+-- Game Pass IDs from this experience. Zero disables live checkout.
+C.passes = {
+	VIP = 0, EggSolar = 0, EggLunar = 0,
+	Zone9 = 0, Zone10 = 0, Zone11 = 0, Zone12 = 0, Zone13 = 0, Zone14 = 0,
+}
+C.passEggs = {
+	{ key = "EggSolar", name = "Solar", kind = 16, color = "FF9238", x = -43 },
+	{ key = "EggLunar", name = "Lunar", kind = 17, color = "A496FF", x = 43 },
+}
+C.pets[16], C.bonus[16] = "Solar Owl", 1800
+C.pets[17], C.bonus[17] = "Lunar Cat", 3000
+-- Name, required skin (0 means pass only), multiplier, X, Z, accent.
+C.courts = {
+	[9] = { "Spark", 3, 5, -31, 20, "42ECC5" },
+	[10] = { "Focus", 6, 12, -31, -12, "5CCBFF" },
+	[11] = { "Insight", 9, 25, -55, 20, "9B86FF" },
+	[12] = { "Fusion", 12, 55, -55, -12, "FF72B4" },
+	[13] = { "Supernova", 15, 150, -79, 20, "FF9348" },
+	[14] = { "Infinity", 0, 250, -79, -12, "FFDC54" },
+}
+function C.nextSkin(d)
+	for i = 2, #C.skins do
+		if not d.owned[i] then return i end
+	end
+	return #C.skins + 1
+end
+function C.has(d, key)
+	return d.access ~= nil and d.access[key] == true
+end
+function C.courtOpen(d, i)
+	local required = C.courts[i][2]
+	return (required > 0 and C.nextSkin(d) > required) or C.has(d, "Zone" .. i)
+end
 function C.board(d)
 	local base = C.boards[math.clamp(d.index, 1, #C.boards)]
 	return { base[1] * d.scale, base[2] * math.min(8, math.ceil(math.sqrt(d.scale))), base[3] }
@@ -131,11 +164,15 @@ end
 function C.pad(i)
 	return if i == #C.boards then 0 else 17, C.boardZ(i) - (if i == #C.boards then 31 else 12)
 end
-function C.onPad(d, x, y, z, grounded)
+function C.vipPad(i)
+	local _, z = C.pad(i)
+	return -17, z
+end
+function C.onPad(d, x, y, z, grounded, vip)
 	if d.pending <= 0 or d.index <= 1 or not grounded then
 		return false
 	end
-	local px, pz = C.pad(d.index - 1)
+	local px, pz = (if vip then C.vipPad else C.pad)(d.index - 1)
 	return math.abs(x - px) <= 5.5 and math.abs(z - pz) <= 4.5 and y >= 1 and y <= 7
 end
 function C.allowed(index, x, y, z)
@@ -161,18 +198,27 @@ function C.zone(x, y, z)
 		return
 	end
 	for i, v in C.zones do
-		if (x - v[4]) ^ 2 + (z - v[5]) ^ 2 <= 49 then
+		if (x - v[4]) ^ 2 + (z - v[5]) ^ 2 <= 36 then
 			return i
 		end
+	end
+	for i, v in C.courts do
+		if (x - v[4]) ^ 2 + (z - v[5]) ^ 2 <= 25 then return i end
 	end
 	return nil
 end
 function C.multiplier(d, i)
+	if i and C.courts[i] then
+		return if C.courtOpen(d, i) then C.courts[i][3] else 1
+	end
 	local target = i and C.zones[i]
 	return if target and d.r >= target[2] then target[3] else 1
 end
 function C.gain(d, i)
 	local bonus = 100
+	for _, egg in C.passEggs do
+		if C.has(d, egg.key) then bonus += C.bonus[egg.kind] end
+	end
 	for _, p in d.pets do
 		if p.on then
 			bonus += C.bonus[p.kind] or 0

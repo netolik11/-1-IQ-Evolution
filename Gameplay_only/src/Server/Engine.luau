@@ -6,8 +6,8 @@ return function(C, question)
 		d.lifetime += n
 		d.progress[5] += n
 	end
-	local function collect(d)
-		local n = d.pending
+	local function collect(d, factor)
+		local n = d.pending * (factor or 1)
 		grant(d, n)
 		d.pending = 0
 		d.index = 1
@@ -144,6 +144,9 @@ return function(C, question)
 		elseif a == "Skin" and C.skins[x] then
 			local cost = C.skins[x][2]
 			if not d.owned[x] then
+				if x ~= C.nextSkin(d) then
+					return "Notice", "Unlock " .. C.skins[C.nextSkin(d)][1] .. " first!"
+				end
 				if cost > d.wins then
 					return "Notice", "Earn more Wins!"
 				end
@@ -251,12 +254,13 @@ return function(C, question)
 	-- Only called by the server position sampler. No public collect action.
 	function E.step(s, x, y, z, grounded)
 		local d = s.d
-		if s.b or not C.onPad(d, x, y, z, grounded) then
+		local vip = C.has(d, "VIP") and C.onPad(d, x, y, z, grounded, true)
+		if s.b or not (vip or C.onPad(d, x, y, z, grounded)) then
 			return
 		end
 		local final = d.index > #C.boards
 		s.challenge = nil
-		return if final then "Final" else "Collected", collect(d)
+		return if final then "Final" else "Collected", collect(d, if vip then 3 else 1)
 	end
 	function E.run(s, a, x, y, t, day, z, near)
 		local event, value = E.tick(s, t, day)

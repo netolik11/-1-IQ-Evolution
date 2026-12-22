@@ -71,12 +71,15 @@ local function updateAvatar(p, d)
 			table.insert(kinds, tostring(v.kind))
 		end
 	end
+	for _, egg in C.passEggs do
+		if C.has(d, egg.key) then table.insert(kinds, tostring(egg.kind)) end
+	end
 	p:SetAttribute("Buddies", table.concat(kinds, ","))
 	local count = 1
 	for _ in d.badges do
 		count += 1
 	end
-	p:SetAttribute("Rank", C.titles[count])
+	p:SetAttribute("Rank", (if C.has(d, "VIP") then "VIP • " else "") .. C.titles[count])
 end
 local function send(p, s, event, value)
 	if not event then
@@ -103,6 +106,9 @@ local function send(p, s, event, value)
 		RS.Feed:FireAllClients("Spark", p, event)
 	end
 end
+local passes = require(script.Parent.Economy.Passes)(
+	C, game:GetService("MarketplaceService"), game:GetService("RunService"):IsStudio(), sessions, send
+)
 local function character(p, c)
 	local function assign(v)
 		if v:IsA("BasePart") then
@@ -156,6 +162,7 @@ local function join(p)
 		return
 	end
 	sessions[p] = s
+	passes.start(p, s)
 	loading[p] = nil
 	E.tick(s, now(), day())
 	dress(p, s)
@@ -217,6 +224,11 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 	end
 	s.credit -= 1
 	if type(a) ~= "string" or #a > 16 or not valid(x) or not valid(y) then
+		return
+	end
+	if a == "Preview" then
+		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar" else "Zone" .. x
+		passes.preview(p, s, key)
 		return
 	end
 	local r = root(p)

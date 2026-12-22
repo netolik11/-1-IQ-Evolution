@@ -55,7 +55,7 @@ function A.text(p, str, w, h, offset, face)
 end
 -- Blender export library. Models are stored in local coordinates.
 local library = game:GetService("ReplicatedStorage"):WaitForChild("Library")
--- Shop-exclusive uniforms use the same head accessories in both rigs and previews.
+-- Advanced uniforms use the same head accessories in both rigs and previews.
 local styles = {
 	[11] = { "126B74", "6BFFCA", "Wings" },
 	[12] = { "AC3B1F", "FFD052", "Sun" },
@@ -123,7 +123,18 @@ function A.book(parent, cf, col)
 	m:Destroy()
 end
 function A.pet(parent, id)
-	return A.copy("Pet" .. id, parent)
+	if id ~= 16 and id ~= 17 then return A.copy("Pet" .. id, parent) end
+	local m = A.copy(if id == 16 then "Pet6" else "Pet11")
+	local accent = if id == 16 then "FF9238" else "A496FF"
+	m.Name = "Pet" .. id
+	m.PrimaryPart.Color = rgb(accent)
+	for i = 1, 7 do
+		local angle = i * math.pi * 2 / 7
+		local cf = m.PrimaryPart.CFrame * F(0.73 * math.cos(angle), 1.15, 0.73 * math.sin(angle))
+		part(m, "Halo", V(0.18, 0.18, 0.18), cf, accent, Enum.Material.Neon, false, Enum.PartType.Ball)
+	end
+	m.Parent = parent
+	return m
 end
 function A.teacher(parent, cf)
 	local m = A.copy("MsGreen")

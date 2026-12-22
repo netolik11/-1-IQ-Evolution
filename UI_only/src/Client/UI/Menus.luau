@@ -14,10 +14,36 @@ local page = 1
 
 local HUB_TABS = { "Skins", "Pets", "Eggs", "Rebirth", "Rewards", "Settings" }
 
+local market = game:GetService("MarketplaceService")
+local function passButton(card, d, key, previewId, send)
+	local id = C.passes[key]
+	local test = id == 0 and game:GetService("RunService"):IsStudio() and C.studioMemory
+	local owned = C.has(d, key)
+	local ready = false
+	local caption = if test then (if owned then "Studio: turn off" else "Studio: test free")
+		elseif owned then "Active" elseif id == 0 then "Coming soon" else "Checking price..."
+	local button = B(card, caption, 16, 228, 306, 56, U.gold, function()
+		if test then
+			send("Preview", previewId)
+		elseif ready and not C.has(d, key) then
+			local ok = pcall(function() market:PromptGamePassPurchase(Players.LocalPlayer, id) end)
+			if not ok then U.toast("Store unavailable", U.red) end
+		end
+	end)
+	U.focus(button)
+	if id <= 0 or owned then return end
+	task.spawn(function()
+		local ok, info = pcall(function() return market:GetProductInfoAsync(id, Enum.InfoType.GamePass) end)
+		if not button.Parent then return end
+		ready = ok and info and info.IsForSale and type(info.PriceInRobux) == "number"
+		button.Caption.Text = if ready then "Buy • " .. info.PriceInRobux .. " Robux" else "Unavailable"
+	end)
+end
+
 local function getAlerts(d)
 	local a = {}
 	for i, sk in C.skins do
-		if not d.owned[i] and d.wins >= sk[2] then
+		if i == C.nextSkin(d) and d.wins >= sk[2] then
 			a.Skins = true
 			break
 		end
@@ -85,7 +111,25 @@ function M.show(name, d, send, replay, keep, selection)
 		end, { textSize = 24, font = Enum.Font.FredokaOne })
 	end
 
-	if name == "Skins" then
+	if name == "VIP" or name == "Training" then
+		local v = C.courts[page]
+		local vip = name == "VIP"
+		local key = if vip then "VIP" else "Zone" .. page
+		local card = U.card(p, 266, yTop, 338, 300, { bg = U.cardBg, radius = 14 })
+		local headline = if vip then "VIP  ×3 Wins" else v[1] .. "  ×" .. v[3] .. " IQ"
+		L(p, if vip then "×3" else "×" .. v[3], 16, yTop + 42, 230, 116, 64, U.gold).Font = Enum.Font.FredokaOne
+		L(p, if vip then "WINS" else "STUDY IQ", 16, yTop + 160, 230, 40, 23, U.textPrimary)
+		L(card, headline, 12, 20, 314, 42, 24, U.gold).Font = Enum.Font.FredokaOne
+		local details = if vip then "Collect triple pending Wins on the purple LEFT pad after each board. Gold pads still pay normal Wins."
+			elseif v[2] == 0 then "Exclusive training court. Study here for the highest IQ multiplier."
+			else "Free with skin #" .. v[2] .. " (" .. C.skins[v[2]][1] .. "). This pass opens only this court early."
+		L(card, details, 16, 72, 306, 122, 17, U.textPrimary)
+		if not vip and v[2] > 0 and C.nextSkin(d) > v[2] then
+			L(card, "Unlocked by skins", 16, 228, 306, 56, 18, U.green)
+		else
+			passButton(card, d, key, if vip then 1 else page, send)
+		end
+	elseif name == "Skins" then
 		pager(#C.skins)
 		local v = C.skins[page]
 		local tier = math.min(#C.rarity, math.ceil(page / 2))
@@ -108,16 +152,29 @@ function M.show(name, d, send, replay, keep, selection)
 			Enum.TextXAlignment.Left
 		)
 
-		local ctaText = if d.skin == page
+		local nextSkin = C.nextSkin(d)
+		local locked = not d.owned[page] and page ~= nextSkin
+		local ctaText = if locked then "First: " .. C.skins[nextSkin][1]
+			elseif d.skin == page
 			then "Equipped"
 			elseif d.owned[page] then "Equip"
 			else "Buy + Equip  ·  " .. C.f(v[2]) .. " Wins"
-		local ctaColor = if d.skin == page then U.slate elseif d.owned[page] then U.blue else U.pink
+		local ctaColor = if locked or d.skin == page then U.slate elseif d.owned[page] then U.blue else U.pink
 		U.focus(B(card, ctaText, 16, 228, 306, 56, ctaColor, function()
-			send("Skin", page)
+			if locked then page = nextSkin; redraw() else send("Skin", page) end
 		end, { font = Enum.Font.FredokaOne, textSize = 20 }))
 	elseif name == "Eggs" then
-		pager(#C.eggs)
+		pager(#C.eggs + #C.passEggs)
+		local egg = C.passEggs[page - #C.eggs]
+		if egg then
+			local card = U.card(p, 266, yTop, 338, 300, { bg = U.cardBg, radius = 14 })
+			U.viewport(p, A.pet(nil, egg.kind), 16, yTop, 236, 244, egg.color)
+			L(card, egg.name .. " Egg", 16, 16, 306, 40, 26, egg.color).Font = Enum.Font.FredokaOne
+			L(card, C.pets[egg.kind] .. "  •  +" .. C.bonus[egg.kind] .. "% IQ", 16, 64, 306, 42, 19, U.gold)
+			L(card, "Guaranteed companion. Always equipped in its own slot while you own the pass. One per player.", 16, 112, 306, 100, 16, U.textPrimary)
+			passButton(card, d, egg.key, page - #C.eggs + 1, send)
+			return
+		end
 		local v = C.eggs[page]
 		local eggHead = U.card(p, 16, yTop, 236, 36, { bg = U.gold, stroke = U.borderDark, strokeWidth = 2, radius = 11 })
 		U.depth(eggHead, 36)
@@ -140,7 +197,11 @@ function M.show(name, d, send, replay, keep, selection)
 			send("Hatch", page)
 		end, { font = Enum.Font.FredokaOne, textSize = 21 }))
 	elseif name == "Pets" then
-		if #d.pets == 0 then
+		local companions = {}
+		for _, egg in C.passEggs do
+			if C.has(d, egg.key) then table.insert(companions, egg) end
+		end
+		if #d.pets + #companions == 0 then
 			local empty = U.card(p, 16, yTop + 12, 588, 252, { bg = U.cardBg, stroke = U.borderDark, strokeWidth = 2, radius = 16 })
 			U.iconChip(empty, "egg", U.blue, 52).Position = D(268, 28)
 			L(empty, "No pets hatched yet", 30, 96, 528, 36, 24, U.textPrimary).Font = Enum.Font.FredokaOne
@@ -150,7 +211,15 @@ function M.show(name, d, send, replay, keep, selection)
 			end, { font = Enum.Font.FredokaOne, textSize = 18 })
 			return
 		end
-		pager(#d.pets)
+		pager(#d.pets + #companions)
+		local companion = companions[page - #d.pets]
+		if companion then
+			U.viewport(p, A.pet(nil, companion.kind), 16, yTop, 236, 244, companion.color)
+			L(p, C.pets[companion.kind], 266, yTop + 36, 330, 52, 25, companion.color)
+			L(p, "Pass companion • +" .. C.bonus[companion.kind] .. "% IQ", 266, yTop + 100, 330, 48, 18, U.gold)
+			L(p, "Equipped • bonus slot", 266, yTop + 164, 330, 44, 16, U.green)
+			return
+		end
 		local v = d.pets[page]
 		local tier = (v.kind - 1) % 5 + 1
 		local tierHex = colors[tier]

@@ -42,6 +42,7 @@ return function(C)
 			return P.new()
 		end
 		assert(type(d) == "table")
+		d.access = nil
 		if d.version == 1 then
 			-- v1 used the same economy with no daily quests
 			d.scale = 1

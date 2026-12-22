@@ -239,8 +239,12 @@ assert(s.d.iq == 5.25 and s.d.pending == 1)
 bank(1)
 print("Worldwide study, eight bonuses, locked-zone fallback, test freeze and pending run passed")
 
-for i = 11, 15 do
-	s = new()
+s = new()
+for i = 2, 15 do
+	if i < 15 then
+		s.d.wins = 100000
+		assert(run("Skin", i + 1) == "Notice" and s.d.wins == 100000 and not s.d.owned[i + 1])
+	end
 	local price = C.skins[i][2]
 	assert(price > C.skins[i - 1][2] and C.skins[i][3] > C.skins[i - 1][3])
 	s.d.wins = price - 1
@@ -251,4 +255,35 @@ for i = 11, 15 do
 	run("Skin", 1)
 	assert(run("Skin", i) == "Outfit" and s.d.skin == i and s.d.wins == 0)
 end
-print("Five shop upgrades passed")
+print("Sequential shop upgrades passed")
+for i,v in C.courts do
+	s = new()
+	assert(C.zone(v[4],3,v[5]) == i and C.multiplier(s.d,i) == 1)
+	s.d.access = { ["Zone"..i] = true }
+	assert(C.multiplier(s.d,i) == v[3])
+	s.d.access = nil
+	for k = 2,15 do
+		s.d.owned[k] = true
+		assert(C.multiplier(s.d,i) == (if v[2] > 0 and k >= v[2] then v[3] else 1))
+	end
+end
+for i in C.boards do
+	s = new()
+	s.d.index, s.d.pending = i + 1, 42
+	local x,z = C.vipPad(i)
+	assert(not E.step(s,x,3,z,true) and s.d.pending == 42)
+	s.d.access = {VIP = true}
+	assert(not E.step(s,x,3,z,false))
+	local event, amount = E.step(s,x,3,z,true)
+	assert(event and amount == 126 and s.d.wins == 126 and s.d.lifetime == 126 and s.d.progress[5] == 126)
+	assert(not E.step(s,x,3,z,true))
+	s.d.index, s.d.pending = i + 1, 42
+	x,z = C.pad(i)
+	local _, normal = E.step(s,x,3,z,true)
+	assert(normal == 42 and s.d.wins == 168)
+end
+s = new()
+s.d.access = {EggSolar=true, EggLunar=true}
+assert(C.gain(s.d) == 0.25 * 49)
+assert(not run("Hatch",4) and #s.d.pets == 0)
+print("Training passes, guaranteed companions and 15 VIP pads passed")

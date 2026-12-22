@@ -240,7 +240,7 @@ end
 
 local lastRoute = ""
 local function route()
-	local key = d.index .. "/" .. d.pending
+	local key = d.index .. "/" .. d.pending .. "/" .. tostring(C.has(d, "VIP"))
 	if key == lastRoute then
 		return
 	end
@@ -259,6 +259,14 @@ local function route()
 		end
 		local pad = map:WaitForChild("Cash" .. i)
 		local active = i == d.index - 1 and d.pending > 0
+		local vip = map:WaitForChild("VIPCash" .. i)
+		vip.Color = col(if active then "8D46E8" else "665E85")
+		vip.SurfaceGui.Enabled = active
+		vip.SurfaceGui.TextLabel.Text = "VIP ×3  +" .. d.pending * 3
+		vip.BillboardGui.Enabled = active
+		vip.BillboardGui.TextLabel.Text = if C.has(d, "VIP") then "VIP  +" .. d.pending * 3 .. " WINS" else "VIP ×3  •  Robux"
+		local prompt = vip:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then prompt.Enabled = active and not C.has(d, "VIP") end
 		pad.Color = col(if active then "FFBA1D" else "98B4C8")
 		pad.SurfaceGui.Enabled = active
 		pad.SurfaceGui.TextLabel.Text = "+" .. d.pending .. " WINS"
@@ -373,14 +381,16 @@ local function refresh()
 		portalInside = inside
 	end
 	zone = C.zone(pos.X, pos.Y, pos.Z)
-	local v = zone and C.zones[zone]
-	local locked = v and d.r < v[2]
+	local v = zone and (C.zones[zone] or C.courts[zone])
+	local locked = v and C.multiplier(d, zone) == 1
 	near = C.near(d.index, pos.X, pos.Y, pos.Z)
 	local target
 	local text = "Reach " .. (if C.needs[d.r + 1] then f(C.needs[d.r + 1]) .. " IQ for Rebirth" else "the final board")
 	if d.pending > 0 then
-		target = map:FindFirstChild("Cash" .. (d.index - 1))
-		text = if d.index > #C.boards
+		local vip = C.has(d, "VIP")
+		target = map:FindFirstChild((if vip then "VIPCash" else "Cash") .. (d.index - 1))
+		text = if vip then "Left VIP pad  •  +" .. d.pending * 3 .. " Wins"
+			elseif d.index > #C.boards
 			then "Meet teacher at school!  +" .. d.pending
 			else "Gold pad ahead  ·  +" .. d.pending .. " Wins"
 	elseif d.step <= 2 and d.iq < 5 then
@@ -433,7 +443,8 @@ local function refresh()
 	main.BackgroundColor3 = col(if near then U.blue else U.green)
 
 	if locked then
-		goal.Text = "Bonus unlocks at " .. v[2] .. " Rebirths"
+		goal.Text = if C.courts[zone] then (if v[2] == 0 then "Robux only" else "Skin #" .. v[2] .. " or early pass")
+			else "Bonus unlocks at " .. v[2] .. " Rebirths"
 	end
 	bank.Visible = d.pending > 0
 	held.Text = "💵 +" .. d.pending .. " Wins waiting"
@@ -447,7 +458,7 @@ local function refresh()
 
 	local alerts = {}
 	for i, sk in C.skins do
-		if not d.owned[i] and d.wins >= sk[2] then
+		if i == C.nextSkin(d) and d.wins >= sk[2] then
 			alerts.Skins = true
 			break
 		end
@@ -611,8 +622,23 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 			pad.Color = col(if v[2] > d.r then "45496B" else Art.colors[i])
 		end
 	end
+	for i, v in C.courts do
+		local pad = map:FindFirstChild("Zone" .. i)
+		if pad then
+			local open = C.courtOpen(d, i)
+			pad.Color = col(if open then v[6] else "555274")
+			pad.BillboardGui.TextLabel.Text = v[1] .. " ×" .. v[3] .. "\n" .. (if open then "OPEN" elseif v[2] == 0 then "Robux only" else "Skin #" .. v[2] .. " / Robux")
+			local prompt = pad:FindFirstChildOfClass("ProximityPrompt")
+			if prompt then prompt.Enabled = not open end
+		end
+	end
 	refresh()
-	if event == "Difficulty" then
+	if event == "Access" then
+		if U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Training" or U.mode == "Pets" then
+			M.show(U.mode, d, send, replay, true)
+		end
+		if C.has(d, value) then U.toast("Unlocked: " .. value, U.gold) end
+	elseif event == "Difficulty" then
 		ready()
 	elseif event == "Start" then
 		U.cue("start")
@@ -758,6 +784,11 @@ local function station(anchorName, name, selection, title, range)
 		prompt.MaxActivationDistance = range or 9
 		prompt.KeyboardKeyCode = Enum.KeyCode.F
 		prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1
+		if name == "VIP" then
+			prompt.Enabled = d ~= nil and d.index == selection + 1 and d.pending > 0 and not C.has(d, "VIP")
+		elseif name == "Training" then
+			prompt.Enabled = d == nil or not C.courtOpen(d, selection)
+		end
 		prompt.Parent = part
 		prompt.Triggered:Connect(function()
 			if not U.mode then
@@ -770,6 +801,9 @@ end
 for _, name in { "Skins", "Pets", "Rewards", "Rebirth" } do
 	station(name, name)
 end
+for i in C.boards do station("VIPCash" .. i, "VIP", i, "Get VIP ×3", 7) end
+for i, v in C.courts do station("Zone" .. i, "Training", i, v[1] .. " ×" .. v[3], 6) end
+for i, egg in C.passEggs do station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg • Robux", 8) end
 station("Mail", "Rewards", nil, "Quests")
 for i, egg in C.eggs do
 	station("Egg" .. i, "Eggs", i, egg[1] .. " Egg")

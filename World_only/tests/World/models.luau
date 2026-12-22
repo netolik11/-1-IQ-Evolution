@@ -53,7 +53,7 @@ for _, rig in { "R6", "R15" } do
 	end
 	A.outfit(avatar, 1)
 end
-for i = 1, 15 do
+for i = 1, 17 do
 	assert(A.pet(nil, i).PrimaryPart)
 end
 for i = 1, 15 do
