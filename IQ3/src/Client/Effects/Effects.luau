@@ -59,6 +59,10 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 			clear(p)
 			continue
 		end
+		if p == me and U.inCinema then
+			clear(p)
+			continue
+		end
 		local row = refresh(p, c)
 		for i, m in row.models do
 			local y = if U.settings.Reduced then 0 else math.sin(t * 3 + i) * 0.33
@@ -158,11 +162,13 @@ function X.study(zone, n)
 	game.Debris:AddItem(page, 0.55)
 	local c = me.Character
 	local joint = c and (c:FindFirstChild("LeftShoulder", true) or c:FindFirstChild("Left Shoulder", true))
-	if joint and not joint:GetAttribute("Studying") then
+	-- New avatar constraints expose a read-only C0. The book grip animates on both rigs.
+	if joint and joint:IsA("Motor6D") and not joint:GetAttribute("Studying") then
 		joint:SetAttribute("Studying", true)
 		local cf = joint.C0
 		U.tween(joint, 0.11, { C0 = cf * R(0.95 + zone * 0.08, 0, 0) })
 		task.delay(0.13, function()
+			if not joint.Parent then return end
 			U.tween(joint, 0.1, { C0 = cf })
 			task.wait(0.11)
 			joint:SetAttribute("Studying", false)
