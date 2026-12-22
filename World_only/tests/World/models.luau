@@ -47,7 +47,7 @@ for _, rig in { "R6", "R15" } do
 			assert(part.WeldConstraint.Part0 == book.PrimaryPart)
 		end
 	end
-	for i = 2, 10 do
+	for i = 2, 15 do
 		A.outfit(avatar, i)
 		assert(avatar.Uniform.Jacket and avatar.StudyBook == book)
 	end
@@ -56,7 +56,7 @@ end
 for i = 1, 15 do
 	assert(A.pet(nil, i).PrimaryPart)
 end
-for i = 1, 10 do
+for i = 1, 15 do
 	assert(A.copy("Look" .. i).Head)
 end
 for i = 1, 3 do

@@ -775,7 +775,9 @@ for i, egg in C.eggs do
 	station("Egg" .. i, "Eggs", i, egg[1] .. " Egg")
 end
 for i, skin in C.skins do
-	station("Look" .. i, "Skins", i, skin[1], 6)
+	if map:FindFirstChild("Look" .. i) then
+		station("Look" .. i, "Skins", i, skin[1], 6)
+	end
 end
 
 task.spawn(function()

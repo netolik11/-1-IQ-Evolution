@@ -238,3 +238,17 @@ run("Study")
 assert(s.d.iq == 5.25 and s.d.pending == 1)
 bank(1)
 print("Worldwide study, eight bonuses, locked-zone fallback, test freeze and pending run passed")
+
+for i = 11, 15 do
+	s = new()
+	local price = C.skins[i][2]
+	assert(price > C.skins[i - 1][2] and C.skins[i][3] > C.skins[i - 1][3])
+	s.d.wins = price - 1
+	assert(run("Skin", i) == "Notice" and not s.d.owned[i])
+	s.d.wins = price
+	assert(run("Skin", i) == "Outfit" and s.d.wins == 0 and s.d.owned[i])
+	assert(C.gain(s.d) == C.skins[i][3] / 4)
+	run("Skin", 1)
+	assert(run("Skin", i) == "Outfit" and s.d.skin == i and s.d.wins == 0)
+end
+print("Five shop upgrades passed")

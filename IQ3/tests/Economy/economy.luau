@@ -75,4 +75,4 @@ for _, v in { { "Casual", 1.3, 2.65, 0.85, 20 }, { "Average", 2.5, 2, 0.92, 16 }
 	end
 	print(line)
 end
-print("Max rate", C.gain({ skin = 10, r = 15, pets = table.create(3, { on = true, kind = 15 }) }, 8))
+print("Max rate", C.gain({ skin = #C.skins, r = 15, pets = table.create(3, { on = true, kind = 15 }) }, 8))

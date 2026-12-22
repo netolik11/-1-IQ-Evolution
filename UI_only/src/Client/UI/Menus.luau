@@ -88,7 +88,7 @@ function M.show(name, d, send, replay, keep, selection)
 	if name == "Skins" then
 		pager(#C.skins)
 		local v = C.skins[page]
-		local tier = math.ceil(page / 2)
+		local tier = math.min(#C.rarity, math.ceil(page / 2))
 		local tierHex = colors[tier]
 		U.viewport(p, A.copy("Look" .. page), 16, yTop, 236, 244, tierHex)
 

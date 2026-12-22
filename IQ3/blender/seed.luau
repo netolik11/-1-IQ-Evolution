@@ -68,6 +68,6 @@ walk(map, "Map")
 walk(lib, "Library")
 fs.writeFile(
 	"blender/seed.json",
-	serde.encode("json", { items = items, skins = C.skins, eggs = C.eggs, zones = C.zones })
+	serde.encode("json", { items = items, skins = { table.unpack(C.skins, 1, 10) }, eggs = C.eggs, zones = C.zones })
 )
 print(#items)

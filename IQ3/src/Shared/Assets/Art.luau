@@ -55,8 +55,59 @@ function A.text(p, str, w, h, offset, face)
 end
 -- Blender export library. Models are stored in local coordinates.
 local library = game:GetService("ReplicatedStorage"):WaitForChild("Library")
+-- Shop-exclusive uniforms use the same head accessories in both rigs and previews.
+local styles = {
+	[11] = { "126B74", "6BFFCA", "Wings" },
+	[12] = { "AC3B1F", "FFD052", "Sun" },
+	[13] = { "613DB5", "F8A2FF", "Prism" },
+	[14] = { "183F8E", "60DEFF", "Visor" },
+	[15] = { "241A43", "FFCB56", "Crown" },
+}
+local function decorate(m, style, preview)
+	local coat, glow, motif = table.unpack(style)
+	for _, p in m:GetChildren() do
+		if p.Name == "Pin" or p.Name == "Honor" then
+			p:Destroy()
+		elseif p.Name == "Torso" or p.Name == "Jacket" or p.Name == "Arm" or p.Name == "Cap" then
+			p.Color = rgb(coat)
+		elseif p.Name == "Tie" or p.Name == "Mortarboard" or p.Name == "Brim" then
+			p.Color = rgb(glow)
+			p.Material = Enum.Material.Neon
+		end
+	end
+	local origin = if preview then m.Head.CFrame * F(0, 0.2, 0) else F()
+	local function gem(x, y, z, w, h, angle)
+		part(m, motif, V(w, h, 0.18), origin * F(x, y, z) * CFrame.Angles(0, 0, angle), glow, Enum.Material.Neon)
+	end
+	if motif == "Visor" then
+		gem(0, 0, -0.81, 1.9, 0.26, 0)
+	elseif motif == "Prism" then
+		gem(0, 1.38, 0, 0.56, 0.56, math.pi / 4)
+	elseif motif == "Crown" then
+		for i = -2, 2 do
+			gem(i * 0.34, 1.16, -0.58, 0.2, if i % 2 == 0 then 0.76 else 0.44, -i * 0.1)
+		end
+	elseif motif == "Sun" then
+		for i = -3, 3 do
+			local a = i * 0.44
+			gem(math.sin(a) * 1.25, 0.5 + math.cos(a) * 0.9, 0, 0.14, 0.54, -a)
+		end
+	else
+		for _, side in { -1, 1 } do
+			for j = 0, 2 do
+				gem(side * (1.12 - j * 0.12), 0.86 + j * 0.18, 0, 0.62, 0.12, side * 0.52)
+			end
+		end
+	end
+end
 function A.copy(name, parent)
-	local m = library:WaitForChild(name):Clone()
+	local kind, index = name:match("^(%a+)(%d+)$")
+	local style = (kind == "Uniform" or kind == "Look") and styles[tonumber(index)]
+	local m = library:WaitForChild(if style then kind .. "10" else name):Clone()
+	if style then
+		m.Name = name
+		decorate(m, style, kind == "Look")
+	end
 	m.Parent = parent
 	return m
 end

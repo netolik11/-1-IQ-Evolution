@@ -24,6 +24,12 @@ local function solve(s)
 	local function has(v)
 		return string.find(s, v, 1, true)
 	end
+	if has("Double") then return a * 2 end
+	if has("Perimeter") then return a * 4 end
+	if has("Mean") then return (a + b) / 2 end
+	if has("Cube") then return a * a * a end
+	if has("Area") then return a * b / 2 end
+	if has("x +") and c and not has("(") then return (c - b) / a end
 	if has("Next") then
 		return c + b - a
 	end
@@ -80,3 +86,30 @@ for i = 1, 7 do
 	end
 end
 print("35000 independently solved prompts passed")
+
+for board, name in { [2]="Geography", [3]="Science", [4]="English", [5]="History",
+	[7]="Biology", [8]="Space", [9]="Geography", [10]="Chemistry", [11]="English",
+	[12]="Physics", [13]="History" } do
+	local history = {}
+	for cycle = 1, 5 do
+		local seen = {}
+		for i = 1, 21 do
+			local old = table.clone(history)
+			local q, options, key, answer, topic = gen(math.random(7), history, board)
+			assert(topic == name and not seen[q] and not table.find(old, q), q)
+			assert(#options == 4 and options[key] == answer)
+			for j, v in options do assert(table.find(options, v) == j, q) end
+			seen[q] = true
+		end
+	end
+end
+local history = {}
+for cycle = 1, 30 do
+	local seen = {}
+	for i = 1, 8 do
+		local _, _, _, _, name = gen(5, history, 15)
+		assert(name and not seen[name])
+		seen[name] = true
+	end
+end
+print("Subject decks and final rotations passed")
