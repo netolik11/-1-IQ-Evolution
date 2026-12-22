@@ -2,6 +2,7 @@ local Debris = game:GetService("Debris")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -429,8 +430,36 @@ function U.progress(parent, x, y, w, h, fillHex, ratio)
 	local track = U.frame(parent, x, y, w, h, U.track, 999)
 	U.stroke(track, U.borderSubtle, 1.5, 0)
 	track.ClipsDescendants = true
-	local fill = U.frame(track, 0, 0, 0, h, fillHex or U.green, 999)
+	local baseHex = fillHex or U.green
+	local fill = U.frame(track, 0, 0, 0, h, baseHex, 999)
 	fill.Size = UDim2.fromScale(math.clamp(ratio or 0, 0, 1), 1)
+	local lightHex = col(baseHex):Lerp(Color3.new(1, 1, 1), 0.45):ToHex()
+	local grad = Instance.new("UIGradient", fill)
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, col(baseHex)),
+		ColorSequenceKeypoint.new(0.42, col(baseHex)),
+		ColorSequenceKeypoint.new(0.5, col(lightHex)),
+		ColorSequenceKeypoint.new(0.58, col(baseHex)),
+		ColorSequenceKeypoint.new(1, col(baseHex)),
+	})
+	grad.Rotation = 15
+	grad.Offset = Vector2.new(-1, 0)
+	task.spawn(function()
+		while fill.Parent do
+			if not isReduced() and fill.Size.X.Scale > 0.02 then
+				grad.Offset = Vector2.new(-1, 0)
+				local tw = TweenService:Create(
+					grad,
+					TweenInfo.new(1.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+					{ Offset = Vector2.new(1, 0) }
+				)
+				tw:Play()
+				task.wait(2.4)
+			else
+				task.wait(0.8)
+			end
+		end
+	end)
 	return track, fill
 end
 
@@ -509,6 +538,9 @@ local function attachButtonSkin(b, face, base, faceStroke, rim, shadow, skinKey,
 	end
 	bg.ScaleType = if spec[6] then Enum.ScaleType.Fit else Enum.ScaleType.Stretch
 	bg.ZIndex = 2
+	if rim then
+		rim.Visible = false
+	end
 	if spec[6] then
 		bg.Size = UDim2.fromScale(1, 1)
 		bg.Position = D(0, 0)
@@ -519,9 +551,6 @@ local function attachButtonSkin(b, face, base, faceStroke, rim, shadow, skinKey,
 		if base then
 			base.Visible = false
 		end
-		if rim then
-			rim.Visible = false
-		end
 		local gloss = face:FindFirstChild("Gloss")
 		if gloss and gloss:IsA("GuiObject") then
 			gloss.Visible = false
@@ -531,10 +560,10 @@ local function attachButtonSkin(b, face, base, faceStroke, rim, shadow, skinKey,
 			shadow:SetAttribute("RestAlpha", 0.84)
 		end
 	else
-		-- Mask ImageLabel strictly inside Face UIStroke using its own UICorner
-		bg.Position = D(1, 1)
-		bg.Size = UDim2.new(1, -2, 1, -2)
-		U.round(bg, math.max(4, (radius or 12) - 1))
+		-- Fit art flush inside Face (ClipsDescendants + UIStroke) without side seams
+		bg.Position = D(0, 0)
+		bg.Size = UDim2.fromScale(1, 1)
+		U.round(bg, math.max(4, radius or 12))
 	end
 	bg.Parent = face
 	return bg
@@ -785,6 +814,53 @@ local function wireKeycap(b, face, stroke, lip, hoverScale, fn, icon, shadow)
 		U.cue("tap")
 		if fn then
 			fn()
+		end
+	end)
+end
+
+function U.setPulse(b, active)
+	if not b or not b.Parent then
+		return
+	end
+	local on = active == true and not isReduced()
+	local was = b:GetAttribute("PulseActive") == true
+	if was == on then
+		return
+	end
+	b:SetAttribute("PulseActive", on)
+	local token = (b:GetAttribute("PulseToken") or 0) + 1
+	b:SetAttribute("PulseToken", token)
+	local face = b:FindFirstChild("Face") or b
+	local pScale = face:FindFirstChild("PulseScale")
+	if not on then
+		if pScale and pScale:IsA("UIScale") then
+			pScale.Scale = 1
+		end
+		return
+	end
+	if not pScale then
+		pScale = Instance.new("UIScale")
+		pScale.Name = "PulseScale"
+		pScale.Parent = face
+	end
+	task.spawn(function()
+		local nextGleam = os.clock() + 0.9
+		while b.Parent and b:GetAttribute("PulseActive") == true and b:GetAttribute("PulseToken") == token and not isReduced() do
+			pScale.Scale = 1
+			local tw = TweenService:Create(
+				pScale,
+				TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 0, true),
+				{ Scale = 1.032 }
+			)
+			tw:Play()
+			if face ~= b and face:IsA("GuiObject") and os.clock() >= nextGleam then
+				sweepGleam(face)
+				nextGleam = os.clock() + 3.2
+			end
+			tw.Completed:Wait()
+		end
+		if pScale.Parent then
+			pScale.Scale = 1
 		end
 	end)
 end
@@ -1058,8 +1134,9 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 	local stroke = U.stroke(face, U.ink, 2, 0)
 	U.gradient(face, "FFFFFF", "DFE9FF", 90)
 
+	local rim
 	if not circle then
-		local rim = U.frame(face, 12, 2, 0, 2, "FFFFFF", 99)
+		rim = U.frame(face, 12, 2, 0, 2, "FFFFFF", 99)
 		rim.Size = UDim2.new(1, -24, 0, 2)
 		rim.BackgroundTransparency = 0.5
 		rim.ZIndex = 3
@@ -1098,7 +1175,7 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 		lbl.ZIndex = 5
 	end
 
-	attachButtonSkin(b, face, base, stroke, nil, shadow, o.skinKey, colorHex, radius, o.skinTint)
+	attachButtonSkin(b, face, base, stroke, rim, shadow, o.skinKey, colorHex, radius, o.skinTint)
 
 	local badge = U.frame(b, sz - 13, -3, 15, 15, U.red, 999)
 	badge.Name = "Badge"
@@ -1300,6 +1377,10 @@ function U.open(name, title, exit, opts)
 	local headerBar = U.frame(panel, 0, 0, MODAL_W, 56, accent, 0)
 	headerBar.Name = "Header"
 	headerBar.ZIndex = 2
+	U.gradient(headerBar, "FFFFFF", "D4E1FA", 90)
+	local headerGloss = U.frame(headerBar, 0, 0, MODAL_W, 25, "FFFFFF", 0)
+	headerGloss.BackgroundTransparency = 0.82
+	headerGloss.ZIndex = 2
 	local headerEdge = U.frame(panel, 0, 56, MODAL_W, 2, U.ink, 0)
 	headerEdge.BackgroundTransparency = 0.85
 	headerEdge.ZIndex = 2
@@ -1326,10 +1407,12 @@ function U.open(name, title, exit, opts)
 	end
 
 	local closeBtn = U.button(panel, "×", MODAL_W - 48, 10, 34, 34, U.red, exit or U.close, {
-		radius = 10,
+		radius = 11,
 		textSize = 20,
 		lip = 3,
 		font = U.fonts.display,
+		skinKey = "pink_fill",
+		skinTint = "FF7A85",
 	})
 	closeBtn.ZIndex = 4
 	U.focus(closeBtn)
@@ -1371,6 +1454,17 @@ function U.open(name, title, exit, opts)
 					layoutOrder = idx,
 				}
 			)
+			if active then
+				local tabFace = tb:FindFirstChild("Face")
+				if tabFace then
+					local bar = U.frame(tabFace, 0, 0, 0, 3, "FFFFFF", 99)
+					bar.Size = UDim2.new(0.45, 0, 0, 3)
+					bar.AnchorPoint = Vector2.new(0.5, 1)
+					bar.Position = UDim2.new(0.5, 0, 1, -2)
+					bar.BackgroundTransparency = 0.25
+					bar.ZIndex = 5
+				end
+			end
 			if o.alerts and o.alerts[tabName] then
 				local dot = U.frame(tb, 0, 0, 7, 7, U.red, 999)
 				dot.AnchorPoint = Vector2.new(1, 0)
@@ -1431,10 +1525,14 @@ end
 
 local pool = {}
 function U.float(t, c)
-	local l = table.remove(pool) or U.label(overlayGui, "", 0, 0, 190, 38, 28)
+	if #pool > 24 then
+		pool[1]:Destroy()
+		table.remove(pool, 1)
+	end
+	local l = table.remove(pool) or U.label(overlayGui, "", 0, 0, 210, 40, 28)
 	l.Font = U.fonts.display
 	l.ZIndex = 25
-	U.outline(l, 2)
+	U.outline(l, 2.2)
 	l.Text = t
 	l.TextColor3 = col(c)
 	l.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1444,15 +1542,17 @@ function U.float(t, c)
 	l.Visible = true
 	local s = l:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", l)
 	if not isReduced() then
-		s.Scale = 1.24
+		s.Scale = 1.28
 		U.tween(s, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
 	else
 		s.Scale = 1
 	end
-	U.tween(l, 0.58, { Position = UDim2.fromScale(x + (math.random(-4, 4) / 100), 0.34), TextTransparency = 0.15 })
-	task.delay(0.62, function()
-		l.Visible = false
-		table.insert(pool, l)
+	U.tween(l, 0.56, { Position = UDim2.fromScale(x + (math.random(-5, 5) / 100), 0.32), TextTransparency = 0.1 })
+	task.delay(0.6, function()
+		if l.Parent then
+			l.Visible = false
+			table.insert(pool, l)
+		end
 	end)
 end
 
@@ -1499,7 +1599,28 @@ function U.viewport(parent, m, x, y, w, h, accentHex)
 	m.Parent = v
 	local f, size = m:GetBoundingBox()
 	local dist = math.max(size.X * h / w, size.Y, size.Z) * 1.25
-	cam.CFrame = CFrame.lookAt(f.Position + Vector3.new(-0.42, 0.22, -1) * dist, f.Position)
+	local center = f.Position
+	local angle = math.atan2(-0.42, -1)
+	local horizDist = math.sqrt(0.42 * 0.42 + 1) * dist
+	local vertOffset = 0.22 * dist
+	local function setCam(a)
+		local camPos = center + Vector3.new(math.sin(a) * horizDist, vertOffset, math.cos(a) * horizDist)
+		cam.CFrame = CFrame.lookAt(camPos, center)
+	end
+	setCam(angle)
+
+	if not isReduced() then
+		local pop = Instance.new("UIScale", stage)
+		pop.Scale = 0.92
+		U.tween(pop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		local conn = RunService.RenderStepped:Connect(function(dt)
+			angle += dt * 0.65
+			setCam(angle)
+		end)
+		v.Destroying:Once(function()
+			conn:Disconnect()
+		end)
+	end
 	return stage
 end
 

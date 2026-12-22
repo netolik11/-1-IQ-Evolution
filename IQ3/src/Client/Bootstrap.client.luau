@@ -64,16 +64,32 @@ stageSub.ZIndex = 2
 local stageTrack, stageFill = U.progress(stageBody, 18, 34, 280, 7, U.green, 0)
 stageTrack.ZIndex = 2
 
--- Top-Right: Crisp Rebirth badge pill
+local function attachHudTap(target, fn)
+	local hit = Instance.new("TextButton")
+	hit.Name = "TapShortcut"
+	hit.Size = UDim2.fromScale(1, 1)
+	hit.BackgroundTransparency = 1
+	hit.Text = ""
+	hit.AutoButtonColor = false
+	hit.ZIndex = 6
+	hit.Parent = target
+	hit.Activated:Connect(function()
+		U.cue("tap")
+		fn()
+	end)
+end
+
+-- Top-Right: Crisp Rebirth badge pill (tap opens Rebirth)
 local rebBadge, rebBody = anchorCard(0.986, 0.012, 1, 0, 172, 44, U.navy, 999, 2.2)
 U.applyPillArt(rebBody, "reb_hud")
+local rebPop = Instance.new("UIScale", rebBody)
 local rebIcon = U.icon(rebBody, "sparkles", 11, 8, 28, 28, 20, U.purple)
 rebIcon.ZIndex = 3
 local reb = L(rebBody, "", 42, 6, 118, 32, 15, U.ink, Enum.TextXAlignment.Right)
 reb.Font = U.fonts.display
 reb.ZIndex = 2
 
--- Bottom-Left (desktop) / Top-Left (touch): Crisp Porcelain Wallet Pills
+-- Bottom-Left (desktop) / Top-Left (touch): Crisp Porcelain Wallet Pills (tap opens Skins / Eggs)
 local wallet = anchor(0.014, 0.982, 0, 1, 268, 90)
 wallet.BackgroundTransparency = 1
 
@@ -95,11 +111,15 @@ local winCard = U.card(wallet, 0, 48, 268, 42, { bg = U.navy, stroke = U.ink, st
 winCard.ZIndex = 2
 U.applyPillArt(winCard, "wins_hud")
 U.dropShadow(wallet, winCard, 999, 4, 4, 0.82)
+local winPop = Instance.new("UIScale", winCard)
 local winIcon = U.icon(winCard, "trophy", 10, 7, 28, 28, 21, U.gold)
 winIcon.ZIndex = 3
-local wins = L(winCard, "", 44, 5, 212, 32, 18, "059669", Enum.TextXAlignment.Left)
+local wins = L(winCard, "", 44, 5, 134, 32, 18, "059669", Enum.TextXAlignment.Left)
 wins.Font = U.fonts.display
 wins.ZIndex = 2
+local totalMult = L(winCard, "", 178, 11, 78, 20, 12, U.blue, Enum.TextXAlignment.Right)
+totalMult.Font = U.fonts.display
+totalMult.ZIndex = 2
 
 local bank, bankBody = anchorCard(0.014, 0.982, 0, 1, 224, 36, U.gold, 999, 2.2)
 U.applyPillArt(bankBody, "egg_header")
@@ -158,15 +178,16 @@ local function updateInputMode()
 	rebBadge.UIScale.Scale = hudScale
 	wallet.UIScale.Scale = hudScale
 	bank.UIScale.Scale = hudScale
-	leftRail.UIScale.Scale = math.min(1, v.X / 640, v.Y / 560)
-	rightRail.UIScale.Scale = math.min(1, v.X / 640, v.Y / 520)
+	leftRail.UIScale.Scale = math.min(1, v.X / (if isTouch then 720 else 640), v.Y / (if isTouch then 580 else 560))
+	rightRail.UIScale.Scale = math.min(1, v.X / (if isTouch then 720 else 640), v.Y / (if isTouch then 560 else 520))
 	footer.UIScale.Scale = math.min(1, v.Y / 460, v.X / 600)
 
 	if isTouch then
+		-- Drop wallet cleanly below stageWrap so narrow phones never overlap at top edge
 		wallet.AnchorPoint = Vector2.new(0, 0)
-		wallet.Position = UDim2.fromScale(0.014, 0.012)
-		leftRail.Position = UDim2.fromScale(0.014, 0.49)
-		rightRail.Position = UDim2.fromScale(0.986, 0.42)
+		wallet.Position = UDim2.new(0.014, 0, 0.012, math.round(52 * hudScale))
+		leftRail.Position = UDim2.fromScale(0.014, 0.61)
+		rightRail.Position = UDim2.fromScale(0.986, 0.36)
 	else
 		wallet.AnchorPoint = Vector2.new(0, 1)
 		wallet.Position = UDim2.fromScale(0.014, 0.982)
@@ -195,6 +216,22 @@ local function menu(name, selection)
 		M.show(name, d, send, replay, false, selection)
 	end
 end
+
+attachHudTap(rebBody, function()
+	if not U.mode then
+		menu("Rebirth")
+	end
+end)
+attachHudTap(iqCard, function()
+	if not U.mode then
+		menu("Skins")
+	end
+end)
+attachHudTap(winCard, function()
+	if not U.mode then
+		menu("Eggs")
+	end
+end)
 
 local buttons = {}
 local leftSpecs = {
@@ -241,21 +278,18 @@ local function ready()
 	local tipBanner = U.chalkboard(p, 16, 70, 600, 44)
 	U.chalkLabel(tipBanner, tipText, 12, 4, 576, 32, 17, if d.iq < v[1] / 4 then "FDE68A" else "F8FAFC", Enum.TextXAlignment.Left)
 
-	U.statCard(p, 16, 126, 192, 84, "YOUR IQ", f(d.iq) .. " IQ", U.blue)
+	local iqStatHex = if d.iq == 0 then U.red elseif d.iq < v[1] / 4 then "D97706" else U.blue
+	U.statCard(p, 16, 126, 192, 84, "YOUR IQ", f(d.iq) .. " IQ", iqStatHex)
 	U.statCard(p, 220, 126, 192, 84, "BOARD HP", f(v[1]) .. " HP", U.pink)
 	U.statCard(p, 424, 126, 192, 84, "REWARD", "+" .. v[2] .. " Wins", "D97706")
 
 	local darkPrep = U.hasWindowArt("Prepare")
-	local prepNote = L(
-		p,
-		"Correct answers needed: " .. C.hits(v[1], d.iq) .. "   ·   " .. C.duration .. "s total",
-		16,
-		220,
-		600,
-		28,
-		16,
-		if darkPrep then "F1F5F9" else U.textSecondary
-	)
+	local prepStr = if d.iq == 0
+		then "0 IQ damage  ·  Tap Study outside first!"
+		elseif d.iq < v[1] / 4 then "Hits needed: " .. C.hits(v[1], d.iq) .. "  ·  " .. C.duration .. "s (Tip: " .. f(v[1] / 4) .. " IQ for easier Qs)"
+		else "Hits needed: " .. C.hits(v[1], d.iq) .. "  ·  " .. C.duration .. "s total  ·  Optimal IQ!"
+	local prepColor = if d.iq == 0 then "FCA5A5" elseif darkPrep then "F1F5F9" else U.textSecondary
+	local prepNote = L(p, prepStr, 16, 220, 600, 28, 16, prepColor)
 	if darkPrep then
 		U.outline(prepNote, 1.5)
 	end
@@ -276,11 +310,22 @@ local function ready()
 		)
 	end
 
-	U.focus(B(p, "Start Exam", 16, 348, 292, 62, U.green, function()
+	local startBtn = B(p, "Start Exam", 16, 348, 292, 62, if d.iq == 0 then U.slate else U.green, function()
 		U.close()
 		send("Start", i)
-	end, { font = U.fonts.display, textSize = 23 }))
-	B(p, "Close", 324, 348, 292, 62, U.slate, U.close, { font = U.fonts.display, textSize = 20, quiet = true })
+	end, { font = U.fonts.display, textSize = 23, quiet = d.iq == 0 })
+	local closePrepBtn = B(p, if d.iq == 0 then "Study First" else "Close", 324, 348, 292, 62, if d.iq == 0 then U.green else U.slate, U.close, {
+		font = U.fonts.display,
+		textSize = 20,
+		quiet = d.iq > 0,
+	})
+	if d.iq == 0 then
+		U.focus(closePrepBtn)
+		U.setPulse(closePrepBtn, true)
+	else
+		U.focus(startBtn)
+		U.setPulse(startBtn, true)
+	end
 end
 
 local lastRoute = ""
@@ -330,16 +375,20 @@ end
 
 local function timeout(hp)
 	local p = U.open("Result", "TIME'S UP  ·  " .. f(hp) .. " HP left")
-	local msgCard = U.card(p, 16, 76, 600, 114, { bg = U.cardBg, stroke = U.red, strokeWidth = 2, radius = 14 })
-	L(msgCard, "Retry the same question or train for more IQ damage.", 16, 18, 568, 40, 19, U.ink)
+	local maxHp = math.max(1, C.board(d)[1])
+	local leftRatio = math.clamp(hp / maxHp, 0, 1)
+	local pctLeft = math.max(1, math.round(leftRatio * 100))
+	local msgCard = U.card(p, 16, 76, 600, 128, { bg = U.cardBg, stroke = U.red, strokeWidth = 2, radius = 14 })
+	L(msgCard, "Board had " .. pctLeft .. "% HP left  ·  Keep training IQ!", 16, 12, 568, 32, 19, U.ink).Font = U.fonts.display
+	U.progress(msgCard, 24, 52, 552, 14, U.red, leftRatio)
 	L(
 		msgCard,
-		if d.pending > 0 then "Your +" .. d.pending .. " Wins platform is still active!" else "Your progress is safe.",
+		if d.pending > 0 then "Your +" .. d.pending .. " Wins platform is still active!" else "Aim for " .. f(maxHp / 4) .. " IQ for easier questions.",
 		16,
-		64,
+		80,
 		568,
-		30,
-		16,
+		32,
+		15,
 		"B45309"
 	)
 	U.focus(B(p, "Retry", 16, 332, 292, 68, U.blue, function()
@@ -411,6 +460,7 @@ beam.Attachment0 = a0
 beam.Attachment1 = a1
 
 local portalInside = false
+local lastWins, lastReb
 local function refresh()
 	if not d then
 		return
@@ -483,11 +533,26 @@ local function refresh()
 	iq.Text = f(d.iq) .. " IQ"
 	gain.Text = "+" .. f(C.gain(d, zone)) .. "/tap"
 	wins.Text = f(d.wins) .. " Wins"
+	totalMult.Text = "×" .. f(C.gain(d, nil) / 0.25) .. " Total"
 	reb.Text = d.r .. " Reb (×" .. (d.r + 1) .. ")"
+
+	if not U.isReduced() then
+		if lastWins ~= nil and d.wins > lastWins then
+			winPop.Scale = 1.12
+			U.tween(winPop, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+		if lastReb ~= nil and d.r > lastReb then
+			rebPop.Scale = 1.15
+			U.tween(rebPop, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+	end
+	lastWins = d.wins
+	lastReb = d.r
 
 	main.Visible = true
 	U.setCaption(main, if near then "Board " .. d.index else "STUDY  ×" .. C.multiplier(d, zone))
 	U.setButtonColor(main, if near then U.blue else U.green)
+	U.setPulse(main, near == true)
 
 	if locked then
 		goal.Text = if C.courts[zone]
@@ -498,7 +563,7 @@ local function refresh()
 	held.Text = "💵 +" .. d.pending .. " Wins waiting"
 	if U.usesTouch() then
 		bank.AnchorPoint = Vector2.new(0, 0)
-		bank.Position = UDim2.new(0.014, 0, 0.012, 98 * wallet.UIScale.Scale)
+		bank.Position = UDim2.new(0.014, 0, 0.012, wallet.Position.Y.Offset + math.round(98 * wallet.UIScale.Scale))
 	else
 		bank.AnchorPoint = Vector2.new(0, 1)
 		bank.Position = UDim2.new(0.014, 0, 0.982, -98 * wallet.UIScale.Scale)
@@ -524,8 +589,12 @@ local function refresh()
 	end
 	for _, btn in buttons do
 		local badgeFrame = btn:FindFirstChild("Badge")
+		local showAlert = alerts[btn.Name] == true
 		if badgeFrame then
-			badgeFrame.Visible = alerts[btn.Name] == true
+			badgeFrame.Visible = showAlert
+		end
+		if btn.Name == "Rebirth" or btn.Name == "Rewards" then
+			U.setPulse(btn, showAlert)
 		end
 	end
 
@@ -534,7 +603,8 @@ local function refresh()
 	stageFill.Size = UDim2.fromScale(math.clamp((d.index - 1) / #C.boards, 0, 1), 1)
 end
 
-local modalTitle, clockLabel, timerPill, bar, hpLabel, problem, choices, busy
+local modalTitle, clockLabel, timerPill, bar, hpLabel, problem, choices, busy, streakLbl, qStage, qPop
+local examStreak = 0
 local tileColors = { U.blue, U.purple, U.teal, U.pink }
 
 local function answer(i)
@@ -575,6 +645,7 @@ local function health()
 end
 
 local function exam()
+	examStreak = 0
 	local p = U.open("Exam", "Board " .. b.index .. "  ·  " .. (C.subjects[b.index] or "Math"), function()
 		send("Exit")
 		U.close()
@@ -584,15 +655,20 @@ local function exam()
 	local darkExam = U.hasWindowArt("Exam")
 	local hpCap = L(p, "BOARD HP", 16, 66, 140, 18, 12, if darkExam then "E2E8F0" else U.textMuted, Enum.TextXAlignment.Left)
 	hpCap.Font = U.fonts.body
+	streakLbl = L(p, "", 166, 62, 216, 22, 16, "FBBF24")
+	streakLbl.Font = U.fonts.display
+	streakLbl.Visible = false
 	hpLabel = L(p, "", 392, 62, 224, 22, 18, if darkExam then "6EE7B7" else "059669", Enum.TextXAlignment.Right)
 	hpLabel.Font = U.fonts.display
 	if darkExam then
 		U.outline(hpCap, 1.3)
+		U.outline(streakLbl, 1.5)
 		U.outline(hpLabel, 1.5)
 	end
 	_, bar = U.progress(p, 16, 86, 600, 16, U.green, 1)
 
-	local qStage = U.chalkboard(p, 16, 110, 600, 96, "y = k/x")
+	qStage = U.chalkboard(p, 16, 110, 600, 96, "y = k/x")
+	qPop = Instance.new("UIScale", qStage)
 	problem = U.chalkLabel(qStage, "", 24, 10, 552, 70, 36, "F8FAFC")
 
 	choices = {}
@@ -722,10 +798,30 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 		end
 		local hit = event == "Hit"
 		if hit then
+			examStreak += 1
 			X.hit(b.index, false)
-			U.float("−" .. f(value) .. " HP", U.green)
+			U.float(if examStreak >= 3 then "🔥 −" .. f(value) .. " HP" else "−" .. f(value) .. " HP", if examStreak >= 3 then U.gold else U.green)
+			if streakLbl then
+				streakLbl.Visible = examStreak >= 2
+				if examStreak >= 2 then
+					streakLbl.Text = "🔥 ×" .. examStreak .. " STREAK!"
+				end
+			end
+			if qPop and not U.isReduced() then
+				qPop.Scale = 1.035
+				U.tween(qPop, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
 			health()
 		else
+			examStreak = 0
+			if streakLbl then
+				streakLbl.Visible = false
+			end
+			U.float("MISS!", U.red)
+			if qStage and not U.isReduced() then
+				qStage.Position = D(22, 110)
+				U.tween(qStage, 0.18, { Position = D(16, 110) }, Enum.EasingStyle.Back)
+			end
 			problem.Text = "Correct:  " .. value
 		end
 		U.cue(if hit then "correct" else "mistake")
@@ -756,7 +852,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 		U.cue("fail")
 		timeout(value)
 	elseif event == "Hatched" then
-		M.hatch(value)
+		M.hatch(value, d, send, replay)
 	elseif event == "Collected" or event == "Final" or event == "Born" then
 		U.close()
 		U.burst(24)
