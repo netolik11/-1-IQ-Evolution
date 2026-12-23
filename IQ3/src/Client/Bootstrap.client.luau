@@ -786,7 +786,8 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 				U.tween(iqPop, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
 			end
 			if value and value > 0 then
-				U.float("+" .. f(value) .. " IQ", U.blue)
+				local zoneHex = ({ "FF8352", "FFBA30", "FFB228", "24B6EE", "24D4B6", "428BFF", "D27DFF", "8559FF" })[zone] or U.blue
+				U.float("+" .. f(value) .. " IQ", zoneHex)
 			end
 		end
 		return

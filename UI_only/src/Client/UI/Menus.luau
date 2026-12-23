@@ -772,6 +772,22 @@ function M.show(name, d, send, replay, keep, selection)
 			local eChip = U.pill(petStage, 10, 10, 90, 24, "D1FAE5", "047857")
 			eChip.ZIndex = 3
 			L(eChip, "EQUIPPED", 6, 1, 78, 22, 11, "047857").Font = U.fonts.display
+		else
+			local minEq = math.huge
+			if equippedCount < C.slots then
+				minEq = 0
+			else
+				for _, pet in d.pets do
+					if pet.on then
+						minEq = math.min(minEq, C.bonus[pet.kind] or 0)
+					end
+				end
+			end
+			if (C.bonus[v.kind] or 0) > minEq then
+				local sChip = U.pill(petStage, 10, 10, 108, 24, "D1FAE5", "047857")
+				sChip.ZIndex = 3
+				L(sChip, "▲ STRONGER!", 4, 1, 100, 22, 11, "047857").Font = U.fonts.display
+			end
 		end
 		if v.lock then
 			local lChip = U.pill(petStage, 150, 10, 76, 24, "FEF3C7", "B45309")
@@ -842,6 +858,10 @@ function M.show(name, d, send, replay, keep, selection)
 			local rChip = U.pill(stage, 10, 10, 82, 24, "FCE7F3", "BE185D")
 			rChip.ZIndex = 3
 			L(rChip, "READY!", 6, 1, 70, 22, 11, "BE185D").Font = U.fonts.display
+		elseif isNext and not owned then
+			local nChip = U.pill(stage, 10, 10, 106, 24, "FEF3C7", "B45309")
+			nChip.ZIndex = 3
+			L(nChip, "NEXT TARGET", 6, 1, 94, 22, 11, "B45309").Font = U.fonts.display
 		end
 
 		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
@@ -1177,18 +1197,20 @@ function M.show(name, d, send, replay, keep, selection)
 			local topTag = U.pill(card, 14, 10, 164, 22, if owned then "D1FAE5" else item.color, if owned then "10B981" else nil)
 			L(topTag, if owned then "OWNED ✓" else item.tag, 6, 1, 152, 20, 11, if owned then "047857" else "FFFFFF").Font = U.fonts.display
 
-			local stageHex = col("FFFFFF"):Lerp(col(item.color), 0.22):ToHex()
-			local stageBox = U.card(card, 14, 38, 164, 128, {
-				bg = stageHex,
-				stroke = item.color,
-				strokeWidth = 1.8,
-				radius = 12,
-			})
 			if item.petId then
-				softGroundShadow(stageBox, 0.50, 0.80, 0.50, 0.14, 3)
-				makeStaticViewport(stageBox, A.pet(nil, item.petId), 16, 4, 132, 118, 4, { shadow = false })
+				U.viewport(card, A.pet(nil, item.petId), 14, 38, 164, 128, item.color)
 			else
-				U.icon(stageBox, item.icon or "vip", 38, 20, 88, 88, 66, item.color)
+				local stageHex = col("FFFFFF"):Lerp(col(item.color), 0.22):ToHex()
+				local stageBox = U.card(card, 14, 38, 164, 128, {
+					bg = stageHex,
+					stroke = item.color,
+					strokeWidth = 1.8,
+					radius = 12,
+				})
+				U.icon(stageBox, item.icon or "vip", 38, 22, 88, 88, 66, item.color)
+				local vipPill = U.pill(stageBox, 92, 8, 64, 20, "FEF3C7", "D97706")
+				vipPill.ZIndex = 4
+				L(vipPill, "×3 WINS", 4, 1, 56, 18, 10, "B45309").Font = U.fonts.display
 			end
 
 			L(card, item.title, 12, 172, 168, 26, 18, U.ink).Font = U.fonts.display

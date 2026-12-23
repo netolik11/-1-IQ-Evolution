@@ -1145,13 +1145,15 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		resolvedSkin, resolvedTint = autoButtonSkin(colorHex, w, h)
 	end
 	attachButtonSkin(b, face, base, faceStroke, rim, shadow, resolvedSkin, colorHex, radius, resolvedTint)
-	U.studOverlay(face, {
-		tileSize = if faceH >= 48 then 18 else 16,
-		alpha = if quiet or light then 0.78 else 0.38,
-		tint = if quiet or light then "7B8EB0" else "FFFFFF",
-		zIndex = 3,
-		radius = radius,
-	})
+	if not o.noStuds and (not parent or parent.Name ~= "SkipPin") then
+		U.studOverlay(face, {
+			tileSize = if faceH >= 48 then 18 else 16,
+			alpha = if quiet or light then 0.78 else 0.38,
+			tint = if quiet or light then "7B8EB0" else "FFFFFF",
+			zIndex = 3,
+			radius = radius,
+		})
+	end
 	wireKeycap(b, face, faceStroke, lip, if quiet then 1.02 else 1.04, fn, btnIcon, shadow)
 	if o.layoutOrder then
 		b.LayoutOrder = o.layoutOrder
