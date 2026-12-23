@@ -66,6 +66,13 @@ local function anchorCard(x, y, ax, ay, w, h, bg, radius, strokeW)
 	body.ZIndex = 2
 	U.stroke(body, U.ink, strokeW or 2.2, 0)
 	U.gradient(body, "FFFFFF", "EFF4FF", 90)
+	U.studOverlay(body, {
+		tileSize = 16,
+		alpha = 0.48,
+		tint = "FFFFFF",
+		zIndex = 0,
+		radius = radius or 12,
+	})
 	return wrap, body
 end
 
@@ -255,7 +262,7 @@ local dockSpecs = {
 	{ name = "Skins", label = "Skins", icon = "shirt", color = U.pink, skinKey = "skins" },
 	{ name = "Pets", label = "Pets", icon = "paw", color = U.gold, skinKey = "pets" },
 	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 66 },
-	{ name = "Honors", label = "Card &\nHonors", icon = "trophy", color = U.blue, skinKey = "eggs", multiLine = true, textSize = 15 },
+	{ name = "Honors", label = "Badges", icon = "trophy", color = U.blue, skinKey = "eggs", textSize = 18 },
 }
 for i, spec in dockSpecs do
 	local btn = U.studTile(hudDock, spec.name, spec.icon, spec.color, function()
@@ -264,7 +271,6 @@ for i, spec in dockSpecs do
 		label = spec.label,
 		skinKey = spec.skinKey,
 		iconSize = spec.iconSize,
-		multiLine = spec.multiLine,
 		textSize = spec.textSize or 18,
 	})
 	btn.LayoutOrder = i
@@ -279,22 +285,22 @@ local function ready()
 	local p = U.open("Prepare", "Board " .. i .. "  ·  " .. (C.subjects[i] or "Math"))
 
 	local tipText = if d.iq == 0
-		then "Study first to gain IQ!"
-		elseif d.iq < v[1] / 4 then "Low IQ  ·  Harder questions!  Aim for " .. f(v[1] / 4) .. " IQ."
-		else "Each right answer deals your IQ in damage."
+		then "Tap outside to gain IQ before racing!"
+		elseif d.iq < v[1] / 4 then "Recommended: " .. f(v[1] / 4) .. " IQ for easier questions!"
+		else "Each right answer deals -" .. f(d.iq) .. " HP!"
 	local tipBanner = U.chalkboard(p, 16, 70, 600, 44)
 	U.chalkLabel(tipBanner, tipText, 12, 4, 576, 32, 17, if d.iq < v[1] / 4 then "FDE68A" else "F8FAFC", Enum.TextXAlignment.Left)
 
 	local iqStatHex = if d.iq == 0 then U.red elseif d.iq < v[1] / 4 then "D97706" else U.blue
-	U.statCard(p, 16, 126, 192, 84, "YOUR IQ", f(d.iq) .. " IQ", iqStatHex)
-	U.statCard(p, 220, 126, 192, 84, "BOARD HP", f(v[1]) .. " HP", U.pink)
-	U.statCard(p, 424, 126, 192, 84, "REWARD", "+" .. v[2] .. " Wins", "D97706")
+	U.statCard(p, 16, 126, 192, 84, "YOUR POWER", f(d.iq) .. " IQ", iqStatHex)
+	U.statCard(p, 220, 126, 192, 84, "GOAL HP", f(v[1]) .. " HP", U.pink)
+	U.statCard(p, 424, 126, 192, 84, "WIN PRIZE", "+" .. v[2] .. " Wins", "D97706")
 
 	local darkPrep = U.hasWindowArt("Prepare")
 	local prepStr = if d.iq == 0
-		then "0 IQ damage  ·  Tap Study outside first!"
-		elseif d.iq < v[1] / 4 then "Hits needed: " .. C.hits(v[1], d.iq) .. "  ·  " .. C.duration .. "s (Tip: " .. f(v[1] / 4) .. " IQ for easier Qs)"
-		else "Hits needed: " .. C.hits(v[1], d.iq) .. "  ·  " .. C.duration .. "s total  ·  Optimal IQ!"
+		then "0 Power right now — train IQ outside first!"
+		elseif d.iq < v[1] / 4 then "Need " .. C.hits(v[1], d.iq) .. " right answers in " .. C.duration .. "s (Tip: " .. f(v[1] / 4) .. " IQ = easier)"
+		else "Need " .. C.hits(v[1], d.iq) .. " right answers in " .. C.duration .. "s  ·  Ready!"
 	local prepColor = if d.iq == 0 then "FCA5A5" elseif darkPrep then "F1F5F9" else U.textSecondary
 	local prepNote = L(p, prepStr, 16, 220, 600, 28, 16, prepColor)
 	if darkPrep then
@@ -304,7 +310,7 @@ local function ready()
 	if d.index == 1 and d.best == #C.boards then
 		B(
 			p,
-			if d.scale == 1 then "Try Honors" else "Honors ×" .. f(d.scale) .. " HP  /  Switch Normal",
+			if d.scale == 1 then "Try Honors" else "Honors ×" .. f(d.scale) .. " HP  /  Normal",
 			96,
 			260,
 			440,
@@ -320,9 +326,9 @@ local function ready()
 	local hintY = if (d.index == 1 and d.best == #C.boards) then 312 else 284
 	local ctrlHint = L(
 		p,
-		if U.usesGamepad() then "Keys: 1–4 / A to answer  ·  Auto-opens near gate"
-			elseif U.usesTouch() then "Tap answers quickly  ·  Auto-opens near gate"
-			else "Keys 1–4 or click answers  ·  Auto-opens near gate",
+		if U.usesGamepad() then "Buttons / A to pick answer"
+			elseif U.usesTouch() then "Tap answers fast to win!"
+			else "Press keys 1–4 or click answers!",
 		16,
 		hintY,
 		600,
@@ -334,11 +340,11 @@ local function ready()
 		U.outline(ctrlHint, 1.2)
 	end
 
-	local startBtn = B(p, "Start Exam", 16, 348, 292, 62, if d.iq == 0 then U.slate else U.green, function()
+	local startBtn = B(p, if d.iq == 0 then "Race (0 Power)" else "START RACE!", 16, 348, 292, 62, if d.iq == 0 then U.slate else U.green, function()
 		U.close()
 		send("Start", i)
-	end, { font = U.fonts.display, textSize = 23, quiet = d.iq == 0 })
-	local closePrepBtn = B(p, if d.iq == 0 then "Study First" else "Close", 324, 348, 292, 62, if d.iq == 0 then U.green else U.slate, U.close, {
+	end, { font = U.fonts.display, textSize = if d.iq == 0 then 18 else 23, quiet = d.iq == 0 })
+	local closePrepBtn = B(p, if d.iq == 0 then "Go Train IQ!" else "Later", 324, 348, 292, 62, if d.iq == 0 then U.green else U.slate, U.close, {
 		font = U.fonts.display,
 		textSize = 20,
 		quiet = d.iq > 0,
@@ -415,18 +421,19 @@ local function timeout(hp)
 		15,
 		"B45309"
 	)
-	U.focus(B(p, "Retry", 16, 332, 292, 68, U.blue, function()
+	U.focus(B(p, "Try Again!", 16, 332, 292, 68, U.blue, function()
 		U.close()
 		if near then
 			ready()
 		else
-			U.toast("Walk up to the gate", U.blue)
+			U.toast("Walk up to the gate!", U.blue)
 		end
 	end, { font = U.fonts.display, textSize = 22 }))
-	B(p, if d.pending > 0 then "Find Platform" else "Back to Study", 324, 332, 292, 68, U.green, function()
+	B(p, if d.pending > 0 then "Collect Wins" else "Train More IQ", 324, 332, 292, 68, U.green, function()
 		U.close()
 		if d.pending == 0 then
 			send("Exit")
+			U.toast("Tap anywhere to train IQ faster!", U.blue)
 		end
 	end, { font = U.fonts.display, textSize = 21 })
 end
@@ -621,7 +628,7 @@ local function refresh()
 				stLbl.TextColor3 = col(if rebPct == nil or rebPct >= 100 then "4ADE80" elseif rebPct >= 50 then "FDE047" else "FFFFFF")
 			end
 		end
-		if btn.Name == "Rebirth" or btn.Name == "Rewards" then
+		if btn.Name == "Rebirth" or btn.Name == "Rewards" or btn.Name == "Pets" then
 			U.setPulse(btn, showAlert)
 		end
 	end
@@ -661,7 +668,7 @@ local function question()
 		return
 	end
 	busy = false
-	modalTitle.Text = string.format("%02d / %s  ·  Lv.%d", b.index, b.subject, b.level)
+	modalTitle.Text = string.format("Board %02d  ·  %s", b.index, b.subject)
 	problem.Text = b.text .. (if b.text:find("?", 1, true) then "" else " ?")
 	for i, v in b.options do
 		U.setCaption(choices[i], tostring(v))
@@ -687,7 +694,7 @@ local function exam()
 	modalTitle = p.Title
 
 	local darkExam = U.hasWindowArt("Exam")
-	local hpCap = L(p, "BOARD HP", 16, 66, 140, 18, 12, if darkExam then "E2E8F0" else U.textMuted, Enum.TextXAlignment.Left)
+	local hpCap = L(p, "PROGRESS HP", 16, 66, 140, 18, 12, if darkExam then "E2E8F0" else U.textMuted, Enum.TextXAlignment.Left)
 	hpCap.Font = U.fonts.body
 	streakLbl = L(p, "", 166, 62, 216, 22, 16, "FBBF24")
 	streakLbl.Font = U.fonts.display
@@ -732,7 +739,7 @@ local function exam()
 
 	local dmgLbl = L(
 		p,
-		f(d.iq) .. " IQ damage  ·  +" .. d.pending .. " pending Wins",
+		"Tap or keys 1–4  ·  Right = −" .. f(d.iq) .. " HP",
 		164,
 		383,
 		452,
@@ -949,12 +956,18 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 end)
 
 local numbers = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
+local touchDownAt, touchDownPos
 UIS.InputBegan:Connect(function(input, processed)
 	if stop and input.KeyCode == Enum.KeyCode.ButtonB then
 		stop()
 		return
 	end
 	if processed or starting or stop or not d then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.Touch then
+		touchDownAt = os.clock()
+		touchDownPos = input.Position
 		return
 	end
 	local k = input.KeyCode
@@ -974,9 +987,15 @@ UIS.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-UIS.TouchTap:Connect(function(_, processed)
-	if not processed then
-		study()
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch and touchDownAt and touchDownPos then
+		local dt = os.clock() - touchDownAt
+		local dist = (input.Position - touchDownPos).Magnitude
+		touchDownAt = nil
+		touchDownPos = nil
+		if dt < 0.28 and dist < 18 then
+			study()
+		end
 	end
 end)
 

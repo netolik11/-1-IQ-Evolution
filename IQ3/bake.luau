@@ -235,6 +235,198 @@ for _, part in map:GetDescendants() do
 	end
 end
 
+local function applyMapStuds(placeData, rootMap, library)
+	local STUD_MAPS = {
+		color = "rbxassetid://88858428747955",
+		normal = "rbxassetid://135182041232716",
+		roughness = "rbxassetid://127889718345353",
+	}
+	local FLOOR_MAPS = {
+		color = "rbxassetid://136831500579903",
+		normal = "rbxassetid://85228158944170",
+		roughness = "rbxassetid://85702299353211",
+	}
+
+	local materialService = placeData:GetService("MaterialService")
+	local function makeVariants(prefix, maps, tilesByMat)
+		local out = {}
+		for _, spec in tilesByMat do
+			local suffix, baseMat, tile = spec[1], spec[2], spec[3]
+			local vName = prefix .. suffix
+			local old = materialService:FindFirstChild(vName)
+			if old then
+				old:Destroy()
+			end
+			local mv = rb.Instance.new("MaterialVariant")
+			mv.Name = vName
+			mv.BaseMaterial = baseMat
+			mv.StudsPerTile = tile
+			mv.MaterialPattern = rb.Enum.MaterialPattern.Regular
+			mv.ColorMap = maps.color
+			mv.NormalMap = maps.normal
+			mv.RoughnessMap = maps.roughness
+			mv.Parent = materialService
+			out[baseMat] = vName
+		end
+		return out
+	end
+
+	local worldVariants = makeVariants("AcademyStud", STUD_MAPS, {
+		{ "Smooth", rb.Enum.Material.SmoothPlastic, 1.5 },
+		{ "Plastic", rb.Enum.Material.Plastic, 1.2 },
+		{ "Grass", rb.Enum.Material.Grass, 2.4 },
+		{ "Slate", rb.Enum.Material.Slate, 2.4 },
+		{ "Wood", rb.Enum.Material.Wood, 1.5 },
+		{ "WoodPlanks", rb.Enum.Material.WoodPlanks, 1.5 },
+		{ "Marble", rb.Enum.Material.Marble, 1.5 },
+		{ "Concrete", rb.Enum.Material.Concrete, 1.8 },
+		{ "Pavement", rb.Enum.Material.Pavement, 1.5 },
+		{ "Brick", rb.Enum.Material.Brick, 1.8 },
+		{ "Fabric", rb.Enum.Material.Fabric, 1.2 },
+		{ "Metal", rb.Enum.Material.Metal, 1.5 },
+	})
+
+	local floorVariants = makeVariants("AcademyFloor", FLOOR_MAPS, {
+		{ "Grass", rb.Enum.Material.Grass, 7.2 },
+		{ "Smooth", rb.Enum.Material.SmoothPlastic, 6.0 },
+		{ "Plastic", rb.Enum.Material.Plastic, 6.0 },
+		{ "Pavement", rb.Enum.Material.Pavement, 6.0 },
+		{ "Marble", rb.Enum.Material.Marble, 6.0 },
+		{ "WoodPlanks", rb.Enum.Material.WoodPlanks, 6.0 },
+		{ "Metal", rb.Enum.Material.Metal, 6.0 },
+	})
+
+	local smallVariants = makeVariants("AcademyStudSmall", STUD_MAPS, {
+		{ "Smooth", rb.Enum.Material.SmoothPlastic, 0.7 },
+		{ "Plastic", rb.Enum.Material.Plastic, 0.6 },
+		{ "Wood", rb.Enum.Material.Wood, 0.7 },
+		{ "WoodPlanks", rb.Enum.Material.WoodPlanks, 0.7 },
+		{ "Marble", rb.Enum.Material.Marble, 0.7 },
+		{ "Concrete", rb.Enum.Material.Concrete, 0.8 },
+		{ "Pavement", rb.Enum.Material.Pavement, 0.7 },
+		{ "Brick", rb.Enum.Material.Brick, 0.8 },
+		{ "Fabric", rb.Enum.Material.Fabric, 0.6 },
+		{ "Metal", rb.Enum.Material.Metal, 0.7 },
+	})
+
+	local floorPartNames = {
+		Lawn = true,
+		Meadow = true,
+		Campus = true,
+		Floor = true,
+		Paver = true,
+		Sandstone = true,
+		Terrace = true,
+		Apron = true,
+		Baseplate = true,
+		Verge = true,
+		Court = true,
+		["Gold stage"] = true,
+		Housing = true,
+	}
+
+	local function isFloorPart(part)
+		if part.Material == rb.Enum.Material.Grass then
+			return true
+		end
+		if floorPartNames[part.Name] and part.CFrame.Position.Y <= 2.5 and math.min(part.Size.X, part.Size.Z) >= 3 then
+			return true
+		end
+		return false
+	end
+
+	local facialParts = {
+		Eye = true,
+		Iris = true,
+		Pupil = true,
+		Mouth = true,
+		Tongue = true,
+		Teeth = true,
+		Drip = true,
+		Blush = true,
+		Cheek = true,
+		Smirk = true,
+		Nose = true,
+		Eyebrow = true,
+		Eyelash = true,
+		Outline = true,
+	}
+
+	local function isAvatarContainer(name)
+		return name == "Honor stands"
+			or name:match("^Expression%d+$") ~= nil
+			or name:match("^Look%d+$") ~= nil
+			or name:match("^Uniform%d+$") ~= nil
+			or name:match("^Portrait%d+$") ~= nil
+			or name == "MsGreen"
+			or name:match("^Faculty%d+$") ~= nil
+	end
+
+	local function isSmallModelName(name)
+		return name:match("^Pet%d+$") ~= nil
+			or name:match("^Egg%d+$") ~= nil
+			or name:match("^Capsule%d+$") ~= nil
+			or name:match("^Relic%d+$") ~= nil
+			or name == "StudyBook"
+			or name == "Atlas"
+			or name == "Calculator"
+			or name == "Cosmos"
+			or name == "Stamp"
+			or name == "ExamPencil"
+	end
+
+	local function applyTree(container, containerKind)
+		local count = 0
+		for _, part in container:GetDescendants() do
+			if not part:IsA("BasePart") then
+				continue
+			end
+			if part.Transparency >= 0.95 or not worldVariants[part.Material] then
+				part.MaterialVariant = ""
+				continue
+			end
+			if facialParts[part.Name] then
+				part.MaterialVariant = ""
+				continue
+			end
+
+			local skip = false
+			local useSmall = false
+			local cur = part
+			while cur and cur ~= container do
+				local cn = cur.Name
+				if cn == "MapBounds" or cn == "EggBoardAnchors" or isAvatarContainer(cn) then
+					skip = true
+					break
+				end
+				if isSmallModelName(cn) or (containerKind == "map" and cur.Parent and cur.Parent.Name == "Hatchery" and (part.Name == "Shell" or part.Name == "Crown" or part.Name == "Base" or part.Name == "Band")) then
+					useSmall = true
+				end
+				cur = cur.Parent
+			end
+
+			if skip then
+				part.MaterialVariant = ""
+			else
+				local useFloor = containerKind == "map" and not useSmall and isFloorPart(part)
+				local mapTable = if useFloor and floorVariants[part.Material]
+					then floorVariants
+					elseif useSmall and smallVariants[part.Material] then smallVariants
+					else worldVariants
+				part.MaterialVariant = mapTable[part.Material]
+				count += 1
+			end
+		end
+		return count
+	end
+
+	local mapCount = applyTree(rootMap, "map")
+	local libCount = applyTree(library, "library")
+	print("Applied Stylized Studs V2:", mapCount, "map parts +", libCount, "library parts")
+end
+
+applyMapStuds(data, map, lib)
+
 local out = rb.serializePlace(data)
 check(rb.deserializePlace(out):GetService("Workspace").Map)
 fs.writeFile("../IQ-Escape-Campus.rbxl", out)

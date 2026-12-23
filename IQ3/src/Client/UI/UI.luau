@@ -74,6 +74,7 @@ local U = {
 		windowsEggs = "rbxassetid://131517943091712",
 		hudExtra = "rbxassetid://103197646683599",
 		cardPanel = "rbxassetid://90707604893272",
+		studUI = "rbxassetid://117370776208417",
 	},
 	iconAssets = {
 		brain = "",
@@ -198,6 +199,15 @@ local function formatAssetId(raw)
 		return "rbxassetid://" .. raw
 	end
 	return raw
+end
+
+local function resolveAtlasId(atlasKey)
+	if atlasKey == "icons" then
+		return formatAssetId(ReplicatedStorage:GetAttribute("IconSheetId"))
+			or formatAssetId(U.atlases.icons)
+			or formatAssetId(U.iconSheet)
+	end
+	return formatAssetId(U.atlases[atlasKey])
 end
 
 local MODAL_W = 632
@@ -346,6 +356,10 @@ function U.gradient(o, topHex, bottomHex, rotation)
 	return g
 end
 
+local function isLightBg(hex)
+	return hex == U.gold or hex == U.slate or hex == U.navy or hex == U.cardBg or hex == U.cardAlt
+end
+
 function U.darken(hex, k)
 	return col(hex):Lerp(col(U.ink), 1 - k):ToHex()
 end
@@ -363,6 +377,36 @@ function U.frame(parent, x, y, w, h, c, r)
 	return o
 end
 
+function U.studOverlay(parent, opts)
+	local id = resolveAtlasId("studUI")
+	if not id then
+		return nil
+	end
+	local o = opts or {}
+	local name = o.name or "StudPattern"
+	local old = parent:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local tileSz = o.tileSize or 20
+	local img = Instance.new("ImageLabel")
+	img.Name = name
+	img.BackgroundTransparency = 1
+	img.BorderSizePixel = 0
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = id
+	img.ScaleType = Enum.ScaleType.Tile
+	img.TileSize = D(tileSz, tileSz)
+	img.ImageTransparency = if o.alpha ~= nil then o.alpha else 0.78
+	img.ImageColor3 = col(o.tint or "FFFFFF")
+	img.ZIndex = o.zIndex or 0
+	if o.radius and o.radius > 0 then
+		U.round(img, o.radius)
+	end
+	img.Parent = parent
+	return img
+end
+
 function U.studGrid(parent, cols, rows, alpha, strokeAlpha)
 	local wrap = Instance.new("Frame")
 	wrap.Name = "StudGrid"
@@ -371,6 +415,16 @@ function U.studGrid(parent, cols, rows, alpha, strokeAlpha)
 	wrap.ClipsDescendants = true
 	wrap.ZIndex = 1
 	wrap.Parent = parent
+
+	if U.studOverlay(wrap, {
+		tileSize = math.max(16, math.round(22 * (8 / math.max(4, cols or 6)))),
+		alpha = math.clamp((alpha or 0.72) * 0.95, 0.72, 0.88),
+		tint = "8BA0C4",
+		zIndex = 1,
+		radius = 12,
+	}) then
+		return wrap
+	end
 
 	local grid = Instance.new("UIGridLayout")
 	grid.FillDirection = Enum.FillDirection.Horizontal
@@ -483,6 +537,22 @@ function U.card(parent, x, y, w, h, opts)
 			U.round(art, math.max(4, radius - 1))
 		end
 	end
+	if not o.noStuds then
+		local bgHex = o.bg or U.cardBg
+		local lightCard = isLightBg(bgHex)
+			or bgHex == "FFFFFF"
+			or bgHex == "E7EFFD"
+			or bgHex == "E2E8F0"
+			or bgHex == "FEF3C7"
+			or bgHex == "D1FAE5"
+		U.studOverlay(f, {
+			tileSize = o.studTile or 20,
+			alpha = o.studAlpha or (if lightCard then 0.84 else 0.54),
+			tint = o.studTint or (if lightCard then "8BA0C4" else "FFFFFF"),
+			zIndex = o.studZ or 0,
+			radius = radius,
+		})
+	end
 	return f
 end
 
@@ -531,15 +601,6 @@ function U.progress(parent, x, y, w, h, fillHex, ratio)
 	return track, fill
 end
 
-local function resolveAtlasId(atlasKey)
-	if atlasKey == "icons" then
-		return formatAssetId(ReplicatedStorage:GetAttribute("IconSheetId"))
-			or formatAssetId(U.atlases.icons)
-			or formatAssetId(U.iconSheet)
-	end
-	return formatAssetId(U.atlases[atlasKey])
-end
-
 function U.hasWindowArt(name)
 	local key = string.lower(name or "")
 	local spec = WINDOW_RECTS[key]
@@ -582,6 +643,11 @@ function U.applyPillArt(target, key, scaleType, hideDecor)
 				child:Destroy()
 			end
 		end
+	end
+	local sp = target:FindFirstChild("StudPattern")
+	if sp then
+		sp.Parent = nil
+		sp.Parent = target
 	end
 	return art
 end
@@ -700,10 +766,6 @@ end
 
 -- The World mixer owns both the soundtrack and one-shot cues.
 require(script.Parent.Parent.Effects.Audio)(U)
-
-local function isLightBg(hex)
-	return hex == U.gold or hex == U.slate or hex == U.navy or hex == U.cardBg or hex == U.cardAlt
-end
 
 local function sweepGleam(face)
 	if isReduced() then
@@ -912,6 +974,12 @@ function U.setButtonColor(b, colorHex)
 			st.Transparency = if isLightBg(hex) then 1 else 0.1
 		end
 	end
+	local sp = if face then face:FindFirstChild("StudPattern") else nil
+	if sp and sp:IsA("ImageLabel") then
+		local muted = hex == U.slate or hex == U.cardAlt or hex == "FFFFFF"
+		sp.ImageTransparency = if muted then 0.78 else 0.38
+		sp.ImageColor3 = col(if muted then "7B8EB0" else "FFFFFF")
+	end
 end
 
 function U.getButtonColor(b)
@@ -990,7 +1058,7 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 	local rim = U.frame(face, 8, 2, 0, 2, "FFFFFF", 99)
 	rim.Size = UDim2.new(1, -16, 0, 2)
 	rim.BackgroundTransparency = if quiet then 0.85 else 0.52
-	rim.ZIndex = 3
+	rim.ZIndex = 4
 
 	local gloss = U.frame(face, 2, 2, 0, 0, "FFFFFF", math.max(4, radius - 1))
 	gloss.Name = "Gloss"
@@ -1013,10 +1081,10 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		local box = U.frame(face, badgeX, math.floor((faceH - 28) / 2), 28, 28, U.ink, 8)
 		box.Name = "GlyphBadge"
 		box.BackgroundTransparency = 0.25
-		box.ZIndex = 3
+		box.ZIndex = 4
 		local bl = U.label(box, o.badge, 0, 0, 28, 28, 15, "FFFFFF")
 		bl.Font = U.fonts.display
-		bl.ZIndex = 4
+		bl.ZIndex = 5
 		leftPad = badgeX + 36
 	elseif o.icon then
 		-- Render transparent 2.5D icon directly without a white square backing
@@ -1030,7 +1098,7 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		local gLbl = U.label(face, o.glyph, badgeX, 2, 28, faceH - 4, 20, "FFFFFF")
 		gLbl.Name = "GlyphBadge"
 		gLbl.Font = U.fonts.display
-		gLbl.ZIndex = 3
+		gLbl.ZIndex = 4
 		leftPad = badgeX + 34
 	end
 
@@ -1043,11 +1111,11 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		kh.AnchorPoint = Vector2.new(1, 0.5)
 		kh.Position = UDim2.new(1, -khMargin, 0.5, 0)
 		kh.BackgroundTransparency = 0.24
-		kh.ZIndex = 3
+		kh.ZIndex = 4
 		local kl = U.label(kh, o.keyHint, 0, 0, khW, khH, if faceH >= 60 then 16 else 13, "FFFFFF")
 		kl.Name = "Text"
 		kl.Font = U.fonts.display
-		kl.ZIndex = 4
+		kl.ZIndex = 5
 		rightPad = khW + khMargin + 8
 	end
 
@@ -1067,7 +1135,7 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 	l.Size = UDim2.new(1, -leftPad - rightPad, 1, 0)
 	l.Name = "Caption"
 	l.Font = o.font or U.fonts.display
-	l.ZIndex = 3
+	l.ZIndex = 5
 	if not light and not quiet then
 		U.outline(l, 1.7)
 	end
@@ -1077,6 +1145,13 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		resolvedSkin, resolvedTint = autoButtonSkin(colorHex, w, h)
 	end
 	attachButtonSkin(b, face, base, faceStroke, rim, shadow, resolvedSkin, colorHex, radius, resolvedTint)
+	U.studOverlay(face, {
+		tileSize = if faceH >= 48 then 18 else 16,
+		alpha = if quiet or light then 0.78 else 0.38,
+		tint = if quiet or light then "7B8EB0" else "FFFFFF",
+		zIndex = 3,
+		radius = radius,
+	})
 	wireKeycap(b, face, faceStroke, lip, if quiet then 1.02 else 1.04, fn, btnIcon, shadow)
 	if o.layoutOrder then
 		b.LayoutOrder = o.layoutOrder
@@ -1137,7 +1212,7 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 		rim = U.frame(face, 12, 2, 0, 2, "FFFFFF", 99)
 		rim.Size = UDim2.new(1, -24, 0, 2)
 		rim.BackgroundTransparency = 0.5
-		rim.ZIndex = 3
+		rim.ZIndex = 4
 	end
 
 	local barH = if sz >= 88 then 24 else 18
@@ -1155,7 +1230,7 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 		math.floor(iconSz * 0.76),
 		if isLightBg(colorHex) then U.ink else "FFFFFF"
 	)
-	icon.ZIndex = 3
+	icon.ZIndex = 4
 
 	if hasLabel then
 		local barClip = Instance.new("Frame")
@@ -1174,6 +1249,13 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 	end
 
 	attachButtonSkin(b, face, base, stroke, rim, shadow, o.skinKey, colorHex, radius, o.skinTint)
+	U.studOverlay(face, {
+		tileSize = 16,
+		alpha = 0.22,
+		tint = "FFFFFF",
+		zIndex = 3,
+		radius = radius,
+	})
 	if o.skinKey == "settings" then
 		for gi = 1, 5 do
 			local frac = gi / 6
@@ -1210,7 +1292,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	local lip = o.lip or 6
 	local radius = o.radius or 16
 	local colorHex = tileHex or U.blue
-	local labelText = o.label or name
+	local labelText = tostring(o.label or name)
 	local multiLine = o.multiLine == true
 	local horizontal = o.horizontal == true
 
@@ -1243,14 +1325,11 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	local topTint = Color3.new(1, 1, 1):Lerp(col(colorHex), 0.74):ToHex()
 	local botTint = U.darken(colorHex, 0.84)
 	U.gradient(face, topTint, botTint, 90)
-	if not o.skinKey then
-		U.studGrid(face, if w > h * 1.4 then 8 else 4, 4, 0.85, 0.80)
-	end
 
 	local rim = U.frame(face, 10, 2, 0, 2, "FFFFFF", 99)
 	rim.Size = UDim2.new(1, -20, 0, 2)
 	rim.BackgroundTransparency = 0.52
-	rim.ZIndex = 3
+	rim.ZIndex = 4
 
 	local gloss = U.frame(face, 3, 2, w - 6, math.floor(h * 0.34), "FFFFFF", math.max(6, radius - 2))
 	gloss.Name = "Gloss"
@@ -1264,6 +1343,9 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	})
 
 	attachButtonSkin(b, face, base, stroke, rim, shadow, o.skinKey, colorHex, radius, o.skinTint)
+	if not U.studOverlay(face, { tileSize = 18, alpha = 0.22, tint = "FFFFFF", zIndex = 3, radius = radius }) and not o.skinKey then
+		U.studGrid(face, if w > h * 1.4 then 8 else 4, 4, 0.85, 0.80)
+	end
 	if o.skinKey == "settings" then
 		for gi = 1, 5 do
 			local frac = gi / 6
@@ -1429,6 +1511,7 @@ function U.bannerButton(parent, name, kind, bannerHex, fn, w, h, opts)
 	U.stroke(badge, "FFFFFF", 1.5, 0)
 
 	attachButtonSkin(b, face, base, stroke, nil, shadow, o.skinKey, colorHex, 16, o.skinTint)
+	U.studOverlay(face, { tileSize = 18, alpha = 0.22, tint = "FFFFFF", zIndex = 3, radius = 16 })
 
 	wireKeycap(b, face, stroke, lip, 1.045, fn, icon, shadow)
 	b.Parent = parent
@@ -1587,7 +1670,7 @@ function U.open(name, title, exit, opts)
 	U.close()
 	U.mode = name
 	modalGui.Enabled = true
-	local targetScale = U.fit()
+	U.fit()
 	local o = opts or {}
 
 	backdrop.BackgroundTransparency = 0.45
@@ -1599,6 +1682,13 @@ function U.open(name, title, exit, opts)
 	if winBg then
 		U.round(winBg, 16)
 	end
+	U.studOverlay(panel, {
+		tileSize = 22,
+		alpha = 0.84,
+		tint = "8BA0C4",
+		zIndex = 0,
+		radius = 18,
+	})
 
 	local accent = o.accent or ACCENT[name] or U.blue
 	local headerClip = U.frame(panel, 0, 0, MODAL_W, 56, accent, 0)
@@ -1610,6 +1700,13 @@ function U.open(name, title, exit, opts)
 	headerBar.Name = "Header"
 	headerBar.ZIndex = 2
 	U.gradient(headerBar, "FFFFFF", "D4E1FA", 90)
+	U.studOverlay(headerBar, {
+		tileSize = 18,
+		alpha = 0.46,
+		tint = "FFFFFF",
+		zIndex = 3,
+		radius = 17,
+	})
 	local headerGloss = U.frame(headerBar, 0, 0, MODAL_W, 25, "FFFFFF", 14)
 	headerGloss.BackgroundTransparency = 0.82
 	headerGloss.ZIndex = 2

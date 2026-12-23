@@ -249,7 +249,6 @@ local function arcadeKeyButton(parent, x, y, w, h, fillHex, keyText, captionText
 	btn:SetAttribute("OrigColor", fillHex)
 	local face = btn:FindFirstChild("Face")
 	if face then
-		U.studGrid(face, 6, 3, 0.90, 0.86)
 		local cap = face:FindFirstChild("Caption")
 		if cap and cap:IsA("TextLabel") then
 			cap.ZIndex = 4
@@ -302,7 +301,7 @@ function M.show(name, d, send, replay, keep, selection)
 	end
 
 	local showWins = name == "Eggs" or name == "Pets" or name == "Rewards" or name == "Skins" or name == "Shop"
-	local sheetTitle = if name == "Honors" then "Card & Honors" else name
+	local sheetTitle = if name == "Honors" then "Stats & Badges" else name
 
 	local p = U.open(name, sheetTitle, nil, {
 		badge = if showWins then C.f(d.wins) .. " Wins" else nil,
@@ -360,9 +359,13 @@ function M.show(name, d, send, replay, keep, selection)
 		local canAfford = if isPass then C.has(d, egg.key) else d.wins >= stdEgg[2]
 
 		-- Showcase Title & Trophy Cost Header above Dark Stud Grid on white modal background
-		local titleLbl = L(root, eggTitleText, 18, 62, 390, 30, 22, U.ink, Enum.TextXAlignment.Left)
+		local titleLbl = L(root, eggTitleText, 18, 62, 238, 30, 22, U.ink, Enum.TextXAlignment.Left)
 		titleLbl.Font = U.fonts.display
 		titleLbl.ZIndex = 4
+
+		local inspectHint = L(root, if isPass then "Guaranteed bonus pet!" else "Tap pet for +IQ stats", 260, 67, 160, 20, 12, U.textMuted, Enum.TextXAlignment.Center)
+		inspectHint.Font = U.fonts.body
+		inspectHint.ZIndex = 4
 
 		local costRow = Instance.new("Frame")
 		costRow.BackgroundTransparency = 1
@@ -400,7 +403,7 @@ function M.show(name, d, send, replay, keep, selection)
 		innerRim.BackgroundTransparency = 1
 		innerRim.ZIndex = 3
 		U.stroke(innerRim, "FFFFFF", 1.2, 0.35)
-		U.studGrid(gridBox, 8, 4, 0.56, 0.88)
+		U.studGrid(gridBox, 8, 4, 0.44, 0.84)
 
 		-- Interactive Hover / Tap Pet Inspection Card (placed beside tile, non-blocking, smooth pop)
 		local tip = U.card(root, 0, 0, 164, 114, { bg = "FFFFFF", stroke = "0F172A", strokeWidth = 2.4, radius = 14 })
@@ -695,9 +698,9 @@ function M.show(name, d, send, replay, keep, selection)
 		if #d.pets + #companions == 0 then
 			local empty = U.card(p, 16, yTop + 10, 600, 260, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 16, cardArt = true })
 			U.iconChip(empty, "egg", U.blue, 58).Position = D(271, 24)
-			L(empty, "No pets hatched yet", 30, 96, 540, 36, 24, U.ink).Font = U.fonts.display
-			L(empty, "Walk to an Egg stand in the yard to hatch your first companion.", 40, 138, 520, 44, 15, U.textSecondary)
-			B(empty, "OK", 210, 196, 180, 48, U.blue, U.close, { font = U.fonts.display, textSize = 18 })
+			L(empty, "No pets yet!", 30, 96, 540, 36, 24, U.ink).Font = U.fonts.display
+			L(empty, "Win a Race for Wins 🏆, then hatch an Egg in the Yard!", 40, 138, 520, 44, 15, U.textSecondary)
+			B(empty, "Got it!", 210, 196, 180, 48, U.green, U.close, { font = U.fonts.display, textSize = 18 })
 			return
 		end
 		pager(#d.pets + #companions)
@@ -738,8 +741,8 @@ function M.show(name, d, send, replay, keep, selection)
 				cardArt = true,
 			})
 			rarityPill(card, 18, 16, "PASS  ·  +" .. C.bonus[companion.kind] .. "% IQ", companion.color, 212)
-			local eqPill = U.pill(card, 236, 16, 98, 28, U.cardAlt, U.borderSubtle)
-			L(eqPill, equippedCount .. "/" .. C.slots .. " · +" .. equippedBonus .. "%", 4, 2, 90, 24, 11, U.ink).Font = U.fonts.display
+			local eqPill = U.pill(card, 224, 16, 110, 28, U.cardAlt, U.borderSubtle)
+			L(eqPill, equippedCount .. "/" .. C.slots .. " Pets · +" .. equippedBonus .. "%", 4, 2, 102, 24, 11, U.ink).Font = U.fonts.display
 			L(card, C.pets[companion.kind], 18, 54, 314, 40, 25, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 			L(
 				card,
@@ -778,8 +781,8 @@ function M.show(name, d, send, replay, keep, selection)
 
 		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
 		rarityPill(card, 18, 14, string.upper(C.rarity[tier]) .. "  ·  +" .. C.bonus[v.kind] .. "% IQ", tierHex, 212)
-		local eqPill = U.pill(card, 236, 14, 98, 28, U.cardAlt, U.borderSubtle)
-		L(eqPill, equippedCount .. "/" .. C.slots .. " · +" .. equippedBonus .. "%", 4, 2, 90, 24, 11, U.ink).Font = U.fonts.display
+		local eqPill = U.pill(card, 224, 14, 110, 28, U.cardAlt, U.borderSubtle)
+		L(eqPill, equippedCount .. "/" .. C.slots .. " Pets · +" .. equippedBonus .. "%", 4, 2, 102, 24, 11, U.ink).Font = U.fonts.display
 		L(card, C.pets[v.kind] .. "  #" .. v.id, 18, 50, 314, 34, 21, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 
 		U.focus(B(card, if v.on then "Unequip" else "Equip", 18, 98, 152, 50, if v.on then U.slate else U.green, function()
@@ -788,13 +791,13 @@ function M.show(name, d, send, replay, keep, selection)
 		B(card, if v.lock then "Unlock" else "Lock", 180, 98, 152, 50, if v.lock then U.gold else U.slate, function()
 			send("Lock", v.id)
 		end, { quiet = not v.lock })
-		local bestBtn = B(card, if hasBetterPet then "⚡ Equip Best 3" else "Equip Best 3", 18, 162, 314, 54, U.purple, function()
+		local bestBtn = B(card, if hasBetterPet then "⚡ Equip Best!" else "Equip Best Pets", 18, 162, 314, 54, U.purple, function()
 			send("Best")
 		end, { font = U.fonts.display, textSize = 18 })
 		if hasBetterPet then
 			U.setPulse(bestBtn, true)
 		end
-		B(card, "Delete Pet", 18, 230, 314, 48, U.red, function()
+		B(card, "Remove Pet", 96, 232, 158, 42, U.red, function()
 			if v.lock then
 				U.toast("Unlock this pet first", U.red)
 				return
@@ -842,13 +845,13 @@ function M.show(name, d, send, replay, keep, selection)
 		end
 
 		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
-		rarityPill(card, 18, 14, "SCHOLAR #" .. page .. "  ·  ×" .. skin[3] .. " IQ", U.pink, 314)
+		rarityPill(card, 18, 14, "OUTFIT #" .. page .. "  ·  ×" .. skin[3] .. " IQ POWER", U.pink, 314)
 		L(card, skin[1], 18, 50, 314, 36, 23, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 
 		if owned then
 			L(
 				card,
-				if equipped then (if page==1 then "Your original Roblox avatar." else "Accessory equipped on your avatar.") else "Unlocked in your wardrobe.",
+				if equipped then (if page == 1 then "Your starter Roblox avatar." else "Wearing this outfit right now!") else "Owned! Put it on at Stand #" .. page .. ".",
 				18,
 				92,
 				314,
@@ -860,7 +863,7 @@ function M.show(name, d, send, replay, keep, selection)
 		elseif isNext then
 			L(
 				card,
-				"Unlock: " .. C.f(d.wins) .. " / " .. C.f(skin[2]) .. " Wins",
+				"Price: " .. C.f(d.wins) .. " / " .. C.f(skin[2]) .. " Wins 🏆",
 				18,
 				92,
 				314,
@@ -873,7 +876,7 @@ function M.show(name, d, send, replay, keep, selection)
 		else
 			L(
 				card,
-				"Locked (" .. C.f(skin[2]) .. " Wins)  ·  Unlock #" .. nextSk .. " first",
+				"Costs " .. C.f(skin[2]) .. " Wins · Unlock #" .. nextSk .. " first!",
 				18,
 				92,
 				314,
@@ -892,9 +895,9 @@ function M.show(name, d, send, replay, keep, selection)
 		L(
 			card,
 			if equipped
-				then "Active bonus: ×" .. skin[3] .. " base IQ per tap."
-				elseif nearStand then "Standing right by Stand #" .. page .. "!"
-				else "Stand #" .. page .. " in the Campus Yard displays this accessory.",
+				then "Active power: ×" .. skin[3] .. " IQ per click."
+				elseif nearStand then "Standing right next to Stand #" .. page .. "!"
+				else "Buy and equip outfits at Stands in the Yard.",
 			18,
 			150,
 			314,
@@ -908,7 +911,7 @@ function M.show(name, d, send, replay, keep, selection)
 		if equipped then
 			ctaText, ctaHex, ctaQuiet = "Equipped ✓", U.slate, true
 		elseif nearStand and (owned or (isNext and d.wins >= skin[2])) then
-			ctaText = if owned then "Equip Accessory" else "Unlock  ·  " .. C.f(skin[2]) .. " Wins"
+			ctaText = if owned then "Wear Outfit" else "Buy Outfit · " .. C.f(skin[2]) .. " Wins"
 			ctaHex, ctaQuiet = U.green, false
 			ctaFn = function()
 				send("Skin", page)
@@ -916,19 +919,19 @@ function M.show(name, d, send, replay, keep, selection)
 		elseif nearStand and isNext then
 			ctaText, ctaHex, ctaQuiet = "Need " .. C.f(skin[2] - d.wins) .. " more Wins", U.slate, true
 		elseif page > nextSk and not owned then
-			ctaText, ctaHex, ctaQuiet = "Find Stand #" .. nextSk .. " First", U.blue, false
+			ctaText, ctaHex, ctaQuiet = "Unlock #" .. nextSk .. " First · Show Me", U.blue, false
 			ctaFn = function()
 				Players.LocalPlayer:SetAttribute("GuideStand", nextSk)
 				U.close()
-				U.toast("Follow the arrow to Stand #" .. nextSk .. "!", U.pink)
+				U.toast("Follow the yellow arrow to Stand #" .. nextSk .. "!", U.pink)
 			end
 		else
-			ctaText = if owned then "Guide to Stand #" .. page else "Walk to Stand #" .. page
+			ctaText = if owned then "Show Me Stand #" .. page else "Show Me Stand #" .. page
 			ctaHex, ctaQuiet = U.pink, false
 			ctaFn = function()
 				Players.LocalPlayer:SetAttribute("GuideStand", page)
 				U.close()
-				U.toast("Follow the arrow to Stand #" .. page .. "!", U.pink)
+				U.toast("Follow the yellow arrow to Stand #" .. page .. "!", U.pink)
 			end
 		end
 		local skinBtn = B(card, ctaText, 18, 224, 314, 58, ctaHex, ctaFn, {
@@ -967,22 +970,18 @@ function M.show(name, d, send, replay, keep, selection)
 		U.icon(unlockCard, "sparkles", 10, 9, 30, 30, 20, U.purple)
 		L(unlockCard, unlock, 48, 9, 536, 30, 16, "92400E", Enum.TextXAlignment.Left).Font = U.fonts.display
 
-		local infoCard = U.card(p, 16, yTop + 182, 600, 56, { bg = U.cardAlt, stroke = U.borderSubtle, strokeWidth = 1.2, radius = 12 })
-		L(
-			infoCard,
-			"Reset IQ and road. Bank Wins on a gold pad first.\nKeeps Wins, skins, pets, badges & unlocked zones.",
-			14,
-			7,
-			572,
-			42,
-			14,
-			U.textSecondary
-		)
+		local keepsCard = U.card(p, 16, yTop + 182, 294, 56, { bg = "D1FAE5", stroke = "10B981", strokeWidth = 1.4, radius = 12 })
+		L(keepsCard, "KEEPS ALL", 12, 5, 270, 16, 11, "047857", Enum.TextXAlignment.Left).Font = U.fonts.display
+		L(keepsCard, "Wins 🏆 · Pets · Outfits · Badges", 12, 24, 270, 24, 13, "065F46", Enum.TextXAlignment.Left).Font = U.fonts.body
+
+		local resetCard = U.card(p, 322, yTop + 182, 294, 56, { bg = "FEF3C7", stroke = "F59E0B", strokeWidth = 1.4, radius = 12 })
+		L(resetCard, if (d.pending or 0) > 0 then ("COLLECT +" .. C.f(d.pending) .. " WINS FIRST!") else "RESETS FOR ×" .. (d.r + 2) .. " IQ", 12, 5, 270, 16, 11, if (d.pending or 0) > 0 then "B45309" else "92400E", Enum.TextXAlignment.Left).Font = U.fonts.display
+		L(resetCard, "Resets IQ & Board back to start", 12, 24, 270, 24, 13, "78350F", Enum.TextXAlignment.Left).Font = U.fonts.body
 
 		local readyRebirth = d.iq >= n
 		local rebCta = B(
 			p,
-			if readyRebirth then "Confirm Rebirth" else "Study " .. C.f(n - d.iq) .. " more IQ",
+			if readyRebirth then "Rebirth Now! (×" .. (d.r + 2) .. " IQ)" else "Need " .. C.f(n - d.iq) .. " more IQ",
 			76,
 			yTop + 250,
 			480,
@@ -1001,7 +1000,7 @@ function M.show(name, d, send, replay, keep, selection)
 		end
 	elseif name == "Settings" then
 		local keys = { "Music", "Sound", "Reduced", "Shake", "Hide" }
-		local labels = { "Music", "Sound FX", "Reduced FX", "Screen shake", "Hide others' pets" }
+		local labels = { "Music", "Sound FX", "Simple FX", "Screen shake", "Hide others' pets" }
 		local setIcons = {
 			Music = { glyph = "♪" },
 			Sound = { glyph = "♫" },
@@ -1127,7 +1126,7 @@ function M.show(name, d, send, replay, keep, selection)
 				title = "VIP Pass",
 				tag = "GAMEPASS",
 				stat = "×3 Pending Wins",
-				desc = "Triple pending Wins on left purple pads after every board.",
+				desc = "Get ×3 Wins 🏆 from every purple VIP pad!",
 				color = U.purple,
 				icon = "vip",
 			},
@@ -1137,7 +1136,7 @@ function M.show(name, d, send, replay, keep, selection)
 				title = C.pets[C.passEggs[1].kind],
 				tag = "SOLAR EGG PASS",
 				stat = "+" .. C.f(C.bonus[C.passEggs[1].kind]) .. "% IQ · Bonus",
-				desc = "Guaranteed permanent companion in its own extra slot.",
+				desc = "Permanent Solar Owl pet + free extra pet slot!",
 				color = C.passEggs[1].color,
 				petId = C.passEggs[1].kind,
 			},
@@ -1147,7 +1146,7 @@ function M.show(name, d, send, replay, keep, selection)
 				title = C.pets[C.passEggs[2].kind],
 				tag = "LUNAR EGG PASS",
 				stat = "+" .. C.f(C.bonus[C.passEggs[2].kind]) .. "% IQ · Bonus",
-				desc = "Strongest permanent companion in its own extra slot. Stacks!",
+				desc = "Strongest Galaxy Dragon + free extra pet slot!",
 				color = C.passEggs[2].color,
 				petId = C.passEggs[2].kind,
 			},
@@ -2450,6 +2449,30 @@ function M.mountEggBillboards(map)
 		return f
 	end
 
+	local function addBoardStuds(parent, parentW, parentH, tileStuds, cornerScale, z, alpha, tintHex)
+		local id = U.atlases and U.atlases.studUI
+		if not id or id == "" then
+			return
+		end
+		local img = Instance.new("ImageLabel")
+		img.Name = "StudPattern"
+		img.BackgroundTransparency = 1
+		img.BorderSizePixel = 0
+		img.Size = UDim2.fromScale(1, 1)
+		img.Image = id
+		img.ScaleType = Enum.ScaleType.Tile
+		img.TileSize = UDim2.fromScale(tileStuds / math.max(0.2, parentW), tileStuds / math.max(0.2, parentH))
+		img.ImageTransparency = alpha or 0.42
+		img.ImageColor3 = col(tintHex or "FFFFFF")
+		img.ZIndex = z or 2
+		if cornerScale and cornerScale > 0 then
+			local rc = Instance.new("UICorner")
+			rc.CornerRadius = UDim.new(cornerScale, 0)
+			rc.Parent = img
+		end
+		img.Parent = parent
+	end
+
 	local function makeText(parent, txt, x, y, w, h, colorHex, alignX, z, outlineThick, maxSz)
 		local lbl = Instance.new("TextLabel")
 		lbl.BackgroundTransparency = 1
@@ -2587,6 +2610,7 @@ function M.mountEggBillboards(map)
 			card.ClipsDescendants = true
 
 			local header = makeBox(card, 0, 0, 1, 0.19, "EFF4FF", 0.07, 3)
+			addBoardStuds(header, bbW * 0.96, bbH * 0.92 * 0.19, 0.52, 0.07, 3, 0.78, "8BA0C4")
 			makeBox(card, 0, 0.185, 1, 0.012, "CBD5E1", 0, 3)
 			makeText(header, eggTitle, 0.04, 0.14, 0.52, 0.72, U.ink, Enum.TextXAlignment.Left, 4, 0, 40)
 
@@ -2607,10 +2631,13 @@ function M.mountEggBillboards(map)
 
 			local body = makeBox(card, 0.03, 0.215, 0.94, 0.635, "E2E8F0", 0.07, 3, "CBD5E1", 1.5)
 			body.ClipsDescendants = true
+			local bodyW, bodyH = bbW * 0.96 * 0.94, bbH * 0.92 * 0.635
+			addBoardStuds(body, bodyW, bodyH, 0.62, 0.07, 3, 0.76, "7B8EB0")
 
 			if isPass then
 				local tileBg = col("FFFFFF"):Lerp(col(accentHex), 0.16):ToHex()
 				local leftTile = makeBox(body, 0.03, 0.07, 0.42, 0.86, tileBg, 0.10, 4, accentHex, 2.2)
+				addBoardStuds(leftTile, bodyW * 0.42, bodyH * 0.86, 0.52, 0.10, 4, 0.48, "FFFFFF")
 				local oval = makeBox(leftTile, 0.22, 0.66, 0.56, 0.14, "090E1A", 0.5, 4)
 				oval.BackgroundTransparency = 0.78
 				addScalePetViewport(leftTile, passSpec.kind, 0.08, 0.05, 0.84, 0.68, 1.35, 5)
@@ -2650,6 +2677,7 @@ function M.mountEggBillboards(map)
 					local tintHex = col("FFFFFF"):Lerp(col(frameHex), if tier == 1 then 0.10 else 0.18):ToHex()
 					local xy = slots[tier]
 					local slot = makeBox(body, xy[1], xy[2], 0.305, 0.44, tintHex, 0.12, 4, frameHex, 2.0)
+					addBoardStuds(slot, bodyW * 0.305, bodyH * 0.44, 0.48, 0.12, 4, 0.48, "FFFFFF")
 
 					local oval = makeBox(slot, 0.24, 0.58, 0.52, 0.12, "090E1A", 0.5, 4)
 					oval.BackgroundTransparency = 0.78
