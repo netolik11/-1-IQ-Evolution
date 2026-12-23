@@ -178,6 +178,63 @@ for _,piece in district["Space Academy"]:GetChildren() do
 		assert(C.flightHeight(t,2)>p.Y+piece.Size.Y/2+3, piece.Name)
 	end
 end
+local function isFoliagePart(part)
+	local nl = part.Name:lower()
+	if nl == "lawn" or nl:sub(1, 2) == "h_" then
+		return false
+	end
+	if nl == "hedge" or nl == "topiary" or nl == "flowers" or nl == "flower" or nl == "blossom" or nl == "stem" or nl == "vine" or nl == "fern" or nl == "moss" or nl == "ivy" or nl == "meadow" or nl == "turf" or nl == "foliage" or nl == "needles" then
+		return true
+	end
+	if nl:find("grass", 1, true) or nl:find("bush", 1, true) or nl:find("shrub", 1, true) or nl:find("leaf", 1, true) or nl:find("leaves", 1, true) then
+		return true
+	end
+	return part.Parent ~= nil and part.Parent.Name == "Gardens"
+end
+
+local function isGameplayNonSolid(part, rootMap)
+	if part.Transparency >= 0.95 or part.Name == "Portal" then
+		return true
+	end
+	local cur = part
+	while cur and cur ~= rootMap do
+		local cn = cur.Name
+		if cn == "MapBounds" then
+			return true
+		end
+		if cn:match("^Board%d+$") or cn:match("^Target%d+$") or cn:match("^TrainingMat%d+$") or cn:match("^Zone%d+$") or cn:match("^Symbol%d+$") or cn:match("^Gate%d+$") or cn:match("^Cash%d+$") or cn:match("^VIPCash%d+$") or cn:match("^SideWall") or cn == "VIP trim" then
+			return true
+		end
+		if cn == "Seal" or cn == "Rose" or cn == "Paver" then
+			return true
+		end
+		if cn == "Space Academy" then
+			local pos = part.CFrame.Position
+			if math.abs(pos.X) < 5 and pos.Y > 1 then
+				return true
+			end
+		end
+		cur = cur.Parent
+	end
+	return part.Parent == rootMap and part.Name == "SpawnLocation"
+end
+
+for _, part in map:GetDescendants() do
+	if part:IsA("BasePart") then
+		if isFoliagePart(part) then
+			part.CanCollide = false
+		elseif not isGameplayNonSolid(part, map) then
+			part.CanCollide = true
+		end
+	end
+end
+
+for _, part in map:GetDescendants() do
+	if part:IsA("BasePart") and isFoliagePart(part) then
+		assert(not part.CanCollide, "Foliage should stay non-collidable: " .. part:GetFullName())
+	end
+end
+
 local out = rb.serializePlace(data)
 check(rb.deserializePlace(out):GetService("Workspace").Map)
 fs.writeFile("../IQ-Escape-Campus.rbxl", out)

@@ -1205,15 +1205,18 @@ end
 function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	local o = opts or {}
 	local sz = size or 94
+	local w = o.width or sz
+	local h = o.height or sz
 	local lip = o.lip or 6
 	local radius = o.radius or 16
 	local colorHex = tileHex or U.blue
 	local labelText = o.label or name
 	local multiLine = o.multiLine == true
+	local horizontal = o.horizontal == true
 
 	local b = Instance.new("TextButton")
 	b.Name = name
-	b.Size = D(sz, sz + lip)
+	b.Size = D(w, h + lip)
 	b.BackgroundTransparency = 1
 	b.Text = ""
 	b.AutoButtonColor = false
@@ -1221,18 +1224,18 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	b.ClipsDescendants = false
 	b:SetAttribute("ButtonColor", colorHex)
 
-	local shadow = U.frame(b, -2, lip + 2, sz + 4, sz, "081126", radius + 2)
+	local shadow = U.frame(b, -2, lip + 2, w + 4, h, "081126", radius + 2)
 	shadow.Name = "DropShadow"
 	shadow.BackgroundTransparency = 0.78
 	shadow.ZIndex = 0
 	shadow:SetAttribute("RestAlpha", 0.78)
 
-	local base = U.frame(b, 0, 4, sz, sz + lip - 4, U.darken(colorHex, 0.50), radius)
+	local base = U.frame(b, 0, 4, w, h + lip - 4, U.darken(colorHex, 0.50), radius)
 	base.Name = "Base"
 	base.ZIndex = 1
 	U.stroke(base, "090E1A", 2.2, 0)
 
-	local face = U.frame(b, 0, 0, sz, sz, colorHex, radius)
+	local face = U.frame(b, 0, 0, w, h, colorHex, radius)
 	face.Name = "Face"
 	face.ClipsDescendants = true
 	face.ZIndex = 2
@@ -1241,7 +1244,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	local botTint = U.darken(colorHex, 0.84)
 	U.gradient(face, topTint, botTint, 90)
 	if not o.skinKey then
-		U.studGrid(face, 4, 4, 0.85, 0.80)
+		U.studGrid(face, if w > h * 1.4 then 8 else 4, 4, 0.85, 0.80)
 	end
 
 	local rim = U.frame(face, 10, 2, 0, 2, "FFFFFF", 99)
@@ -1249,7 +1252,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	rim.BackgroundTransparency = 0.52
 	rim.ZIndex = 3
 
-	local gloss = U.frame(face, 3, 2, sz - 6, math.floor(sz * 0.34), "FFFFFF", math.max(6, radius - 2))
+	local gloss = U.frame(face, 3, 2, w - 6, math.floor(h * 0.34), "FFFFFF", math.max(6, radius - 2))
 	gloss.Name = "Gloss"
 	gloss.BackgroundTransparency = 0.76
 	gloss.ZIndex = 2
@@ -1264,12 +1267,12 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	if o.skinKey == "settings" then
 		for gi = 1, 5 do
 			local frac = gi / 6
-			local vLine = U.frame(face, 0, 0, 1, sz, "FFFFFF", 0)
+			local vLine = U.frame(face, 0, 0, 1, h, "FFFFFF", 0)
 			vLine.Position = UDim2.fromScale(frac, 0)
 			vLine.Size = UDim2.new(0, 1, 1, 0)
 			vLine.BackgroundTransparency = 0.89
 			vLine.ZIndex = 3
-			local hLine = U.frame(face, 0, 0, sz, 1, "FFFFFF", 0)
+			local hLine = U.frame(face, 0, 0, w, 1, "FFFFFF", 0)
 			hLine.Position = UDim2.fromScale(0, frac)
 			hLine.Size = UDim2.new(1, 0, 0, 1)
 			hLine.BackgroundTransparency = 0.89
@@ -1277,14 +1280,14 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 		end
 	end
 
-	local iconSz = o.iconSize or math.floor(sz * 0.72)
-	local iconX = math.floor((sz - iconSz) / 2)
-	local iconY = math.floor((sz - iconSz) * 0.22)
+	local iconSz = o.iconSize or math.floor(h * 0.72)
+	local iconX = o.iconX or (if horizontal then 16 else math.floor((w - iconSz) / 2))
+	local iconY = if horizontal then math.floor((h - iconSz) / 2) else math.floor((h - iconSz) * 0.22)
 	local icon
 	if kind == "sparkles" then
 		-- Offset optical center of asymmetric bolt so it sits dead-center between status readout and caption
 		local sparkSz = iconSz - 6
-		icon = U.icon(face, kind, math.floor(sz * 0.45), math.floor(sz * 0.48), sparkSz, sparkSz, math.floor(sparkSz * 0.76), "FFFFFF")
+		icon = U.icon(face, kind, math.floor(w * 0.45), math.floor(h * 0.48), sparkSz, sparkSz, math.floor(sparkSz * 0.76), "FFFFFF")
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Rotation = -4
 	else
@@ -1292,10 +1295,22 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	end
 	icon.ZIndex = 4
 
-	-- Crisp large outlined title along the bottom edge so icons keep full room
-	if multiLine then
+	-- Crisp large outlined title
+	if horizontal then
+		local lbl = U.label(face, labelText, iconX + iconSz + 8, 0, w - iconX - iconSz - 16, h, o.textSize or 22, "FFFFFF", Enum.TextXAlignment.Left)
+		lbl.Name = "Caption"
+		lbl.TextWrapped = false
+		local minCap = lbl:FindFirstChildOfClass("UITextSizeConstraint")
+		if minCap then
+			minCap.MinTextSize = 10
+		end
+		lbl.Font = U.fonts.display
+		lbl.ZIndex = 7
+		local capOutline = U.outline(lbl, 2.8, "090E1A")
+		capOutline.Transparency = 0
+	elseif multiLine then
 		local split = string.split(labelText, "\n")
-		local line1 = U.label(b, split[1] or "", -6, sz - 40, sz + 12, 18, o.textSize or 14, "FFFFFF")
+		local line1 = U.label(b, split[1] or "", -6, h - 40, w + 12, 18, o.textSize or 14, "FFFFFF")
 		line1.Name = "Caption"
 		line1.TextWrapped = false
 		local c1 = line1:FindFirstChildOfClass("UITextSizeConstraint")
@@ -1304,7 +1319,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 		line1.ZIndex = 7
 		U.outline(line1, 2.5, "090E1A").Transparency = 0
 
-		local line2 = U.label(b, split[2] or "", -6, sz - 24, sz + 12, 22, (o.textSize or 14) + 2, "FFFFFF")
+		local line2 = U.label(b, split[2] or "", -6, h - 24, w + 12, 22, (o.textSize or 14) + 2, "FFFFFF")
 		line2.Name = "Caption2"
 		line2.TextWrapped = false
 		local c2 = line2:FindFirstChildOfClass("UITextSizeConstraint")
@@ -1313,7 +1328,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 		line2.ZIndex = 7
 		U.outline(line2, 2.5, "090E1A").Transparency = 0
 	else
-		local lbl = U.label(b, labelText, -6, sz - 24, sz + 12, 25, o.textSize or 18, "FFFFFF")
+		local lbl = U.label(b, labelText, -6, h - 24, w + 12, 25, o.textSize or 18, "FFFFFF")
 		lbl.Name = "Caption"
 		lbl.TextWrapped = false
 		local minCap = lbl:FindFirstChildOfClass("UITextSizeConstraint")
@@ -1327,7 +1342,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	end
 
 	-- Punchy red "!" notification badge at top-right corner
-	local badge = U.frame(b, sz - 16, -6, 24, 24, "F43F5E", 999)
+	local badge = U.frame(b, w - 16, -6, 24, 24, "F43F5E", 999)
 	badge.Name = "Badge"
 	badge.ZIndex = 8
 	badge.Visible = false
@@ -1339,7 +1354,7 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	exOut.Transparency = 0
 
 	-- Optional top status / percent readout (e.g. "100%" on Rebirth)
-	local stLbl = U.label(b, "", -4, -7, sz + 8, 22, 16, "4ADE80")
+	local stLbl = U.label(b, "", -4, -7, w + 8, 22, 16, "4ADE80")
 	stLbl.Name = "Status"
 	stLbl.TextWrapped = false
 	local stMin = stLbl:FindFirstChildOfClass("UITextSizeConstraint")
@@ -1468,13 +1483,14 @@ panelShadow.ZIndex = 1
 panelShadow.Parent = modalWrap
 U.round(panelShadow, 22)
 
-local panel = Instance.new("CanvasGroup")
+local panel = Instance.new("Frame")
 panel.Name = "AcademySheet"
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.Size = D(MODAL_W, MODAL_H)
 panel.BackgroundColor3 = col(U.navy)
 panel.BorderSizePixel = 0
+panel.ClipsDescendants = true
 panel.ZIndex = 2
 panel.SelectionGroup = true
 panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
@@ -1483,10 +1499,12 @@ panel.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
 panel.Parent = modalWrap
 U.round(panel, 18)
+local panelPop = Instance.new("UIScale", panel)
 local panelStroke = U.stroke(panel, U.ink, 2.5, 0)
 local panelTween, scaleTween, shadowScaleTween, shadowFadeTween
 
 local ACCENT = {
+	Shop = "F59E0B",
 	Pets = "F59E0B",
 	Skins = U.pink,
 	Eggs = U.blue,
@@ -1527,6 +1545,11 @@ modalGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(U.fit)
 U.fit()
 
 function U.close()
+	if U.onClose then
+		local fn = U.onClose
+		U.onClose = nil
+		fn()
+	end
 	if panelTween then
 		panelTween:Cancel()
 		panelTween = nil
@@ -1572,14 +1595,22 @@ function U.open(name, title, exit, opts)
 	panelStroke.Transparency = 0
 	panelShadow.Visible = true
 
-	U.applyWindowArt(panel, o.windowBg or name, 0, 56, MODAL_W, MODAL_H - 56, 0, Enum.ScaleType.Stretch)
+	local winBg = U.applyWindowArt(panel, o.windowBg or name, 0, 56, MODAL_W, MODAL_H - 56, 0, Enum.ScaleType.Stretch)
+	if winBg then
+		U.round(winBg, 16)
+	end
 
 	local accent = o.accent or ACCENT[name] or U.blue
-	local headerBar = U.frame(panel, 0, 0, MODAL_W, 56, accent, 0)
+	local headerClip = U.frame(panel, 0, 0, MODAL_W, 56, accent, 0)
+	headerClip.Name = "HeaderClip"
+	headerClip.BackgroundTransparency = 1
+	headerClip.ClipsDescendants = true
+	headerClip.ZIndex = 2
+	local headerBar = U.frame(headerClip, 0, 0, MODAL_W, 74, accent, 17)
 	headerBar.Name = "Header"
 	headerBar.ZIndex = 2
 	U.gradient(headerBar, "FFFFFF", "D4E1FA", 90)
-	local headerGloss = U.frame(headerBar, 0, 0, MODAL_W, 25, "FFFFFF", 0)
+	local headerGloss = U.frame(headerBar, 0, 0, MODAL_W, 25, "FFFFFF", 14)
 	headerGloss.BackgroundTransparency = 0.82
 	headerGloss.ZIndex = 2
 	local headerEdge = U.frame(panel, 0, 56, MODAL_W, 2, U.ink, 0)
@@ -1676,11 +1707,11 @@ function U.open(name, title, exit, opts)
 	end
 
 	if not isReduced() then
-		panel.GroupTransparency = 1
-		panel.Position = UDim2.new(0.5, 0, 0.5, 18)
+		panelPop.Scale = 0.94
+		panel.Position = UDim2.new(0.5, 0, 0.5, 14)
 		panelShadow.BackgroundTransparency = 1
-		panelShadow.Position = UDim2.new(0.5, 0, 0.5, 24)
-		panelTween = U.tween(panel, 0.14, { GroupTransparency = 0 })
+		panelShadow.Position = UDim2.new(0.5, 0, 0.5, 20)
+		panelTween = U.tween(panelPop, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
 		scaleTween = U.tween(panel, 0.18, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Back)
 		shadowFadeTween = U.tween(panelShadow, 0.16, { BackgroundTransparency = 0.72 })
 		shadowScaleTween = U.tween(panelShadow, 0.18, { Position = UDim2.new(0.5, 0, 0.5, 6) }, Enum.EasingStyle.Back)
@@ -1693,7 +1724,7 @@ function U.open(name, title, exit, opts)
 			end
 		end)
 	else
-		panel.GroupTransparency = 0
+		panelPop.Scale = 1
 		panel.Position = UDim2.fromScale(0.5, 0.5)
 		panelShadow.BackgroundTransparency = 0.72
 		panelShadow.Position = UDim2.new(0.5, 0, 0.5, 6)
