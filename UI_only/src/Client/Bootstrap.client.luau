@@ -30,13 +30,30 @@ local hud = F(U.gui, 0, 0, 1, 1)
 hud.BackgroundTransparency = 1
 hud.Size = UDim2.fromScale(1, 1)
 hud.Visible = false
+local hudScales = {}
 
-local function anchor(x, y, ax, ay, w, h, bg)
-	local o = F(hud, 0, 0, w, h, bg or U.navy)
-	o.Position = UDim2.fromScale(x, y)
+local function anchor(x, y, ax, ay, w, h, bg, noAutoScale)
+	local pin = Instance.new("Frame")
+	pin.BackgroundTransparency = 1
+	pin.BorderSizePixel = 0
+	pin.Size = D(0, 0)
+	pin.Position = UDim2.fromScale(x, y)
+	pin.Parent = hud
+	local o = F(pin, 0, 0, w, h, bg or U.navy)
+	o.Position = D(0, 0)
 	o.AnchorPoint = Vector2.new(ax, ay)
-	Instance.new("UIScale", o)
+	if not noAutoScale then
+		table.insert(hudScales, Instance.new("UIScale", o))
+	end
 	return o
+end
+
+local function pinPos(o, x, y, ax, ay)
+	local pin = o.Parent
+	if pin then
+		pin.Position = UDim2.fromScale(x, y)
+	end
+	o.AnchorPoint = Vector2.new(ax, ay)
 end
 
 local function anchorCard(x, y, ax, ay, w, h, bg, radius, strokeW)
@@ -50,19 +67,6 @@ local function anchorCard(x, y, ax, ay, w, h, bg, radius, strokeW)
 	U.gradient(body, "FFFFFF", "EFF4FF", 90)
 	return wrap, body
 end
-
--- Top-Center: Crisp Porcelain Stage Pill
-local stageWrap, stageBody = anchorCard(0.5, 0.012, 0.5, 0, 316, 48, U.navy, 999, 2.2)
-U.applyPillArt(stageBody, "stage_hud")
-local gradeBadge = U.frame(stageBody, 14, 6, 114, 23, U.blue, 8)
-gradeBadge.ZIndex = 2
-local grade = L(gradeBadge, "", 4, 1, 106, 21, 12, "FFFFFF")
-grade.Font = U.fonts.display
-local stageSub = L(stageBody, "", 132, 6, 170, 23, 14, U.ink, Enum.TextXAlignment.Right)
-stageSub.Font = U.fonts.body
-stageSub.ZIndex = 2
-local stageTrack, stageFill = U.progress(stageBody, 18, 34, 280, 7, U.green, 0)
-stageTrack.ZIndex = 2
 
 local function attachHudTap(target, fn)
 	local hit = Instance.new("TextButton")
@@ -80,16 +84,16 @@ local function attachHudTap(target, fn)
 end
 
 -- Top-Right: Crisp Rebirth badge pill (tap opens Rebirth)
-local rebBadge, rebBody = anchorCard(0.986, 0.012, 1, 0, 172, 44, U.navy, 999, 2.2)
+local rebBadge, rebBody = anchorCard(0.985, 0.022, 1, 0, 184, 50, U.navy, 999, 2.2)
 U.applyPillArt(rebBody, "reb_hud")
 local rebPop = Instance.new("UIScale", rebBody)
-local rebIcon = U.icon(rebBody, "sparkles", 11, 8, 28, 28, 20, U.purple)
+local rebIcon = U.icon(rebBody, "sparkles", 9, 11, 32, 32, 22, U.purple)
 rebIcon.ZIndex = 3
-local reb = L(rebBody, "", 42, 6, 118, 32, 15, U.ink, Enum.TextXAlignment.Right)
+local reb = L(rebBody, "", 46, 9, 124, 32, 16, U.ink, Enum.TextXAlignment.Right)
 reb.Font = U.fonts.display
 reb.ZIndex = 2
 
-local wallet = anchor(0.014, 0.982, 0, 1, 268, 90)
+local wallet = anchor(0.015, 0.978, 0, 1, 268, 90)
 wallet.BackgroundTransparency = 1
 
 local iqCard = U.card(wallet, 0, 0, 268, 42, { bg = U.navy, stroke = U.ink, strokeWidth = 2.2, radius = 999, gradTop = "FFFFFF", gradBot = "EFF4FF" })
@@ -101,7 +105,7 @@ local showIQFace = require(script.Parent.Effects.Portrait)(iqCard, Art, U)
 local iq = L(iqCard, "", 44, 5, 138, 32, 18, U.blue, Enum.TextXAlignment.Left)
 iq.Font = U.fonts.display
 iq.ZIndex = 2
-local gain = L(iqCard, "", 184, 11, 72, 20, 12, U.textSecondary, Enum.TextXAlignment.Right)
+local gain = L(iqCard, "", 184, 11, 72, 20, 13, U.textSecondary, Enum.TextXAlignment.Right)
 gain.Font = U.fonts.body
 gain.ZIndex = 2
 
@@ -110,92 +114,71 @@ winCard.ZIndex = 2
 U.applyPillArt(winCard, "wins_hud")
 U.dropShadow(wallet, winCard, 999, 4, 4, 0.82)
 local winPop = Instance.new("UIScale", winCard)
-local winIcon = U.icon(winCard, "trophy", 10, 7, 28, 28, 21, U.gold)
+local winIcon = U.icon(winCard, "trophy", 8, 5, 32, 32, 22, U.gold)
 winIcon.ZIndex = 3
 local wins = L(winCard, "", 44, 5, 134, 32, 18, "059669", Enum.TextXAlignment.Left)
 wins.Font = U.fonts.display
 wins.ZIndex = 2
-local totalMult = L(winCard, "", 178, 11, 78, 20, 12, U.blue, Enum.TextXAlignment.Right)
+local totalMult = L(winCard, "", 178, 11, 78, 20, 13, U.blue, Enum.TextXAlignment.Right)
 totalMult.Font = U.fonts.display
 totalMult.ZIndex = 2
 
-local bank, bankBody = anchorCard(0.014, 0.982, 0, 1, 224, 36, U.gold, 999, 2.2)
+local bank, bankBody = anchorCard(0.015, 0.840, 0, 1, 224, 36, U.gold, 999, 2.2)
 U.applyPillArt(bankBody, "egg_header")
 local held = L(bankBody, "", 10, 4, 204, 28, 14, U.ink)
 held.Font = U.fonts.display
 held.ZIndex = 2
 
-local leftRail = anchor(0.014, 0.48, 0, 0.5, 104, 204)
-leftRail.BackgroundTransparency = 1
-local leftList = Instance.new("UIListLayout")
-leftList.Padding = UDim.new(0, 12)
-leftList.SortOrder = Enum.SortOrder.LayoutOrder
-leftList.Parent = leftRail
+local TILE_SZ = 92
+local TILE_GAP = 8
+local hudDock = anchor(0.015, 0.42, 0, 0.5, TILE_SZ * 2 + TILE_GAP, (TILE_SZ + 6) * 3 + TILE_GAP * 2, U.navy, true)
+hudDock.Name = "ActionDock"
+hudDock.BackgroundTransparency = 1
+hudDock.ClipsDescendants = false
+local dockScale = Instance.new("UIScale", hudDock)
+local dockGrid = Instance.new("UIGridLayout")
+dockGrid.CellSize = D(TILE_SZ, TILE_SZ + 6)
+dockGrid.CellPadding = D(TILE_GAP, TILE_GAP)
+dockGrid.FillDirection = Enum.FillDirection.Horizontal
+dockGrid.SortOrder = Enum.SortOrder.LayoutOrder
+dockGrid.Parent = hudDock
 
--- Right edge: 2 Varsity Banner Pills + exact circular Settings Dial
-local rightRail = anchor(0.986, 0.5, 1, 0.5, 212, 238)
-rightRail.BackgroundTransparency = 1
-local rightList = Instance.new("UIListLayout")
-rightList.Padding = UDim.new(0, 12)
-rightList.HorizontalAlignment = Enum.HorizontalAlignment.Right
-rightList.SortOrder = Enum.SortOrder.LayoutOrder
-rightList.Parent = rightRail
-
--- Bottom-Center: Clean Porcelain Goal Pill + Hero Emerald Study Push-Button
-local footer = anchor(0.5, 0.982, 0.5, 1, 380, 134)
-footer.BackgroundTransparency = 1
-local goalPill = U.card(footer, 18, 0, 344, 40, { bg = U.navy, stroke = U.ink, strokeWidth = 2, radius = 999, gradTop = "FFFFFF", gradBot = "EFF4FF" })
-goalPill.ZIndex = 2
-U.applyPillArt(goalPill, "stage_hud")
-U.dropShadow(footer, goalPill, 999, 3, 4, 0.82)
-local goal = L(goalPill, "", 14, 3, 316, 22, 14, U.ink)
-goal.Font = U.fonts.body
-goal.ZIndex = 2
-local goalTrack, progress = U.progress(goalPill, 18, 28, 308, 6, U.green, 0)
-goalTrack.ZIndex = 2
-
-local tipPill = U.pill(hud, 0, 0, 102, 26, U.navy, U.ink)
-tipPill.Position = UDim2.fromScale(0.015, 0.12)
+local tipWrap = anchor(0.015, 0.022, 0, 0, 102, 26)
+tipWrap.BackgroundTransparency = 1
+local tipPill = U.pill(tipWrap, 0, 0, 102, 26, U.navy, U.ink)
 tipPill.Visible = U.usesGamepad()
 L(tipPill, "Y  ·  Menu", 8, 2, 86, 22, 13, U.ink)
 
-local main
-
 local function updateInputMode()
-	local isTouch = U.usesTouch()
+	local isTouch = U.isCompactTouch()
 	local isPad = U.usesGamepad()
 	tipPill.Visible = isPad
-	if main then
-		U.setKeyHintVisible(main, not isTouch, if isPad then "X" else "E")
+
+	local s = U.screenScale(U.gui, 0.30, 2.4)
+	for _, sc in hudScales do
+		sc.Scale = s
 	end
 
-	local v = U.gui.AbsoluteSize
-	local hudScale = math.min(1, v.X / 760, v.Y / 450)
-	stageWrap.UIScale.Scale = hudScale
-	rebBadge.UIScale.Scale = hudScale
-	wallet.UIScale.Scale = hudScale
-	bank.UIScale.Scale = hudScale
-	leftRail.UIScale.Scale = math.min(1, v.X / (if isTouch then 720 else 640), v.Y / (if isTouch then 580 else 560))
-	rightRail.UIScale.Scale = math.min(1, v.X / (if isTouch then 720 else 640), v.Y / (if isTouch then 560 else 520))
-	footer.UIScale.Scale = math.min(1, v.Y / 460, v.X / 600)
-
 	if isTouch then
-		-- Drop wallet cleanly below stageWrap so narrow phones never overlap at top edge
-		wallet.AnchorPoint = Vector2.new(0, 0)
-		wallet.Position = UDim2.new(0.014, 0, 0.012, math.round(52 * hudScale))
-		leftRail.Position = UDim2.fromScale(0.014, 0.61)
-		rightRail.Position = UDim2.fromScale(0.986, 0.36)
+		dockScale.Scale = math.min(s * 1.35, math.max(s, 44 / TILE_SZ))
+		pinPos(wallet, 0.015, 0.022, 0, 0)
+		pinPos(bank, 0.985, 0.140, 1, 0)
+		pinPos(hudDock, 0.015, 0.195, 0, 0)
+		hudDock.Size = D(TILE_SZ * 3 + TILE_GAP * 2, (TILE_SZ + 6) * 2 + TILE_GAP)
 	else
-		wallet.AnchorPoint = Vector2.new(0, 1)
-		wallet.Position = UDim2.fromScale(0.014, 0.982)
-		leftRail.Position = UDim2.fromScale(0.014, 0.48)
-		rightRail.Position = UDim2.fromScale(0.986, 0.5)
+		dockScale.Scale = s
+		pinPos(wallet, 0.015, 0.978, 0, 1)
+		pinPos(bank, 0.015, 0.840, 0, 1)
+		pinPos(hudDock, 0.015, 0.42, 0, 0.5)
+		hudDock.Size = D(TILE_SZ * 2 + TILE_GAP, (TILE_SZ + 6) * 3 + TILE_GAP * 2)
 	end
 end
 
 U.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateInputMode)
 UIS:GetPropertyChangedSignal("PreferredInput"):Connect(updateInputMode)
+UIS:GetPropertyChangedSignal("TouchEnabled"):Connect(updateInputMode)
 updateInputMode()
+task.defer(updateInputMode)
 
 local function replay()
 	U.close()
@@ -219,43 +202,49 @@ attachHudTap(rebBody, function()
 		menu("Rebirth")
 	end
 end)
+attachHudTap(iqCard, function()
+	if not d or U.mode then
+		return
+	end
+	if C.needs[d.r + 1] and d.iq >= C.needs[d.r + 1] then
+		menu("Rebirth")
+		return
+	end
+	local nextSk = C.nextSkin(d)
+	if nextSk <= #C.skins and d.wins >= C.skins[nextSk][2] then
+		U.toast("Uniform ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
+		return
+	end
+	menu("Pets")
+end)
 attachHudTap(winCard, function()
 	if not U.mode then
-		menu("Eggs")
+		U.toast("Visit an Egg stand in the yard!", U.blue)
 	end
 end)
 
 local buttons = {}
-local leftSpecs = {
-	{ "Pets", "paw", U.gold },
-	{ "Eggs", "egg", U.blue },
+local dockSpecs = {
+	{ name = "Rewards", label = "Rewards", icon = "gift", color = U.green, skinKey = "rewards" },
+	{ name = "Rebirth", label = "Rebirth", icon = "sparkles", color = U.purple, skinKey = "rebirth" },
+	{ name = "Skins", label = "Skins", icon = "shirt", color = U.pink, skinKey = "skins" },
+	{ name = "Pets", label = "Pets", icon = "paw", color = U.gold, skinKey = "pets" },
+	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 66 },
+	{ name = "Honors", label = "Card &\nHonors", icon = "trophy", color = U.blue, skinKey = "eggs", multiLine = true, textSize = 15 },
 }
-for i, spec in leftSpecs do
-	local btn = U.squareTile(leftRail, spec[1], spec[2], spec[3], function()
-		menu(spec[1])
-	end, 96, { iconSize = 44, skinKey = string.lower(spec[1]) })
+for i, spec in dockSpecs do
+	local btn = U.studTile(hudDock, spec.name, spec.icon, spec.color, function()
+		menu(spec.name)
+	end, TILE_SZ, {
+		label = spec.label,
+		skinKey = spec.skinKey,
+		iconSize = spec.iconSize,
+		multiLine = spec.multiLine,
+		textSize = spec.textSize or 18,
+	})
 	btn.LayoutOrder = i
 	table.insert(buttons, btn)
 end
-
-local rebirthBtn = U.bannerButton(rightRail, "Rebirth", "sparkles", U.purple, function()
-	menu("Rebirth")
-end, 204, 66, { iconSize = 34, textSize = 20, skinKey = "rebirth" })
-rebirthBtn.LayoutOrder = 1
-table.insert(buttons, rebirthBtn)
-
-local rewardsBtn = U.bannerButton(rightRail, "Rewards", "gift", U.green, function()
-	menu("Rewards")
-end, 204, 66, { iconSize = 34, textSize = 20, skinKey = "rewards" })
-rewardsBtn.LayoutOrder = 2
-table.insert(buttons, rewardsBtn)
-
-local settingsBtn = U.squareTile(rightRail, "", "gear", "5B6B88", function()
-	menu("Settings")
-end, 72, { circle = true, iconSize = 38, skinKey = "settings" })
-settingsBtn.Name = "Settings"
-settingsBtn.LayoutOrder = 3
-table.insert(buttons, settingsBtn)
 
 local lastBoard
 local function ready()
@@ -301,6 +290,23 @@ local function ready()
 			end,
 			{ textSize = 15, quiet = d.scale == 1 }
 		)
+	end
+
+	local hintY = if (d.index == 1 and d.best == #C.boards) then 312 else 284
+	local ctrlHint = L(
+		p,
+		if U.usesGamepad() then "Keys: 1–4 / A to answer  ·  Auto-opens near gate"
+			elseif U.usesTouch() then "Tap answers quickly  ·  Auto-opens near gate"
+			else "Keys 1–4 or click answers  ·  Auto-opens near gate",
+		16,
+		hintY,
+		600,
+		22,
+		13,
+		if darkPrep then "CBD8EE" else U.textMuted
+	)
+	if darkPrep then
+		U.outline(ctrlHint, 1.2)
 	end
 
 	local startBtn = B(p, "Start Exam", 16, 348, 292, 62, if d.iq == 0 then U.slate else U.green, function()
@@ -417,19 +423,6 @@ local function study()
 	end
 end
 
-main = B(footer, "STUDY", 12, 48, 356, 78, U.green, context, {
-	font = U.fonts.display,
-	textSize = 28,
-	radius = 18,
-	icon = "book",
-	iconSize = 38,
-	skinKey = "study",
-	pillShape = true,
-	keyHint = if U.usesGamepad() then "X" else "E",
-	lip = 7,
-})
-updateInputMode()
-
 local guided = Instance.new("Highlight")
 guided.FillTransparency = 0.66
 guided.FillColor = col("FFF484")
@@ -453,7 +446,14 @@ beam.Attachment0 = a0
 beam.Attachment1 = a1
 
 local portalInside = false
-local lastWins, lastReb
+local lastWins, lastReb, lastDistrict, notifiedSkin
+local DISTRICTS = {
+	{ "Yard", "2575FC" },
+	{ "Class", "D97706" },
+	{ "Lab", "0EA5A4" },
+	{ "Tower", "0EA5E9" },
+	{ "Academy", "8B5CF6" },
+}
 local function refresh()
 	if not d then
 		return
@@ -473,42 +473,49 @@ local function refresh()
 		portalInside = inside
 	end
 	zone = C.zone(pos.X, pos.Y, pos.Z)
-	local v = zone and C.zones[zone]
-	local locked = v and C.multiplier(d, zone) == 1
 	near = C.near(d.index, pos.X, pos.Y, pos.Z)
 	if not starting and not stop and not b and not U.mode then
 		local trigger
 		lastBoard, trigger = C.boardApproach(d.index, pos.X, pos.Y, pos.Z, lastBoard)
 		if trigger then ready() end
 	end
+	local nextSk = C.nextSkin(d)
+	local skinReady = nextSk <= #C.skins and d.wins >= C.skins[nextSk][2]
+	if skinReady and notifiedSkin ~= nextSk then
+		if not starting and not stop and not U.mode and d.step > 6 then
+			notifiedSkin = nextSk
+			U.toast("Uniform ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
+		end
+	elseif not skinReady then
+		notifiedSkin = nil
+	end
+
 	local target
-	local text = "Reach " .. (if C.needs[d.r + 1] then f(C.needs[d.r + 1]) .. " IQ for Rebirth" else "the final board")
 	if d.pending > 0 then
 		local vip = C.has(d, "VIP")
 		target = map:FindFirstChild((if vip then "VIPCash" else "Cash") .. (d.index - 1))
-		text = if vip
-			then "Left VIP pad  ·  +" .. d.pending * 3 .. " Wins"
-			elseif d.index > #C.boards then "Meet teacher at school!  +" .. d.pending
-			else "Gold pad ahead  ·  +" .. d.pending .. " Wins"
 	elseif d.step <= 2 and d.iq < 5 then
-		text = "Tap Study  ·  " .. f(d.iq) .. " / 5 IQ  ·  Book ×2"
 		target = map:FindFirstChild("Zone1")
 	elseif d.step < 5 then
-		text = "Let's test your brain!  ·  Board 1"
 		target = map:FindFirstChild("Board1")
 	elseif d.step == 6 then
-		text = if d.wins >= 5
-			then "Go to the " .. C.skins[2][1] .. " stand!"
-			else "Earn " .. C.skins[2][2] .. " Wins for " .. C.skins[2][1] .. "  ·  " .. C.eggs[1][2] .. " for Eggs"
 		target = map:FindFirstChild("Look2")
+	elseif C.needs[d.r + 1] ~= nil and d.iq >= C.needs[d.r + 1] then
+		target = map:FindFirstChild("Rebirth")
+	elseif skinReady then
+		target = map:FindFirstChild("Look" .. nextSk) or map:FindFirstChild("Wardrobe")
 	end
-	goal.Text = text
-	local ratio = math.clamp(
-		if d.step <= 2 then d.iq / 5 elseif d.step == 6 then d.wins / 5 else d.iq / (C.needs[d.r + 1] or 1),
-		0,
-		1
-	)
-	progress.Size = UDim2.fromScale(ratio, 1)
+
+	local guideIdx = P:GetAttribute("GuideStand")
+	if type(guideIdx) == "number" then
+		local gStand = map:FindFirstChild("Look" .. guideIdx)
+		if not gStand or d.skin == guideIdx or C.atStand((pos - gStand.Position).Magnitude) then
+			P:SetAttribute("GuideStand", nil)
+			guideIdx = nil
+		elseif d.pending == 0 then
+			target = gStand
+		end
+	end
 
 	if starting or stop or U.mode then
 		target = nil
@@ -547,27 +554,28 @@ local function refresh()
 	lastWins = d.wins
 	lastReb = d.r
 
-	main.Visible = true
-	U.setCaption(main, if near then "Board " .. d.index else "STUDY  ×" .. C.multiplier(d, zone))
-	U.setButtonColor(main, if near then U.blue else U.green)
-	U.setPulse(main, near == true)
-
-	if locked then
-		goal.Text = "Locked  ·  Requires " .. v[2] .. " Rebirths"
-	end
 	bank.Visible = d.pending > 0
 	held.Text = "💵 +" .. d.pending .. " Wins waiting"
-	if U.usesTouch() then
-		bank.AnchorPoint = Vector2.new(0, 0)
-		bank.Position = UDim2.new(0.014, 0, 0.012, wallet.Position.Y.Offset + math.round(98 * wallet.UIScale.Scale))
-	else
-		bank.AnchorPoint = Vector2.new(0, 1)
-		bank.Position = UDim2.new(0.014, 0, 0.982, -98 * wallet.UIScale.Scale)
+
+	local eqBonus, bestBonus, petBonuses = 0, 0, {}
+	for _, pet in d.pets do
+		local bVal = C.bonus[pet.kind] or 0
+		table.insert(petBonuses, bVal)
+		if pet.on then
+			eqBonus += bVal
+		end
+	end
+	table.sort(petBonuses, function(x, y)
+		return x > y
+	end)
+	for pi = 1, math.min(C.slots, #petBonuses) do
+		bestBonus += petBonuses[pi]
 	end
 
 	local alerts = {}
-	alerts.Eggs = C.eggs[1] ~= nil and d.wins >= C.eggs[1][2]
 	alerts.Rebirth = C.needs[d.r + 1] ~= nil and d.iq >= C.needs[d.r + 1]
+	alerts.Skins = skinReady
+	alerts.Pets = bestBonus > eqBonus
 	alerts.Rewards = d.day ~= d.date
 	if not alerts.Rewards then
 		for qi, q in C.quests do
@@ -577,20 +585,33 @@ local function refresh()
 			end
 		end
 	end
+	local rebNeed = C.needs[d.r + 1]
+	local rebPct = if rebNeed then math.clamp(math.floor(d.iq / math.max(1, rebNeed) * 100), 0, 100) else nil
 	for _, btn in buttons do
 		local badgeFrame = btn:FindFirstChild("Badge")
 		local showAlert = alerts[btn.Name] == true
 		if badgeFrame then
 			badgeFrame.Visible = showAlert
 		end
+		if btn.Name == "Rebirth" then
+			local stLbl = btn:FindFirstChild("Status")
+			if stLbl and stLbl:IsA("TextLabel") then
+				stLbl.Visible = true
+				stLbl.Text = if rebPct ~= nil then (rebPct .. "%") else "MAX"
+				stLbl.TextColor3 = col(if rebPct == nil or rebPct >= 100 then "4ADE80" elseif rebPct >= 50 then "FDE047" else "FFFFFF")
+			end
+		end
 		if btn.Name == "Rebirth" or btn.Name == "Rewards" then
 			U.setPulse(btn, showAlert)
 		end
 	end
 
-	grade.Text = if d.index > #C.boards then "🎓 GRADUATE" else "GRADE " .. d.index .. "/" .. #C.boards
-	stageSub.Text = if d.index <= #C.boards then (C.subjects[d.index] or "Math") else "Complete"
-	stageFill.Size = UDim2.fromScale(math.clamp((d.index - 1) / #C.boards, 0, 1), 1)
+	local districtIdx = math.clamp(math.ceil(math.min(d.index, #C.boards) / 3), 1, #DISTRICTS)
+	local dist = DISTRICTS[districtIdx]
+	if lastDistrict ~= nil and districtIdx > lastDistrict and not starting and not stop and not U.mode then
+		U.toast("Entered " .. dist[1] .. " District (" .. districtIdx .. "/5)!", dist[2])
+	end
+	lastDistrict = districtIdx
 end
 
 local modalTitle, clockLabel, timerPill, bar, hpLabel, problem, choices, busy, streakLbl, qStage, qPop
@@ -887,6 +908,9 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 	elseif event == "Outfit" then
 		U.cue("cash")
 		U.toast(C.skins[d.skin][1] .. " equipped  ·  ×" .. C.skins[d.skin][3] .. " IQ", U.green)
+		if U.mode == "Skins" then
+			M.show("Skins", d, send, replay, true)
+		end
 	elseif event == "Settings" or event == "Pets" or event == "Award" then
 		if event == "Award" then U.burst(14) end
 		local name = if event == "Settings" then "Settings"

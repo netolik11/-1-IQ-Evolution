@@ -117,7 +117,7 @@ local BUTTON_RECTS = {
 	skins = { "buttonsSquare", 16, 16, 476, 476, false },
 	pets = { "buttonsSquare", 534, 18, 472, 472, false },
 	eggs = { "buttonsSquare", 20, 536, 468, 468, false },
-	settings = { "buttonsSquare", 516, 516, 508, 508, true },
+	settings = { "buttonsSquare", 604, 604, 332, 332, false },
 	study = { "buttonsWide", 4, 4, 1016, 186, true },
 	pass_buy = { "buttonsWide", 64, 236, 895, 252, true },
 	rebirth = { "buttonsWide", 150, 516, 724, 220, false },
@@ -160,6 +160,8 @@ local function autoButtonSkin(colorHex, w, h)
 		return "teal_fill", nil
 	elseif colorHex == U.red then
 		return if wide then "pink_fill" else "skins", "FF8A80"
+	elseif colorHex == "5B6B88" then
+		return "blue_fill", "9FB6DC"
 	end
 	return nil, nil
 end
@@ -213,6 +215,7 @@ end
 
 function U.usesTouch()
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)
 end
 
 local function makeGui(name, order, enabled)
@@ -233,6 +236,34 @@ local overlayGui = makeGui("CampusOverlay", 20, true)
 U.gui = hudGui
 U.modalGui = modalGui
 U.overlayGui = overlayGui
+
+function U.isCompactTouch()
+	if U.usesTouch() then
+		return true
+	end
+	if UserInputService.TouchEnabled then
+		local v = hudGui.AbsoluteSize
+		if v.X > 0 and v.Y > 0 and v.Y < 540 then
+			return true
+		end
+		local cam = workspace.CurrentCamera
+		if cam and cam.ViewportSize.Y > 0 and cam.ViewportSize.Y < 540 then
+			return true
+		end
+	end
+	return false
+end
+
+function U.screenScale(gui, minS, maxS)
+	local g = gui or hudGui
+	local v = g.AbsoluteSize
+	if v.X <= 0 or v.Y <= 0 then
+		local cam = workspace.CurrentCamera
+		v = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	end
+	local s = math.min(v.X / 1280, v.Y / 720)
+	return math.clamp(s, minS or 0.35, maxS or 2.4)
+end
 
 function U.tween(o, t, props, style, dir)
 	local tw = TweenService:Create(
@@ -330,6 +361,45 @@ function U.frame(parent, x, y, w, h, c, r)
 		o.Parent = parent
 	end
 	return o
+end
+
+function U.studGrid(parent, cols, rows, alpha, strokeAlpha)
+	local wrap = Instance.new("Frame")
+	wrap.Name = "StudGrid"
+	wrap.BackgroundTransparency = 1
+	wrap.Size = UDim2.fromScale(1, 1)
+	wrap.ClipsDescendants = true
+	wrap.ZIndex = 1
+	wrap.Parent = parent
+
+	local grid = Instance.new("UIGridLayout")
+	grid.FillDirection = Enum.FillDirection.Horizontal
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.CellSize = UDim2.fromScale(1 / cols, 1 / rows)
+	grid.CellPadding = UDim2.fromOffset(0, 0)
+	grid.Parent = wrap
+
+	local fillA = alpha or 0.91
+	local lineA = strokeAlpha or 0.88
+	for i = 1, cols * rows do
+		local cell = Instance.new("Frame")
+		cell.LayoutOrder = i
+		cell.BackgroundTransparency = 1
+		cell.BorderSizePixel = 0
+		cell.Parent = wrap
+
+		local stud = Instance.new("Frame")
+		stud.AnchorPoint = Vector2.new(0.5, 0.5)
+		stud.Position = UDim2.fromScale(0.5, 0.5)
+		stud.Size = UDim2.fromScale(0.68, 0.68)
+		stud.BackgroundColor3 = col("FFFFFF")
+		stud.BackgroundTransparency = fillA
+		stud.BorderSizePixel = 0
+		stud.Parent = cell
+		U.round(stud, 6)
+		U.stroke(stud, "000000", 1.2, lineA)
+	end
+	return wrap
 end
 
 function U.label(parent, t, x, y, w, h, size, c, alignX)
@@ -950,7 +1020,7 @@ function U.button(parent, t, x, y, w, h, c, fn, opts)
 		leftPad = badgeX + 36
 	elseif o.icon then
 		-- Render transparent 2.5D icon directly without a white square backing
-		local iconSz = o.iconSize or math.clamp(faceH - 18, 28, 38)
+		local iconSz = o.iconSize or math.clamp(faceH - 12, 30, 46)
 		local ic = U.icon(face, o.icon, badgeX, math.floor((faceH - iconSz) / 2), iconSz, iconSz, 22, "FFFFFF")
 		ic.Name = "GlyphBadge"
 		ic.ZIndex = 4
@@ -1104,6 +1174,21 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 	end
 
 	attachButtonSkin(b, face, base, stroke, rim, shadow, o.skinKey, colorHex, radius, o.skinTint)
+	if o.skinKey == "settings" then
+		for gi = 1, 5 do
+			local frac = gi / 6
+			local vLine = U.frame(face, 0, 0, 1, sz, "FFFFFF", 0)
+			vLine.Position = UDim2.fromScale(frac, 0)
+			vLine.Size = UDim2.new(0, 1, 1, 0)
+			vLine.BackgroundTransparency = 0.89
+			vLine.ZIndex = 3
+			local hLine = U.frame(face, 0, 0, sz, 1, "FFFFFF", 0)
+			hLine.Position = UDim2.fromScale(0, frac)
+			hLine.Size = UDim2.new(1, 0, 0, 1)
+			hLine.BackgroundTransparency = 0.89
+			hLine.ZIndex = 3
+		end
+	end
 
 	local badge = U.frame(b, sz - 13, -3, 15, 15, U.red, 999)
 	badge.Name = "Badge"
@@ -1112,6 +1197,162 @@ function U.squareTile(parent, name, kind, tileHex, fn, size, opts)
 	U.stroke(badge, "FFFFFF", 1.5, 0)
 
 	wireKeycap(b, face, stroke, lip, 1.06, fn, icon, shadow)
+	b.Parent = parent
+	return b
+end
+
+-- Chunky 3D square HUD tile supporting custom texture artwork or Lego-stud gradients
+function U.studTile(parent, name, kind, tileHex, fn, size, opts)
+	local o = opts or {}
+	local sz = size or 94
+	local lip = o.lip or 6
+	local radius = o.radius or 16
+	local colorHex = tileHex or U.blue
+	local labelText = o.label or name
+	local multiLine = o.multiLine == true
+
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = D(sz, sz + lip)
+	b.BackgroundTransparency = 1
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BorderSizePixel = 0
+	b.ClipsDescendants = false
+	b:SetAttribute("ButtonColor", colorHex)
+
+	local shadow = U.frame(b, -2, lip + 2, sz + 4, sz, "081126", radius + 2)
+	shadow.Name = "DropShadow"
+	shadow.BackgroundTransparency = 0.78
+	shadow.ZIndex = 0
+	shadow:SetAttribute("RestAlpha", 0.78)
+
+	local base = U.frame(b, 0, 4, sz, sz + lip - 4, U.darken(colorHex, 0.50), radius)
+	base.Name = "Base"
+	base.ZIndex = 1
+	U.stroke(base, "090E1A", 2.2, 0)
+
+	local face = U.frame(b, 0, 0, sz, sz, colorHex, radius)
+	face.Name = "Face"
+	face.ClipsDescendants = true
+	face.ZIndex = 2
+	local stroke = U.stroke(face, "090E1A", 2.4, 0)
+	local topTint = Color3.new(1, 1, 1):Lerp(col(colorHex), 0.74):ToHex()
+	local botTint = U.darken(colorHex, 0.84)
+	U.gradient(face, topTint, botTint, 90)
+	if not o.skinKey then
+		U.studGrid(face, 4, 4, 0.85, 0.80)
+	end
+
+	local rim = U.frame(face, 10, 2, 0, 2, "FFFFFF", 99)
+	rim.Size = UDim2.new(1, -20, 0, 2)
+	rim.BackgroundTransparency = 0.52
+	rim.ZIndex = 3
+
+	local gloss = U.frame(face, 3, 2, sz - 6, math.floor(sz * 0.34), "FFFFFF", math.max(6, radius - 2))
+	gloss.Name = "Gloss"
+	gloss.BackgroundTransparency = 0.76
+	gloss.ZIndex = 2
+	local gg = Instance.new("UIGradient", gloss)
+	gg.Rotation = 90
+	gg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+
+	attachButtonSkin(b, face, base, stroke, rim, shadow, o.skinKey, colorHex, radius, o.skinTint)
+	if o.skinKey == "settings" then
+		for gi = 1, 5 do
+			local frac = gi / 6
+			local vLine = U.frame(face, 0, 0, 1, sz, "FFFFFF", 0)
+			vLine.Position = UDim2.fromScale(frac, 0)
+			vLine.Size = UDim2.new(0, 1, 1, 0)
+			vLine.BackgroundTransparency = 0.89
+			vLine.ZIndex = 3
+			local hLine = U.frame(face, 0, 0, sz, 1, "FFFFFF", 0)
+			hLine.Position = UDim2.fromScale(0, frac)
+			hLine.Size = UDim2.new(1, 0, 0, 1)
+			hLine.BackgroundTransparency = 0.89
+			hLine.ZIndex = 3
+		end
+	end
+
+	local iconSz = o.iconSize or math.floor(sz * 0.72)
+	local iconX = math.floor((sz - iconSz) / 2)
+	local iconY = math.floor((sz - iconSz) * 0.22)
+	local icon
+	if kind == "sparkles" then
+		-- Offset optical center of asymmetric bolt so it sits dead-center between status readout and caption
+		local sparkSz = iconSz - 6
+		icon = U.icon(face, kind, math.floor(sz * 0.45), math.floor(sz * 0.48), sparkSz, sparkSz, math.floor(sparkSz * 0.76), "FFFFFF")
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Rotation = -4
+	else
+		icon = U.icon(face, kind, iconX, iconY, iconSz, iconSz, math.floor(iconSz * 0.76), "FFFFFF")
+	end
+	icon.ZIndex = 4
+
+	-- Crisp large outlined title along the bottom edge so icons keep full room
+	if multiLine then
+		local split = string.split(labelText, "\n")
+		local line1 = U.label(b, split[1] or "", -6, sz - 40, sz + 12, 18, o.textSize or 14, "FFFFFF")
+		line1.Name = "Caption"
+		line1.TextWrapped = false
+		local c1 = line1:FindFirstChildOfClass("UITextSizeConstraint")
+		if c1 then c1.MinTextSize = 6 end
+		line1.Font = U.fonts.display
+		line1.ZIndex = 7
+		U.outline(line1, 2.5, "090E1A").Transparency = 0
+
+		local line2 = U.label(b, split[2] or "", -6, sz - 24, sz + 12, 22, (o.textSize or 14) + 2, "FFFFFF")
+		line2.Name = "Caption2"
+		line2.TextWrapped = false
+		local c2 = line2:FindFirstChildOfClass("UITextSizeConstraint")
+		if c2 then c2.MinTextSize = 6 end
+		line2.Font = U.fonts.display
+		line2.ZIndex = 7
+		U.outline(line2, 2.5, "090E1A").Transparency = 0
+	else
+		local lbl = U.label(b, labelText, -6, sz - 24, sz + 12, 25, o.textSize or 18, "FFFFFF")
+		lbl.Name = "Caption"
+		lbl.TextWrapped = false
+		local minCap = lbl:FindFirstChildOfClass("UITextSizeConstraint")
+		if minCap then
+			minCap.MinTextSize = o.minTextSize or 8
+		end
+		lbl.Font = U.fonts.display
+		lbl.ZIndex = 7
+		local capOutline = U.outline(lbl, 2.8, "090E1A")
+		capOutline.Transparency = 0
+	end
+
+	-- Punchy red "!" notification badge at top-right corner
+	local badge = U.frame(b, sz - 16, -6, 24, 24, "F43F5E", 999)
+	badge.Name = "Badge"
+	badge.ZIndex = 8
+	badge.Visible = false
+	U.stroke(badge, "090E1A", 2.2, 0)
+	local ex = U.label(badge, "!", 0, -1, 24, 24, 17, "FFFFFF")
+	ex.Font = U.fonts.display
+	ex.ZIndex = 9
+	local exOut = U.outline(ex, 1.8, "090E1A")
+	exOut.Transparency = 0
+
+	-- Optional top status / percent readout (e.g. "100%" on Rebirth)
+	local stLbl = U.label(b, "", -4, -7, sz + 8, 22, 16, "4ADE80")
+	stLbl.Name = "Status"
+	stLbl.TextWrapped = false
+	local stMin = stLbl:FindFirstChildOfClass("UITextSizeConstraint")
+	if stMin then
+		stMin.MinTextSize = 8
+	end
+	stLbl.Font = U.fonts.display
+	stLbl.ZIndex = 8
+	stLbl.Visible = false
+	local stOut = U.outline(stLbl, 2.6, "090E1A")
+	stOut.Transparency = 0
+
+	wireKeycap(b, face, stroke, lip, 1.07, fn, icon, shadow)
 	b.Parent = parent
 	return b
 end
@@ -1198,6 +1439,23 @@ backdrop.BorderSizePixel = 0
 backdrop.ZIndex = 0
 backdrop.Parent = modalGui
 
+local modalRoot = Instance.new("Frame")
+modalRoot.Name = "ModalRoot"
+modalRoot.BackgroundTransparency = 1
+modalRoot.Size = UDim2.fromScale(1, 1)
+modalRoot.ZIndex = 1
+modalRoot.Parent = modalGui
+
+local modalWrap = Instance.new("Frame")
+modalWrap.Name = "ModalWrap"
+modalWrap.AnchorPoint = Vector2.new(0.5, 0.5)
+modalWrap.Position = UDim2.fromScale(0.5, 0.5)
+modalWrap.Size = D(MODAL_W, MODAL_H)
+modalWrap.BackgroundTransparency = 1
+modalWrap.ZIndex = 1
+modalWrap.Parent = modalRoot
+local modalScale = Instance.new("UIScale", modalWrap)
+
 local panelShadow = Instance.new("Frame")
 panelShadow.Name = "SheetShadow"
 panelShadow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1207,9 +1465,8 @@ panelShadow.BackgroundColor3 = col("060C1E")
 panelShadow.BackgroundTransparency = 0.72
 panelShadow.BorderSizePixel = 0
 panelShadow.ZIndex = 1
-panelShadow.Parent = modalGui
+panelShadow.Parent = modalWrap
 U.round(panelShadow, 22)
-local panelShadowScale = Instance.new("UIScale", panelShadow)
 
 local panel = Instance.new("CanvasGroup")
 panel.Name = "AcademySheet"
@@ -1224,18 +1481,18 @@ panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
 panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
 panel.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
 panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
-panel.Parent = modalGui
+panel.Parent = modalWrap
 U.round(panel, 18)
-U.stroke(panel, U.ink, 2.5, 0)
-local panelScale = Instance.new("UIScale", panel)
+local panelStroke = U.stroke(panel, U.ink, 2.5, 0)
 local panelTween, scaleTween, shadowScaleTween, shadowFadeTween
 
 local ACCENT = {
 	Pets = "F59E0B",
+	Skins = U.pink,
 	Eggs = U.blue,
 	Rebirth = U.purple,
 	Rewards = U.green,
-	Honors = U.purple,
+	Honors = U.blue,
 	Settings = "5B6B88",
 	VIP = U.purple,
 	Training = U.blue,
@@ -1247,11 +1504,22 @@ local ACCENT = {
 	Reveal = U.purple,
 }
 
+local modalTweenSize = Vector2.zero
 function U.fit()
 	local v = modalGui.AbsoluteSize
-	local target = math.min(1.16, math.max(0.48, (v.X - 24) / MODAL_W), math.max(0.48, (v.Y - 24) / MODAL_H))
-	panelScale.Scale = target
-	panelShadowScale.Scale = target
+	if v.X <= 0 or v.Y <= 0 then
+		v = hudGui.AbsoluteSize
+	end
+	if v.X <= 0 or v.Y <= 0 then
+		local cam = workspace.CurrentCamera
+		v = if cam then cam.ViewportSize else Vector2.new(1280, 720)
+	end
+	modalTweenSize = v
+	local compact = U.isCompactTouch()
+	local maxW = if compact then 0.90 else 0.72
+	local maxH = if compact then 0.84 else 0.76
+	local target = math.clamp(math.min((v.X * maxW) / MODAL_W, (v.Y * maxH) / MODAL_H), 0.28, 2.4)
+	modalScale.Scale = target
 	return target
 end
 
@@ -1276,6 +1544,7 @@ function U.close()
 		shadowFadeTween = nil
 	end
 	modalGui.Enabled = false
+	backdrop.BackgroundTransparency = 0.45
 	U.mode = nil
 	for _, o in panel:GetChildren() do
 		if o:IsA("GuiObject") then
@@ -1297,6 +1566,11 @@ function U.open(name, title, exit, opts)
 	modalGui.Enabled = true
 	local targetScale = U.fit()
 	local o = opts or {}
+
+	backdrop.BackgroundTransparency = 0.45
+	panel.BackgroundTransparency = 0
+	panelStroke.Transparency = 0
+	panelShadow.Visible = true
 
 	U.applyWindowArt(panel, o.windowBg or name, 0, 56, MODAL_W, MODAL_H - 56, 0, Enum.ScaleType.Stretch)
 
@@ -1403,32 +1677,58 @@ function U.open(name, title, exit, opts)
 
 	if not isReduced() then
 		panel.GroupTransparency = 1
-		panelScale.Scale = targetScale * 0.94
+		panel.Position = UDim2.new(0.5, 0, 0.5, 18)
 		panelShadow.BackgroundTransparency = 1
-		panelShadowScale.Scale = targetScale * 0.94
+		panelShadow.Position = UDim2.new(0.5, 0, 0.5, 24)
 		panelTween = U.tween(panel, 0.14, { GroupTransparency = 0 })
-		scaleTween = U.tween(panelScale, 0.18, { Scale = targetScale }, Enum.EasingStyle.Back)
+		scaleTween = U.tween(panel, 0.18, { Position = UDim2.fromScale(0.5, 0.5) }, Enum.EasingStyle.Back)
 		shadowFadeTween = U.tween(panelShadow, 0.16, { BackgroundTransparency = 0.72 })
-		shadowScaleTween = U.tween(panelShadowScale, 0.18, { Scale = targetScale }, Enum.EasingStyle.Back)
+		shadowScaleTween = U.tween(panelShadow, 0.18, { Position = UDim2.new(0.5, 0, 0.5, 6) }, Enum.EasingStyle.Back)
+		task.defer(function()
+			if modalGui.Enabled and U.mode == name then
+				local live = modalGui.AbsoluteSize
+				if live.X > 0 and live.Y > 0 and live ~= modalTweenSize then
+					U.fit()
+				end
+			end
+		end)
 	else
 		panel.GroupTransparency = 0
-		panelScale.Scale = targetScale
+		panel.Position = UDim2.fromScale(0.5, 0.5)
 		panelShadow.BackgroundTransparency = 0.72
-		panelShadowScale.Scale = targetScale
+		panelShadow.Position = UDim2.new(0.5, 0, 0.5, 6)
 	end
 	return panel
 end
 
+local overlayRoot = Instance.new("Frame")
+overlayRoot.Name = "OverlayRoot"
+overlayRoot.BackgroundTransparency = 1
+overlayRoot.Size = UDim2.fromScale(1, 1)
+overlayRoot.ZIndex = 20
+overlayRoot.Parent = overlayGui
+
+local function overlayScaleFactor()
+	return U.screenScale(overlayGui, 0.40, 2.2)
+end
+
 function U.toast(t, c)
 	local accent = c or U.blue
-	local f = U.pill(overlayGui, 0, 0, 360, 42, U.cardBg, accent)
+	local pin = Instance.new("Frame")
+	pin.BackgroundTransparency = 1
+	pin.Size = D(0, 0)
+	pin.Position = UDim2.fromScale(0.5, 0.11)
+	pin.ZIndex = 30
+	pin.Parent = overlayRoot
+	local f = U.pill(pin, 0, 0, 360, 42, U.cardBg, accent)
 	f.AnchorPoint = Vector2.new(0.5, 0)
-	f.Position = UDim2.fromScale(0.5, 0.11)
+	f.Position = D(0, 0)
 	f.ZIndex = 30
+	Instance.new("UIScale", f).Scale = overlayScaleFactor()
 	if U.last and U.last.Parent then
 		U.last:Destroy()
 	end
-	U.last = f
+	U.last = pin
 	local sh = U.dropShadow(f, f, 999, 3, 2, 0.85)
 	sh.AnchorPoint = Vector2.new(0, 0)
 	sh.Position = D(-1, 3)
@@ -1440,14 +1740,11 @@ function U.toast(t, c)
 	lbl.Font = U.fonts.display
 	lbl.ZIndex = 31
 	if not isReduced() then
-		local s = Instance.new("UIScale", f)
-		s.Scale = 0.82
-		U.tween(s, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
-		U.tween(f, 0.2, { Position = UDim2.fromScale(0.5, 0.08) }, Enum.EasingStyle.Back)
+		U.tween(pin, 0.2, { Position = UDim2.fromScale(0.5, 0.08) }, Enum.EasingStyle.Back)
 	else
-		f.Position = UDim2.fromScale(0.5, 0.08)
+		pin.Position = UDim2.fromScale(0.5, 0.08)
 	end
-	Debris:AddItem(f, 2.3)
+	Debris:AddItem(pin, 2.3)
 end
 
 local pool = {}
@@ -1456,10 +1753,18 @@ function U.float(t, c)
 		pool[1]:Destroy()
 		table.remove(pool, 1)
 	end
-	local l = table.remove(pool) or U.label(overlayGui, "", 0, 0, 210, 40, 28)
-	l.Font = U.fonts.display
-	l.ZIndex = 25
-	U.outline(l, 2.2)
+	local l = table.remove(pool)
+	if not l then
+		l = U.label(overlayRoot, "", 0, 0, 210, 40, 28)
+		l.Font = U.fonts.display
+		l.ZIndex = 25
+		U.outline(l, 2.2)
+		Instance.new("UIScale", l)
+	end
+	local ls = l:FindFirstChildOfClass("UIScale")
+	if ls then
+		ls.Scale = overlayScaleFactor()
+	end
 	l.Text = t
 	l.TextColor3 = col(c)
 	l.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1467,13 +1772,6 @@ function U.float(t, c)
 	l.Position = UDim2.fromScale(x, 0.57)
 	l.TextTransparency = 0
 	l.Visible = true
-	local s = l:FindFirstChildOfClass("UIScale") or Instance.new("UIScale", l)
-	if not isReduced() then
-		s.Scale = 1.28
-		U.tween(s, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
-	else
-		s.Scale = 1
-	end
 	U.tween(l, 0.56, { Position = UDim2.fromScale(x + (math.random(-5, 5) / 100), 0.32), TextTransparency = 0.1 })
 	task.delay(0.6, function()
 		if l.Parent then
@@ -1487,9 +1785,12 @@ function U.burst(n)
 	if isReduced() then
 		return
 	end
+	local s = overlayScaleFactor()
+	local bw = math.max(4, math.round(8 * s))
+	local bh = math.max(6, math.round(11 * s))
 	local palette = { "FFC72C", "14CB7C", "2575FC", "EC4899" }
 	for i = 1, math.min(n, 22) do
-		local o = U.frame(overlayGui, 0, 0, 8, 11, palette[i % 4 + 1], 4)
+		local o = U.frame(overlayRoot, 0, 0, bw, bh, palette[i % 4 + 1], math.max(2, math.round(4 * s)))
 		o.ZIndex = 24
 		o.Position = UDim2.fromScale(0.5, 0.45)
 		U.tween(
@@ -1507,14 +1808,58 @@ end
 
 local Motion = require(script.Parent.Parent.Effects.Motion)
 function U.viewport(parent, m, x, y, w, h, accentHex)
+	local accent = accentHex or U.borderSubtle
+	local hasRarity = accentHex ~= nil and accentHex ~= U.borderSubtle
+	local tintTop = if hasRarity then Color3.new(1, 1, 1):Lerp(col(accent), 0.11):ToHex() else "FFFFFF"
+	local tintBot = if hasRarity then col("D6E3FA"):Lerp(col(accent), 0.28):ToHex() else "D6E3FA"
 	local stage = U.card(parent, x, y, w, h, {
-		bg = "E7EFFD",
-		stroke = accentHex or U.borderSubtle,
+		bg = if hasRarity then tintBot else "E7EFFD",
+		stroke = accent,
 		strokeWidth = 2,
 		radius = 16,
-		gradTop = "FFFFFF",
-		gradBot = "D6E3FA",
+		gradTop = tintTop,
+		gradBot = tintBot,
 	})
+	stage.ClipsDescendants = true
+
+	if hasRarity then
+		local halo = U.frame(stage, 0, 0, 0, 0, accent, 999)
+		halo.Name = "RarityHalo"
+		halo.AnchorPoint = Vector2.new(0.5, 0.5)
+		halo.Position = UDim2.fromScale(0.5, 0.54)
+		halo.Size = UDim2.fromScale(0.84, 0.84)
+		halo.BackgroundTransparency = 0.72
+		halo.ZIndex = 0
+		local core = U.frame(stage, 0, 0, 0, 0, "FFFFFF", 999)
+		core.Name = "RarityCore"
+		core.AnchorPoint = Vector2.new(0.5, 0.5)
+		core.Position = UDim2.fromScale(0.5, 0.54)
+		core.Size = UDim2.fromScale(0.52, 0.52)
+		core.BackgroundTransparency = 0.62
+		core.ZIndex = 0
+		for _, gs in { { 0.62, 0.14, 0.93 }, { 0.50, 0.11, 0.87 }, { 0.36, 0.08, 0.81 } } do
+			local floorSh = U.frame(stage, 0, 0, 0, 0, "090E1A", 999)
+			floorSh.Name = "GroundShadow"
+			floorSh.AnchorPoint = Vector2.new(0.5, 0.5)
+			floorSh.Position = UDim2.fromScale(0.5, 0.81)
+			floorSh.Size = UDim2.fromScale(gs[1], gs[2])
+			floorSh.BackgroundTransparency = gs[3]
+			floorSh.ZIndex = 1
+		end
+		if not isReduced() and (accent == U.purple or accent == U.gold or accent == "F59E0B" or accent == "FF9238" or accent == "A496FF") then
+			local hScale = Instance.new("UIScale", halo)
+			local tw = TweenService:Create(
+				hScale,
+				TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+				{ Scale = 1.09 }
+			)
+			tw:Play()
+			stage.Destroying:Once(function()
+				tw:Cancel()
+			end)
+		end
+	end
+
 	local v = Instance.new("ViewportFrame")
 	v.Size = UDim2.fromScale(1, 1)
 	v.BackgroundTransparency = 1

@@ -129,10 +129,10 @@ return function(U, A, C)
 		end
 		local tone = lighting:WaitForChild("CampusTone")
 		local sky = lighting:FindFirstChildOfClass("Atmosphere")
-		local oldIndex, phase = nil, 0
-		while task.wait(.05) do
+		local oldIndex, phase, emitAcc = nil, 0, 0
+		game:GetService("RunService").RenderStepped:Connect(function(dt)
 			local camera = workspace.CurrentCamera
-			if not camera then continue end
+			if not camera then return end
 			local pos = camera.CFrame.Position
 			local char = game.Players.LocalPlayer.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -141,7 +141,7 @@ return function(U, A, C)
 			local travel = if U.inCinema or not root then 0 else -root.Position.Z
 			local goal=0
 			for j=1,4 do goal+=clamp((travel-96*j-20)/40) end
-			phase+=(goal-phase)*.14
+			phase+=(goal-phase)*(1-math.exp(-3*math.min(dt,.1)))
 			local k=math.min(4,1+math.floor(phase))
 			local a=phase-k+1
 			local function grade(list) return rgb(list[k]):Lerp(rgb(list[k+1]),a) end
@@ -153,8 +153,12 @@ return function(U, A, C)
 				sky.Color=grade({"B9E4FF","FFDBB2","BCF5F4","A9DBFF","CFB8FA"})
 				sky.Haze=.65+phase*.09
 			end
-			for part, emitter in emitters do
-				emitter.Enabled = not quiet and (pos-part.Position).Magnitude<65
+			emitAcc += dt
+			if emitAcc >= .1 then
+				emitAcc = 0
+				for part, emitter in emitters do
+					emitter.Enabled = not quiet and (pos-part.Position).Magnitude<65
+				end
 			end
 			for i, row in eggs do
 				if (pos-row[1]).Magnitude>86 then continue end
@@ -174,7 +178,7 @@ return function(U, A, C)
 			for _, item in arrows do
 				item[1].Transparency = if not on then 1 elseif quiet then .33 else .41+.34*math.cos(t*7-item[3]*1.2)
 			end
-		end
+		end)
 	end)
 	return X
 end

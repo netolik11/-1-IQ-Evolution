@@ -106,9 +106,49 @@ local function check(world)
 	assert(world:FindFirstChildOfClass("SpawnLocation"))
 	assert((world.SpawnLocation.CFrame.Position - rb.Vector3.new(0, 0.18, 4)).Magnitude < 0.01)
 	local center = world.SpawnLocation.CFrame.Position
-	assert(world["Compass court"].Seal)
+		assert(world["Compass court"].Seal)
 	assert((world["Compass court"].Seal.CFrame.Position - center).Magnitude < 0.11)
+	local bounds = assert(world:FindFirstChild("MapBounds"), "MapBounds missing")
+	local wallCount = 0
+	for _, wall in bounds:GetChildren() do
+		assert(wall:IsA("BasePart") and wall.Anchored and wall.CanCollide and not wall.CanQuery and wall.Transparency >= 0.99, wall.Name)
+		wallCount += 1
+	end
+	assert(wallCount == 10, "Unexpected MapBounds wall count: " .. wallCount)
 	print("Campus descendants", #world:GetDescendants())
+end
+local oldBounds = map:FindFirstChild("MapBounds")
+if oldBounds then oldBounds:Destroy() end
+local boundsFolder = rb.Instance.new("Folder")
+boundsFolder.Name = "MapBounds"
+boundsFolder.Parent = map
+local boundBoxes = {
+	{ "PlazaWest", -102, -98, -20, 140, -48, 58 },
+	{ "PlazaEast", 98, 102, -20, 140, -48, 58 },
+	{ "PlazaSouth", -102, 102, -20, 140, 54, 58 },
+	{ "PlazaNorthW", -102, -26, -20, 140, -48, -44 },
+	{ "PlazaNorthE", 26, 102, -20, 140, -48, -44 },
+	{ "RunwayWest", -30, -26, -20, 140, C.schoolZ - 6, -44 },
+	{ "RunwayEast", 26, 30, -20, 140, C.schoolZ - 6, -44 },
+	{ "SchoolNorth", -30, 30, -20, 140, C.schoolZ - 6, C.schoolZ + 0.5 },
+	{ "PlazaRoof", -102, 102, 56, 62, -48, 58 },
+	{ "RunwayRoof", -30, 30, 56, 62, C.schoolZ - 6, -44 },
+}
+for _, box in boundBoxes do
+	local name, x1, x2, y1, y2, z1, z2 = unpack(box)
+	local p = rb.Instance.new("Part")
+	p.Name = name
+	p.Size = rb.Vector3.new(x2 - x1, y2 - y1, z2 - z1)
+	p.CFrame = rb.CFrame.new((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5)
+	p.Anchored = true
+	p.CanCollide = true
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.TopSurface = rb.Enum.SurfaceType.Smooth
+	p.BottomSurface = rb.Enum.SurfaceType.Smooth
+	p.Parent = boundsFolder
 end
 check(map)
 local district = map["Sky Academy"]
@@ -131,9 +171,56 @@ for _,piece in district["Space Academy"]:GetChildren() do
 		assert(C.flightHeight(t,2)>p.Y+piece.Size.Y/2+3, piece.Name)
 	end
 end
+local function isBushPart(part)
+	local n = part.Name:lower()
+	if n == "hedge" or n == "topiary" or n == "flowers" or n == "blossom" or n == "stem" then
+		return true
+	end
+	if n:find("bush", 1, true) or n:find("shrub", 1, true) then
+		return true
+	end
+	return part.Parent ~= nil and part.Parent.Name == "Gardens"
+end
+
+local function isGameplayNonSolid(part, rootMap)
+	if part.Transparency >= 0.95 then
+		return true
+	end
+	local cur = part
+	while cur and cur ~= rootMap do
+		local cn = cur.Name
+		if cn:match("^Board%d+$") or cn:match("^Target%d+$") or cn:match("^TrainingMat%d+$") or cn:match("^Zone%d+$") or cn:match("^Symbol%d+$") or cn:match("^Gate%d+$") or cn:match("^Cash%d+$") or cn:match("^VIPCash%d+$") or cn:match("^SideWall") or cn == "VIP trim" then
+			return true
+		end
+		if cn == "Seal" or cn == "Rose" or cn == "Paver" then
+			return true
+		end
+		if cn == "Space Academy" then
+			local pos = part.CFrame.Position
+			if math.abs(pos.X) < 5 and pos.Y > 1 then
+				return true
+			end
+		end
+		cur = cur.Parent
+	end
+	return part.Parent == rootMap and part.Name == "SpawnLocation"
+end
+
+for _, part in map:GetDescendants() do
+	if part:IsA("BasePart") then
+		if isBushPart(part) then
+			part.CanCollide = false
+		elseif not isGameplayNonSolid(part, map) then
+			part.CanCollide = true
+		end
+	end
+end
+
 for _, part in district:GetDescendants() do
 	if part:IsA("BasePart") then
-		assert(not part.CanCollide or part.Name == "Garden wall", part.Name)
+		if isBushPart(part) then
+			assert(not part.CanCollide, "Bush should stay non-collidable: " .. part.Name)
+		end
 	end
 end
 for _, l in map:GetDescendants() do

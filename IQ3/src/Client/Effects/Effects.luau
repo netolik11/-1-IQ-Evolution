@@ -52,14 +52,8 @@ local function refresh(p, c)
 	end
 	return row
 end
-local ticked = 0
-game:GetService("RunService").Heartbeat:Connect(function(dt)
-	ticked += dt
-	if ticked < 1/40 then
-		return
-	end
-	local blend = 1 - math.exp(-9*ticked)
-	ticked = 0
+game:GetService("RunService").RenderStepped:Connect(function(dt)
+	local blend = 1 - math.exp(-9 * math.min(dt, 0.1))
 	local quiet = campus.reduced()
 	local t = os.clock()
 	for _, p in players:GetPlayers() do
@@ -106,20 +100,21 @@ task.spawn(function()
 	for i = 1, 6 do
 		symbols[i] = map:WaitForChild("Symbol" .. i):WaitForChild("BillboardGui")
 	end
-	while task.wait(0.07) do
+	game:GetService("RunService").RenderStepped:Connect(function()
 		if campus.reduced() or U.inCinema or not workspace.CurrentCamera then
-			continue
+			return
 		end
 		local t = os.clock()
+		local camPos = workspace.CurrentCamera.CFrame.Position
 		for i, v in props do
-			if (workspace.CurrentCamera.CFrame.Position - v[2].Position).Magnitude < 56 then
+			if (camPos - v[2].Position).Magnitude < 56 then
 				v[1]:PivotTo(v[2] * F(0, 0.24 * math.sin(2 * t + i), 0) * R(0, math.sin(t + i) * 0.19, 0))
 			end
 		end
 		for i, g in symbols do
 			g.StudsOffsetWorldSpace = V(0, 9 + math.sin(t * 1.7 + i), 0)
 		end
-	end
+	end)
 end)
 function X.spark(p, event)
 	if cache[p] and event=="Victory" then cache[p].cheer=os.clock()+.88 end

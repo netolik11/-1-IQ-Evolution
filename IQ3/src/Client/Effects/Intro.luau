@@ -24,12 +24,25 @@ return function(done)
 	end
 	local room = A.model(workspace, "MyClass")
 	U.inCinema = true
+	local barsGui = Instance.new("ScreenGui")
+	barsGui.Name = "SkyAcademyBars"
+	barsGui.DisplayOrder = 29
+	barsGui.ResetOnSpawn = false
+	barsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	barsGui.ScreenInsets = Enum.ScreenInsets.None
+	barsGui.Parent = U.gui.Parent
+	for _, y in { 0, 0.935 } do
+		local bar = U.frame(barsGui, 0, 0, 0, 0, "081427", 0)
+		bar.Size = UDim2.fromScale(1, 0.065)
+		bar.Position = UDim2.fromScale(0, y)
+	end
+
 	local cinema = Instance.new("ScreenGui")
 	cinema.Name = "SkyAcademyCinema"
 	cinema.DisplayOrder = 30
 	cinema.ResetOnSpawn = false
 	cinema.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	cinema.ScreenInsets = Enum.ScreenInsets.None
+	cinema.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	cinema.Parent = U.gui.Parent
 	local layer = U.frame(cinema, 0, 0, 0, 0)
 	layer.BackgroundTransparency = 1
@@ -48,11 +61,6 @@ return function(done)
 	focus.NearIntensity = 0.13
 	focus.FocusDistance = 13
 	focus.Parent = cam
-	for _, y in {0, 0.935} do
-		local bar = U.frame(layer, 0, 0, 0, 0, "081427", 0)
-		bar.Size = UDim2.fromScale(1, 0.065)
-		bar.Position = UDim2.fromScale(0, y)
-	end
 	local live = true
 	local hide = {}
 	local old, oldType, oldSubject = cam.FieldOfView, cam.CameraType, cam.CameraSubject
@@ -81,6 +89,7 @@ return function(done)
 		focus:Destroy()
 		grade:Destroy()
 		room:Destroy()
+		barsGui:Destroy()
 		cinema:Destroy()
 		cam.FieldOfView = old
 		cam.CameraType = oldType
@@ -94,15 +103,38 @@ return function(done)
 	end
 	removed = P.CharacterRemoving:Connect(stop)
 	died = char.Humanoid.Died:Connect(stop)
-	local skip = U.button(layer, "Skip  ›", 0, 0, 104, 45, U.blue, stop)
-	skip.ZIndex = 10
-	skip.Position = UDim2.new(1, -130, 0, 16)
+	local skipPin = Instance.new("Frame")
+	skipPin.Name = "SkipPin"
+	skipPin.BackgroundTransparency = 1
+	skipPin.Size = UDim2.fromOffset(0, 0)
+	skipPin.Position = UDim2.fromScale(0.985, 0.022)
+	skipPin.ZIndex = 26
+	skipPin.Parent = layer
+	local skip = U.button(skipPin, "Skip  ›", 0, 0, 128, 58, U.blue, stop, {
+		font = U.fonts.display,
+		textSize = 22,
+		radius = 14,
+	})
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Position = UDim2.fromOffset(0, 0)
+	skip.ZIndex = 26
+	local skipScale = Instance.new("UIScale", skip)
 	U.focus(skip)
+	local function layoutSkip()
+		local s = U.screenScale(cinema, 0.30, 2.4)
+		if U.isCompactTouch() then
+			s = math.max(s, 42 / 58)
+		end
+		skipScale.Scale = s
+	end
+	cinema:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutSkip)
+	layoutSkip()
+	task.defer(layoutSkip)
 	local subtitle = U.frame(layer, 0, 0, 0, 0, "081427", 12)
 	subtitle.BackgroundTransparency = 0.16
 	subtitle.Size = UDim2.fromScale(0.68, 0.085)
 	subtitle.Position = UDim2.fromScale(0.16, 0.825)
-	local caption = U.label(subtitle, "SKY ACADEMY    /    FINAL EXAM    /    15:00", 0, 0, 100, 60, 25)
+	local caption = U.label(subtitle, "SKY ACADEMY    /    FINAL EXAM    /    15:00", 0, 0, 100, 60, 48)
 	caption:GetPropertyChangedSignal("Text"):Connect(function()
 		subtitle.Visible = caption.Text ~= ""
 	end)

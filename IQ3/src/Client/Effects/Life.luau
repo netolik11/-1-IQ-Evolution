@@ -93,11 +93,7 @@ return function(map,A,U,campus)
 		for _,p in row.parts do release(p) end
 		rows[char]=nil
 	end
-	local clock=0
-	game:GetService("RunService").Heartbeat:Connect(function(dt)
-		clock+=dt
-		if clock<1/30 then return end
-		clock=0
+	game:GetService("RunService").RenderStepped:Connect(function()
 		local t=os.clock()
 		local quiet=campus.reduced() or U.inCinema
 		local cam=workspace.CurrentCamera

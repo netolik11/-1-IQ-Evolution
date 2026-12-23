@@ -48,7 +48,7 @@ assert(cut<19,"corner cut")
 local studs,lights=0,0
 for _,p in map["Campus workshops"]:GetDescendants() do
 	if p:IsA("BasePart") then
-		assert(p.Anchored and not p.CanCollide and not p.CanTouch and not p.CanQuery,p.Name)
+		assert(p.Anchored and not p.CanTouch and not p.CanQuery,p.Name)
 		if p.TopSurface==rb.Enum.SurfaceType.Studs then studs+=1 end
 	elseif p:IsA("PointLight") then lights+=1 end
 end

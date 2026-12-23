@@ -162,10 +162,10 @@ function C.onPad(d, x, y, z, grounded, vip)
 	return math.abs(x - px) <= 5.5 and math.abs(z - pz) <= 4.5 and y >= 1 and y <= 7
 end
 function C.allowed(index, x, y, z)
-	if z > -46 then
-		return true
+	if z > -44 then
+		return math.abs(x) <= 98.5 and z <= 54.5 and y >= -3 and y <= 60
 	end
-	if math.abs(x) > 26 or y > 22 or y < -3 or z < C.schoolZ - 1 then
+	if math.abs(x) > 26 or y > 26 or y < -3 or z < C.schoolZ - 1 then
 		return false
 	end
 	return index > #C.boards or z >= C.boardZ(index) - 0.25
