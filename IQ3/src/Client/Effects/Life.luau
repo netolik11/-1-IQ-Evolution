@@ -4,13 +4,6 @@ local tau=math.pi*2
 local rgb=Color3.fromHex
 local tint={"FFA041","F7C957","52DAAF","61BFFF","CF91FF"}
 local mathText={"+","π","×","√","Σ","÷","∞"}
-local styles={
-	[2]={"Apple","D94139","↓"},[3]={"Satellite","66D7EC","✧"},[4]={"Finch","FFB541","♪"},
-	[5]={"Sample","34CFA6","Ra"},[6]={"Spark","7BEFF7","ϟ"},[7]={"Tape","FF8BC2","01"},
-	[8]={"Leaf","80D342","Aa"},[9]={"Element","E77648","Fe"},[10]={"Flux","9E8CF4","±"},
-	[11]={"Gear","FFC351","⚙"},[12]={"Planet","FFA468","☉"},[13]={"Helix","F785BC","DNA"},
-	[14]={"Singularity","49376D","◉"},[15]={"Relativity","FFE699","E=mc²"},
-}
 return function(map,A,U,campus)
 	local fx=A.model(workspace,"Campus life")
 	local pool,active={},{}
@@ -74,17 +67,12 @@ return function(map,A,U,campus)
 		elseif p.Name=="Coach" then observe(animated,p,step)
 		elseif p.Name:match("^Drift") then observe(animated,p,function(cf,t) return cf*F(8*math.sin(.12*t),0,0) end) end
 	end
-	for _,p in map:WaitForChild("Campus workshops"):WaitForChild("Compass walk"):GetChildren() do
-		if p.Name=="Pennant" then observe(animated,p,function(cf,t) return cf*F(0,3.2,0)*R(.036*math.sin(2*t),0,0)*F(0,-3.2,0) end) end
-	end
-	for i,x in {-34,-53,31} do
-		local pupil=A.copy("Look1",fx)
-		pupil.Name="Student"
-		pupil:PivotTo(F(x,3,31)*R(0,i*.66,0))
-		for _,p in pupil:GetChildren() do
-			if p.Name=="Torso" or p.Name=="Sleeve" then p.Color=rgb(tint[i]) end
+	for _,p in map:WaitForChild("PetWorks"):GetChildren() do
+		if p.Name=="Scanner" then
+			observe(animated,p,function(cf,t) return cf*F(0,1.31*math.sin(t*1.5),0) end)
+		elseif p:IsA("Model") and p.Name:match("^Pet") then
+			observe(animated,p,function(cf,t) return cf*F(0,.12*math.sin(t*2),0)*R(0,.21*math.sin(t),0) end)
 		end
-		observe(animated,pupil,function(cf,t) return cf*F(0,.06*math.sin(3*t),0)*R(0,.25*math.sin(t),.023*math.sin(2*t)) end)
 	end
 	local rows={}
 	local function clear(char)
@@ -154,51 +142,6 @@ return function(map,A,U,campus)
 				clear(char)
 				row={id=id,level=level,show=show,parts={},player=player}
 				rows[char]=row
-				if show then
-					local set=styles[id]
-					if set then
-						for j=1,3 do
-							local p=take(root.CFrame,V(.24,.24,.24),set[2],if j==1 then set[3] else nil)
-							if id==2 or id==12 or id==14 or id==3 then p.Shape=Enum.PartType.Ball end
-							if id==4 and j~=2 then p.Shape=Enum.PartType.Wedge p.Size=V(.38,.11,.41) end
-							if id==5 then p.Size=V(.18,.43,.19) end
-							if id==8 then p.Shape=Enum.PartType.Wedge p.Size=V(.16,.41,.22) end
-							if id==7 or id==9 then p.Size=V(.47,.31,.06) end
-							if id==10 and j==3 then p.Color=rgb("FF6860") end
-							if id==11 then p.Size=V(.25,.36,.1) end
-							if id==13 then p.Size=V(.53,.09,.14) end
-							if id==14 and j>1 then p.Color=rgb("FFB25C") p.Size=V(.46,.08,.12) end
-							if id==6 or id==13 then p.Material=Enum.Material.Neon else p.Material=Enum.Material.SmoothPlastic end
-							table.insert(row.parts,p)
-						end
-					end
-					if level>=10 then
-						for j=1,level-7 do
-							local p=take(root.CFrame,V(.18,.41,.18),if level>=14 then "FFD452" else "71DDFF")
-							p.Material=Enum.Material.Neon
-							table.insert(row.parts,p)
-						end
-					end
-				end
-			end
-			for j,p in row.parts do
-				local u=t+player.UserId%17
-				local a=u*1.68+j*tau/3
-				local cf
-				if j>(if id>1 then 3 else 0) then
-					local b=t+j*tau/(level-7)
-					cf=F(2.37*math.cos(b),if level==15 then 1.2+math.sin(2*b) else -.8+.28*math.sin(b*2),1.62*math.sin(b))*R(0,b,b)
-				elseif id==2 then cf=F(1.8+.3*j,2.5-3*((u*.57+j/3)%1)^2,.6)
-				elseif id==4 then cf=F(2.4+(j-2)*.22,1.21+.18*math.sin(u*4)+math.abs(j-2)*.22*math.sin(u*11),.32)
-				elseif id==5 or id==8 then cf=F(1.66+.22*j,.21+1.66*((u*.54+j/3)%1),.73)*R(0,0,a)
-				elseif id==6 then cf=F(j-2,2+.11*math.sin(9*u+j),.95)*R(0,0,.28*math.sin(j+9*u)) p.Size=V(.82,.06,.08)
-				elseif id==7 or id==9 then cf=F(1.94,.55+j*.46,.41+.21*math.sin(a))*R(0,.22,0)
-				elseif id==10 then cf=F(2.1+.47*math.sin(a),.9+.79*math.cos(a),.43)*R(0,0,-a)
-				elseif id==11 then cf=F(2.31+.44*math.cos(a),.8+.44*math.sin(a),.36)*R(0,0,a)
-				elseif id==13 then cf=F(2.4+.42*math.sin(a),.2+j*.5,.52+.41*math.cos(a))
-				elseif id==14 and j==1 then cf=F(2.46,1,.41) p.Size=V(.63,.63,.63)
-				else cf=F(2.46+.68*math.cos(a),1+(if id==15 then .6 else .39)*math.sin(a),.41+.42*math.sin(a*2))*R(0,a,a) end
-				p.CFrame=root.CFrame*cf
 			end
 		end
 	end)

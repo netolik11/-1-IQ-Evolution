@@ -10,6 +10,7 @@ local Motion = require(script.Parent.Motion)
 local cache = {}
 local map = workspace:WaitForChild("Map")
 require(script.Parent.Bounds).bind(me,map,C,U)
+require(script.Parent.Faces).bind(players,A,U)
 local life=require(script.Parent.Life)(map,A,U,campus)
 require(script.Parent.WorldEvents).bind(map,U,A,campus)
 local function clear(p)
@@ -91,11 +92,6 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
 end)
 local X = {}
 task.spawn(function()
-	local props = {}
-	for i = 1, 8 do
-		local m = map:WaitForChild("Target" .. i)
-		props[i] = { m, m:GetPivot() }
-	end
 	local symbols = {}
 	for i = 1, 6 do
 		symbols[i] = map:WaitForChild("Symbol" .. i):WaitForChild("BillboardGui")
@@ -105,12 +101,6 @@ task.spawn(function()
 			return
 		end
 		local t = os.clock()
-		local camPos = workspace.CurrentCamera.CFrame.Position
-		for i, v in props do
-			if (camPos - v[2].Position).Magnitude < 56 then
-				v[1]:PivotTo(v[2] * F(0, 0.24 * math.sin(2 * t + i), 0) * R(0, math.sin(t + i) * 0.19, 0))
-			end
-		end
 		for i, g in symbols do
 			g.StudsOffsetWorldSpace = V(0, 9 + math.sin(t * 1.7 + i), 0)
 		end
@@ -140,14 +130,7 @@ function X.spark(p, event)
 		o.Transparency = 0.42
 		U.tween(o, 1, { Size = V(23, .05, 23), Transparency = 1 })
 		game.Debris:AddItem(o, 1)
-		for i = 1, 4 do
-			local m = A.model(workspace, "Pages")
-			A.book(m, r.CFrame * R(0, i * 1.57, 0) * F(0, 1, 5))
-			for _, v in m:GetChildren() do
-				U.tween(v, 1, { Position = v.Position + V(0, 9, 0), Transparency = 1 })
-			end
-			game.Debris:AddItem(m, 1)
-		end
+
 	end
 end
 function X.study(zone, n)
@@ -156,10 +139,25 @@ function X.study(zone, n)
 		return
 	end
 	local avatar = me.Character
-	local book = avatar and avatar:FindFirstChild("StudyBook")
+	local root=avatar and avatar:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local at=root.Position
+	zone=C.zone(at.X,at.Y,at.Z)
+	if not zone then return end
+	local book=avatar:FindFirstChild("StudyBook")
+	if book and book:GetAttribute("Instrument")~=avatar:GetAttribute("Instrument") then
+		book:Destroy()
+	end
+	A.equipBook(avatar)
+	book=avatar:FindFirstChild("StudyBook")
 	if not book or not book.PrimaryPart then
 		return
 	end
+	local stamp=os.clock()
+	book:SetAttribute("ReadAt",stamp)
+	task.delay(1.2,function()
+		if book.Parent and book:GetAttribute("ReadAt")==stamp then book:Destroy() end
+	end)
 	local pos = book.PrimaryPart.Position
 	local motor = book.PrimaryPart:FindFirstChild("ReadGrip")
 	if motor and not motor:GetAttribute("Flip") then

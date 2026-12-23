@@ -212,7 +212,7 @@ attachHudTap(iqCard, function()
 	end
 	local nextSk = C.nextSkin(d)
 	if nextSk <= #C.skins and d.wins >= C.skins[nextSk][2] then
-		U.toast("Uniform ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
+		U.toast("Accessory ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
 		return
 	end
 	menu("Pets")
@@ -445,7 +445,7 @@ local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 beam.Attachment0 = a0
 beam.Attachment1 = a1
 
-local portalInside = false
+
 local lastWins, lastReb, lastDistrict, notifiedSkin
 local DISTRICTS = {
 	{ "Yard", "2575FC" },
@@ -464,14 +464,6 @@ local function refresh()
 		return
 	end
 	local pos = r.Position
-	local portal = map:FindFirstChild("Rebirth")
-	if portal and not starting and not stop then
-		local inside = (pos - portal.Position).Magnitude <= 4.5
-		if inside and not portalInside and not U.mode and not b then
-			menu("Rebirth")
-		end
-		portalInside = inside
-	end
 	zone = C.zone(pos.X, pos.Y, pos.Z)
 	near = C.near(d.index, pos.X, pos.Y, pos.Z)
 	if not starting and not stop and not b and not U.mode then
@@ -484,7 +476,7 @@ local function refresh()
 	if skinReady and notifiedSkin ~= nextSk then
 		if not starting and not stop and not U.mode and d.step > 6 then
 			notifiedSkin = nextSk
-			U.toast("Uniform ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
+			U.toast("Accessory ready at stand: " .. C.skins[nextSk][1] .. "!", U.pink)
 		end
 	elseif not skinReady then
 		notifiedSkin = nil
@@ -500,8 +492,6 @@ local function refresh()
 		target = map:FindFirstChild("Board1")
 	elseif d.step == 6 then
 		target = map:FindFirstChild("Look2")
-	elseif C.needs[d.r + 1] ~= nil and d.iq >= C.needs[d.r + 1] then
-		target = map:FindFirstChild("Rebirth")
 	elseif skinReady then
 		target = map:FindFirstChild("Look" .. nextSk) or map:FindFirstChild("Wardrobe")
 	end
@@ -517,7 +507,7 @@ local function refresh()
 		end
 	end
 
-	if starting or stop or U.mode then
+	if starting or stop or U.mode or pos.X>1900 then
 		target = nil
 	end
 	guided.Adornee = target
@@ -977,7 +967,7 @@ local function station(anchorName, name, selection, title, range)
 	end)
 end
 
-for _, name in { "Pets", "Rewards", "Rebirth" } do
+for _, name in { "Pets", "Rewards" } do
 	station(name, name)
 end
 for i in C.boards do

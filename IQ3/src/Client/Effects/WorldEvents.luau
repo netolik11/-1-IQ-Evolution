@@ -33,7 +33,7 @@ function events.bind(map,U,A,campus)
 			local color=colors[i]
 			if i==6 then
 				m:Destroy()
-				m=map.Discovery.Coach:Clone()
+				m=A.copy("Coach")
 				m.Parent=model
 				for _,p in m:GetChildren() do
 					if p:IsA("BasePart") then p.CanQuery,p.CanCollide,p.CanTouch=false,false,false end
@@ -75,7 +75,7 @@ function events.bind(map,U,A,campus)
 			if not i then continue end
 			local age=workspace:GetServerTimeNow()-start
 			local cam=workspace.CurrentCamera
-			if not cam or age<0 or age>=duration or U.inCinema or campus.reduced() or cam.CFrame.Z< -88 then
+			if not cam or age<0 or age>=duration or U.inCinema or campus.reduced() or cam.CFrame.X>1900 or cam.CFrame.Z< -88 then
 				if model then clear() end
 				continue
 			end

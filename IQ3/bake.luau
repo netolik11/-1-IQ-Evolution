@@ -36,6 +36,13 @@ for i in C.zones do
 	end
 	assert(map["TrainingMat"..i])
 end
+require("./blender/clear")(map,lib,art,rb)
+require("./blender/exhibits")(map,lib,C,art,rb)
+for _, l in map:GetDescendants() do
+	if l:IsA("TextLabel") then
+		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
+	end
+end
 if table.find(require("@lune/process").args, "export-map") then
 	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
 	fs.writeFile("assets/Library.rbxm", rb.serializeModel({lib}))
@@ -62,14 +69,14 @@ assert(lib.Classroom.Faculty1.Arm and lib.Atlas.Pages)
 for i = 2, 15 do
 	assert(lib["Uniform" .. i].Jacket)
 end
-for _, station in { "Skins", "Pets", "Rebirth", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
+for _, station in { "Skins", "Pets", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
 	assert(map[station])
 end
 for _, part in lib.StudyBook:GetChildren() do
 	assert(not part.CanCollide)
 end
 assert(map.SpawnLocation.CFrame.LookVector.Z < -0.99)
-assert(map["Honor stands"] and map.Hatchery and map["Graduation arch"])
+assert(map["Honor stands"] and map.Hatchery and map.Dimension)
 local function check(world)
 	assert(world.MsGreen.Head and world.MsGreen.Jacket and world.MsGreen.Bridge)
 	for _, side in { -1, 1 } do
@@ -152,14 +159,14 @@ for _, box in boundBoxes do
 end
 check(map)
 local district = map["Sky Academy"]
-assert(district["Meridian gate"] and district.Observatory and district["Hall of scholars"])
+assert(district["Meridian gate"] and district.Observatory and map.Nexus.Finish)
 assert(district.Schoolyard.Locker and district.Schoolyard.Rim and district.Schoolyard.Slat)
 assert(district["Science Hall"].Flask and district["Science Hall"].Hologram and district["Science Hall"].Telescope)
 assert(district["Space Academy"]["Gold stage"] and district["Space Academy"]["Flying arch"])
 assert(lib.Calculator.Digit and lib.Cosmos.Core)
 for _, egg in C.passEggs do
 	local center = map.Hatchery[egg.name].Foot.CFrame.Position
-	for _,name in {"Rebirth","peak","r","best","lifetime","correct"} do
+	for _,name in {"peak","r","best","lifetime","correct"} do
 		local point = map[name].CFrame.Position
 		assert(math.abs(center.Z-point.Z)>7 or math.abs(center.X-point.X)>12, name)
 	end
@@ -169,63 +176,6 @@ for _,piece in district["Space Academy"]:GetChildren() do
 	if math.abs(p.X)<5 and p.Y>1 then
 		local t = (p.Z-C.schoolZ-1)/(4-C.schoolZ-1)
 		assert(C.flightHeight(t,2)>p.Y+piece.Size.Y/2+3, piece.Name)
-	end
-end
-local function isBushPart(part)
-	local n = part.Name:lower()
-	if n == "hedge" or n == "topiary" or n == "flowers" or n == "blossom" or n == "stem" then
-		return true
-	end
-	if n:find("bush", 1, true) or n:find("shrub", 1, true) then
-		return true
-	end
-	return part.Parent ~= nil and part.Parent.Name == "Gardens"
-end
-
-local function isGameplayNonSolid(part, rootMap)
-	if part.Transparency >= 0.95 then
-		return true
-	end
-	local cur = part
-	while cur and cur ~= rootMap do
-		local cn = cur.Name
-		if cn:match("^Board%d+$") or cn:match("^Target%d+$") or cn:match("^TrainingMat%d+$") or cn:match("^Zone%d+$") or cn:match("^Symbol%d+$") or cn:match("^Gate%d+$") or cn:match("^Cash%d+$") or cn:match("^VIPCash%d+$") or cn:match("^SideWall") or cn == "VIP trim" then
-			return true
-		end
-		if cn == "Seal" or cn == "Rose" or cn == "Paver" then
-			return true
-		end
-		if cn == "Space Academy" then
-			local pos = part.CFrame.Position
-			if math.abs(pos.X) < 5 and pos.Y > 1 then
-				return true
-			end
-		end
-		cur = cur.Parent
-	end
-	return part.Parent == rootMap and part.Name == "SpawnLocation"
-end
-
-for _, part in map:GetDescendants() do
-	if part:IsA("BasePart") then
-		if isBushPart(part) then
-			part.CanCollide = false
-		elseif not isGameplayNonSolid(part, map) then
-			part.CanCollide = true
-		end
-	end
-end
-
-for _, part in district:GetDescendants() do
-	if part:IsA("BasePart") then
-		if isBushPart(part) then
-			assert(not part.CanCollide, "Bush should stay non-collidable: " .. part.Name)
-		end
-	end
-end
-for _, l in map:GetDescendants() do
-	if l:IsA("TextLabel") then
-		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
 	end
 end
 local out = rb.serializePlace(data)

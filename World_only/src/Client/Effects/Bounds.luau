@@ -10,6 +10,7 @@ function Bounds.volumes(C)
 		table.insert(boxes,{V(-26,0,lo),V(26,16.95,hi)})
 	end
 	table.insert(boxes,{V(-4.75,0,C.schoolZ+.5),V(4.75,11.5,C.schoolZ+15)})
+	table.insert(boxes,{V(1970,0,-58),V(2030,38,44)})
 	return boxes
 end
 local function slab(near,far,o,d,lo,hi)
@@ -51,14 +52,6 @@ function Bounds.bind(player,map,C,U)
 	params.FilterType=Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances={map}
 	params.RespectCanCollide=true
-	local props=RaycastParams.new()
-	props.FilterType=Enum.RaycastFilterType.Include
-	props.FilterDescendantsInstances={map:WaitForChild("Discovery"):WaitForChild("Coach"),map.Discovery:WaitForChild("Laureate")}
-	for _,model in props.FilterDescendantsInstances do
-		for _,p in model:GetChildren() do
-			if p:IsA("BasePart") and p.Size.Magnitude>4 then p.CanQuery=true end
-		end
-	end
 	local lastRoot,lastPosition,previous
 	local faded={}
 	local function restore()
@@ -96,10 +89,6 @@ function Bounds.bind(player,map,C,U)
 		params.CollisionGroup=root.CollisionGroup
 		if limit>.001 then
 			local hit=workspace:Spherecast(pivot,padding,direction*limit,params)
-			if pivot.Z> -40 then
-				local obstacle=workspace:Spherecast(pivot,padding,direction*limit,props)
-				if obstacle then limit=math.max(0,obstacle.Distance-.055) end
-			end
 			if hit then limit=math.min(limit,math.max(0,hit.Distance-.055)) end
 			-- Spherecasts ignore a wall already intersecting the start sphere.
 			if limit>.001 then

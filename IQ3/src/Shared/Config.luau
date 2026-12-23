@@ -41,19 +41,19 @@ local C = {
 		{ 40000, 500, 5 },
 	},
 	skins = {
-		{ "Default Student", 0, 1 },
+		{ "Your Avatar", 0, 1 },
 		{ "Isaac Newton", 5, 1.5 },
 		{ "Galileo Galilei", 15, 2 },
 		{ "Charles Darwin", 40, 3 },
-		{ "Marie Curie", 100, 4.5 },
+		{ "Louis Pasteur", 100, 4.5 },
 		{ "Nikola Tesla", 250, 7 },
-		{ "Ada Lovelace", 600, 10 },
+		{ "Alan Turing", 600, 10 },
 		{ "Gregor Mendel", 1500, 15 },
 		{ "Dmitri Mendeleev", 4000, 25 },
 		{ "Michael Faraday", 10000, 40 },
 		{ "Archimedes", 14000, 44 },
 		{ "Johannes Kepler", 19000, 48 },
-		{ "Rosalind Franklin", 25000, 52 },
+		{ "Leonardo da Vinci", 25000, 52 },
 		{ "Stephen Hawking", 32000, 56 },
 		{ "Albert Einstein", 40000, 60 },
 	},
@@ -162,6 +162,7 @@ function C.onPad(d, x, y, z, grounded, vip)
 	return math.abs(x - px) <= 5.5 and math.abs(z - pz) <= 4.5 and y >= 1 and y <= 7
 end
 function C.allowed(index, x, y, z)
+	if math.abs(x-2000)<=31 and z>=-59 and z<=45 and y>=-3 and y<=40 then return true end
 	if z > -44 then
 		return math.abs(x) <= 98.5 and z <= 54.5 and y >= -3 and y <= 60
 	end

@@ -166,7 +166,6 @@ return function(map,C,A,rb)
 			plate(x,10.02,z,1.42,.66,3.62,c)
 			sign(block("Marker",x-s*.63,7.49,z,.16,2.59,3.02,navy),string.format("%02d",i),if s>0 then N.Left else N.Right)
 			if zone<=2 then
-				for t=-1,1 do block("Bleacher",s*(28.56+t*1.28),2.6+t*.83,z,1.65,.66,13,if t==0 then ivory else c) end
 				for t=-1,1,2 do block("Varsity",x-s*.62,4,z+t*.59,.18,2.1,.42,c,nil,R(t*.57,0,0)) end
 			elseif zone<=4 then
 				for t=0,1 do

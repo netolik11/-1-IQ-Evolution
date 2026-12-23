@@ -1876,6 +1876,14 @@ function U.viewport(parent, m, x, y, w, h, accentHex)
 	local angle = math.atan2(-0.42, -1)
 	local horizDist = math.sqrt(0.42 * 0.42 + 1) * dist
 	local vertOffset = 0.22 * dist
+	local portrait=m.Name:match("^Portrait")~=nil
+	if portrait then
+		cam.FieldOfView=38
+		center=m.Head.Position-Vector3.new(0,.68,0)
+		horizDist=8.2
+		vertOffset=.64
+		angle=math.pi+.16
+	end
 	local function setCam(a)
 		local camPos = center + Vector3.new(math.sin(a) * horizDist, vertOffset, math.cos(a) * horizDist)
 		cam.CFrame = CFrame.lookAt(camPos, center)
@@ -1889,7 +1897,11 @@ function U.viewport(parent, m, x, y, w, h, accentHex)
 		local pose, shell = Motion.bind(m), Motion.egg(m)
 		local elapsed = 0
 		local conn = RunService.RenderStepped:Connect(function(dt)
-			angle += dt * (if pose or shell then .38 else .66)
+			if portrait then
+				angle=math.pi+.36*math.sin(elapsed*.81)
+			else
+				angle += dt * (if pose or shell then .38 else .66)
+			end
 			elapsed += dt
 			if pose then pose(elapsed,.28,false) end
 			if shell then shell(elapsed,U.mode=="Reveal") end

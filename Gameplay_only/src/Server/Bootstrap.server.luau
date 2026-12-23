@@ -62,7 +62,6 @@ local function dress(p, s)
 	if p.Character then
 		A.expression(p.Character, s.d.iq, true)
 		A.outfit(p.Character, s.d.skin)
-		A.equipBook(p.Character)
 	end
 end
 local function updateAvatar(p, d)
@@ -238,7 +237,7 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 	if a == "Skin" then
 		local stand = C.skins[x] and map:FindFirstChild("Look" .. x)
 		if not r or not stand or not C.atStand((pos - stand.Position).Magnitude) then
-			send(p, s, "Notice", "Move closer to this uniform stand.")
+			send(p, s, "Notice", "Move closer to this scientist stand.")
 			return
 		end
 	end

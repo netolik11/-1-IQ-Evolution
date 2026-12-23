@@ -840,8 +840,15 @@ function M.show(name, d, send, replay, keep, selection)
 		local tierIdx = math.clamp(math.ceil(page / 3), 1, #colors)
 		local accentHex = if equipped then U.green elseif owned then U.blue else colors[tierIdx]
 
-		local previewModel = A.copy("Look" .. page)
+		local previewModel = A.copy("Portrait" .. page)
+		for _,piece in previewModel:GetChildren() do
+			if piece:GetAttribute("RewardPreview") then piece:Destroy() end
+		end
 		local stage = U.viewport(p, previewModel, 16, yTop, 236, 246, accentHex)
+		if page>1 then
+			local icon=U.viewport(stage,A.copy("Relic"..page),151,161,77,77,accentHex)
+			icon.ZIndex=4
+		end
 		if equipped then
 			local eChip = U.pill(stage, 10, 10, 92, 24, "D1FAE5", "047857")
 			eChip.ZIndex = 3
@@ -857,13 +864,13 @@ function M.show(name, d, send, replay, keep, selection)
 		end
 
 		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
-		rarityPill(card, 18, 14, "UNIFORM #" .. page .. "  ·  ×" .. skin[3] .. " IQ", U.pink, 314)
+		rarityPill(card, 18, 14, "SCHOLAR #" .. page .. "  ·  ×" .. skin[3] .. " IQ", U.pink, 314)
 		L(card, skin[1], 18, 50, 314, 36, 23, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 
 		if owned then
 			L(
 				card,
-				if equipped then "Currently wearing this scholar uniform." else "Unlocked in your wardrobe.",
+				if equipped then (if page==1 then "Your original Roblox avatar." else "Accessory equipped on your avatar.") else "Unlocked in your wardrobe.",
 				18,
 				92,
 				314,
@@ -909,7 +916,7 @@ function M.show(name, d, send, replay, keep, selection)
 			if equipped
 				then "Active bonus: ×" .. skin[3] .. " base IQ per tap."
 				elseif nearStand then "Standing right by Stand #" .. page .. "!"
-				else "Stand #" .. page .. " in the Campus Yard holds this outfit.",
+				else "Stand #" .. page .. " in the Campus Yard displays this accessory.",
 			18,
 			150,
 			314,
@@ -923,7 +930,7 @@ function M.show(name, d, send, replay, keep, selection)
 		if equipped then
 			ctaText, ctaHex, ctaQuiet = "Equipped ✓", U.slate, true
 		elseif nearStand and (owned or (isNext and d.wins >= skin[2])) then
-			ctaText = if owned then "Equip Uniform" else "Unlock  ·  " .. C.f(skin[2]) .. " Wins"
+			ctaText = if owned then "Equip Accessory" else "Unlock  ·  " .. C.f(skin[2]) .. " Wins"
 			ctaHex, ctaQuiet = U.green, false
 			ctaFn = function()
 				send("Skin", page)

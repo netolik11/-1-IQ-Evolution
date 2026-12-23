@@ -8,7 +8,7 @@ local map=scene.Map
 local lib=data:GetService("ReplicatedStorage").Library
 local effects=data:GetService("StarterPlayer").StarterPlayerScripts.Campus.Effects
 local discovery=map.Discovery
-assert(discovery.Coach.PrimaryPart.Name=="Chassis" and discovery.Laureate.Pool)
+assert(lib.Coach.PrimaryPart.Name=="Chassis" and not discovery:FindFirstChild("Laureate"))
 assert(lib.Launcher.PrimaryPart.Name=="Pivot" and lib.Launcher.Button and lib.Launcher.Seat)
 local counts=0
 for i,name in {"Elementary","University","Laboratory","Future","Cosmic"} do

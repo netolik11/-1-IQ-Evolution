@@ -35,6 +35,42 @@ return function(U)
 	end
 	task.spawn(function() pcall(function() content:PreloadAsync(warm) end) end)
 
+	-- Published builds use approved audio IDs set on this module.
+	local custom={}
+	local studio=game:GetService("RunService")
+	for key,ext in {what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
+		local id=script and tonumber(script:GetAttribute(key))
+		if id or (studio.IsStudio and studio:IsStudio()) then
+			local clip=Instance.new("Sound")
+			clip.SoundId=if id then "rbxassetid://"..id else "rbxasset://sounds/IQCampus02/"..key.."."..ext
+			clip.Name="Campus "..key
+			clip.Volume=0
+			clip.Parent=service
+			custom[key]=clip
+		end
+	end
+	local gains={study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.61,yell=.41,rush=.45}
+	local function level(key)
+		return (gains[key] or .63)*U.settings.Sound/4
+	end
+	function U.schoolAudio(key,parent)
+		local clip=custom[key]
+		if not clip then return false end
+		if U.settings.Sound<=0 then return true end
+		local voice=clip:Clone()
+		voice.Volume=level(key)
+		voice.Looped=key=="hall"
+		voice.Parent=parent or U.gui
+		-- Play queues pending content. Discard late lines before the next speaker.
+		voice:Play()
+		if not voice.Looped then
+			game.Debris:AddItem(voice,if key=="rush" then 6.15 elseif key=="mock" then 2.85 else 3.2)
+		end
+		return voice
+	end
+	local preload={}
+	for _,s in custom do table.insert(preload,s) end
+	if #preload>0 then task.spawn(function() pcall(function() content:PreloadAsync(preload) end) end) end
 	local voices=0
 	local function play(id, pitch, gain, length, parent)
 		local volume = U.settings.Sound / 4
@@ -55,12 +91,14 @@ return function(U)
 	end
 	local step = 0
 	function U.cue(name,parent)
+		if U.inCinema and (not parent or parent.Name~="SkyAcademyCinema") then return end
 		local spec = cues[name]
 		if not spec then return end
 		local t = os.clock()
 		local gap = if name=="study" then .145 elseif name=="hover" then .18 else .055
 		if t-(last[name] or -1)<gap then return end
 		last[name] = t
+		if name=="study" and U.schoolAudio("study",parent) then return end
 		local rate = spec[2]
 		if name=="study" then
 			step = step%4+1
@@ -86,6 +124,12 @@ return function(U)
 		decks[i] = s
 		task.spawn(function() pcall(function() content:PreloadAsync({s}) end) end)
 	end
+	function U.silenceScore()
+		for _,s in decks do
+			s.Volume=0
+			if s.IsPlaying then s:Pause() end
+		end
+	end
 	local player = game.Players.LocalPlayer
 	task.spawn(function()
 		local current,lastZone
@@ -101,7 +145,7 @@ return function(U)
 			if not current then
 				for _,s in decks do if s.IsLoaded then current=s break end end
 			end
-			local gain = U.settings.Music/4 * (if U.inCinema then .178 else .37)
+			local gain = U.settings.Music/4 * (if U.inCinema then 0 else .37)
 			for _,s in decks do
 				local target = if current==s then gain else 0
 				if target>0 and not s.IsPlaying then

@@ -121,7 +121,7 @@ return function(U, A, C)
 		local hatchery = map:WaitForChild("Hatchery")
 		for _,v in C.eggs do addEgg(hatchery:WaitForChild(v[1])) end
 		for _,v in C.passEggs do addEgg(hatchery:WaitForChild(v.name)) end
-		local portal = map:WaitForChild("Graduation arch"):WaitForChild("Portal")
+		local portal = map:WaitForChild("Dimension"):WaitForChild("Portal")
 		emitters[portal] = dust(portal,"DE89FF",true)
 		for i in C.boards do
 			local vip = map:WaitForChild("VIPCash"..i)
@@ -129,6 +129,7 @@ return function(U, A, C)
 		end
 		local tone = lighting:WaitForChild("CampusTone")
 		local sky = lighting:FindFirstChildOfClass("Atmosphere")
+		local inNexus=false
 		local oldIndex, phase, emitAcc = nil, 0, 0
 		game:GetService("RunService").RenderStepped:Connect(function(dt)
 			local camera = workspace.CurrentCamera
@@ -138,6 +139,10 @@ return function(U, A, C)
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 			local quiet = reduced() or U.inCinema
 			local t = os.clock()
+			if root and (root.Position.X>1900)~=inNexus then
+				inNexus=root.Position.X>1900
+				if not U.schoolAudio("rift") then U.cue("lift") end
+			end
 			local travel = if U.inCinema or not root then 0 else -root.Position.Z
 			local goal=0
 			for j=1,4 do goal+=clamp((travel-96*j-20)/40) end

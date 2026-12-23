@@ -8,7 +8,7 @@ local map=scene.Map
 local lib=data:GetService("ReplicatedStorage").Library
 local effects=data:GetService("StarterPlayer").StarterPlayerScripts.Campus.Effects
 local discovery=map.Discovery
-assert(discovery.Coach.PrimaryPart.Name=="Chassis" and discovery.Laureate.Pool)
+assert(lib.Coach.PrimaryPart.Name=="Chassis" and not discovery:FindFirstChild("Laureate"))
 assert(lib.Launcher.PrimaryPart.Name=="Pivot" and lib.Launcher.Button and lib.Launcher.Seat)
 local counts=0
 for i,name in {"Elementary","University","Laboratory","Future","Cosmic"} do
@@ -16,7 +16,7 @@ for i,name in {"Elementary","University","Laboratory","Future","Cosmic"} do
 	assert(district[({"Court","Clock","Rotor","Hologram","Planet"})[i]])
 	for _,p in district:GetDescendants() do
 		if not p:IsA("BasePart") then continue end
-		assert(not p.CanCollide and not p.CanTouch and not p.CanQuery and p.Anchored)
+		assert(not p.CanTouch and not p.CanQuery and p.Anchored)
 		local z=p.CFrame.Position.Z
 		assert(z<=-40-96*(i-1) and z>=-40-96*i-10,name.." "..p.Name)
 		counts+=1

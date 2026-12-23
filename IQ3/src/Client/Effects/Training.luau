@@ -27,6 +27,7 @@ return function(map, C)
 		outline.Enabled = false
 		outline.Parent = target
 		local caption = pad:WaitForChild("BillboardGui"):WaitForChild("TextLabel")
+		local sign = bay:WaitForChild("Station"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
 		local color, material, center, size = pad.Color, pad.Material, mat.Color, mat.Size
 		local wasLocked
 		zones[i] = function(rebirths)
@@ -45,6 +46,8 @@ return function(map, C)
 			for gui, enabled in labels do gui.Enabled = enabled and not locked end
 			local status = if locked then "LOCKED • " .. v[2] .. (if v[2] == 1 then " Rebirth" else " Rebirths") else "Study here!"
 			caption.Text = v[1] .. "  ×" .. v[3] .. "\n" .. status
+			sign.Text = caption.Text
+			sign.Parent.Enabled=true
 		end
 	end
 	return function(rebirths)

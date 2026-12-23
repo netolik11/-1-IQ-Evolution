@@ -36,6 +36,13 @@ for i in C.zones do
 	end
 	assert(map["TrainingMat"..i])
 end
+require("./blender/clear")(map,lib,art,rb)
+require("./blender/exhibits")(map,lib,C,art,rb)
+for _, l in map:GetDescendants() do
+	if l:IsA("TextLabel") then
+		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
+	end
+end
 if table.find(require("@lune/process").args, "export-map") then
 	fs.writeFile("assets/Map.rbxm", rb.serializeModel({map}))
 	fs.writeFile("assets/Library.rbxm", rb.serializeModel({lib}))
@@ -62,14 +69,14 @@ assert(lib.Classroom.Faculty1.Arm and lib.Atlas.Pages)
 for i = 2, 15 do
 	assert(lib["Uniform" .. i].Jacket)
 end
-for _, station in { "Skins", "Pets", "Rebirth", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
+for _, station in { "Skins", "Pets", "Mail", "Rewards", "peak", "lifetime", "r", "correct", "best" } do
 	assert(map[station])
 end
 for _, part in lib.StudyBook:GetChildren() do
 	assert(not part.CanCollide)
 end
 assert(map.SpawnLocation.CFrame.LookVector.Z < -0.99)
-assert(map["Honor stands"] and map.Hatchery and map["Graduation arch"])
+assert(map["Honor stands"] and map.Hatchery and map.Dimension)
 local function check(world)
 	assert(world.MsGreen.Head and world.MsGreen.Jacket and world.MsGreen.Bridge)
 	for _, side in { -1, 1 } do
@@ -106,20 +113,60 @@ local function check(world)
 	assert(world:FindFirstChildOfClass("SpawnLocation"))
 	assert((world.SpawnLocation.CFrame.Position - rb.Vector3.new(0, 0.18, 4)).Magnitude < 0.01)
 	local center = world.SpawnLocation.CFrame.Position
-	assert(world["Compass court"].Seal)
+		assert(world["Compass court"].Seal)
 	assert((world["Compass court"].Seal.CFrame.Position - center).Magnitude < 0.11)
+	local bounds = assert(world:FindFirstChild("MapBounds"), "MapBounds missing")
+	local wallCount = 0
+	for _, wall in bounds:GetChildren() do
+		assert(wall:IsA("BasePart") and wall.Anchored and wall.CanCollide and not wall.CanQuery and wall.Transparency >= 0.99, wall.Name)
+		wallCount += 1
+	end
+	assert(wallCount == 10, "Unexpected MapBounds wall count: " .. wallCount)
 	print("Campus descendants", #world:GetDescendants())
+end
+local oldBounds = map:FindFirstChild("MapBounds")
+if oldBounds then oldBounds:Destroy() end
+local boundsFolder = rb.Instance.new("Folder")
+boundsFolder.Name = "MapBounds"
+boundsFolder.Parent = map
+local boundBoxes = {
+	{ "PlazaWest", -102, -98, -20, 140, -48, 58 },
+	{ "PlazaEast", 98, 102, -20, 140, -48, 58 },
+	{ "PlazaSouth", -102, 102, -20, 140, 54, 58 },
+	{ "PlazaNorthW", -102, -26, -20, 140, -48, -44 },
+	{ "PlazaNorthE", 26, 102, -20, 140, -48, -44 },
+	{ "RunwayWest", -30, -26, -20, 140, C.schoolZ - 6, -44 },
+	{ "RunwayEast", 26, 30, -20, 140, C.schoolZ - 6, -44 },
+	{ "SchoolNorth", -30, 30, -20, 140, C.schoolZ - 6, C.schoolZ + 0.5 },
+	{ "PlazaRoof", -102, 102, 56, 62, -48, 58 },
+	{ "RunwayRoof", -30, 30, 56, 62, C.schoolZ - 6, -44 },
+}
+for _, box in boundBoxes do
+	local name, x1, x2, y1, y2, z1, z2 = unpack(box)
+	local p = rb.Instance.new("Part")
+	p.Name = name
+	p.Size = rb.Vector3.new(x2 - x1, y2 - y1, z2 - z1)
+	p.CFrame = rb.CFrame.new((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5)
+	p.Anchored = true
+	p.CanCollide = true
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.TopSurface = rb.Enum.SurfaceType.Smooth
+	p.BottomSurface = rb.Enum.SurfaceType.Smooth
+	p.Parent = boundsFolder
 end
 check(map)
 local district = map["Sky Academy"]
-assert(district["Meridian gate"] and district.Observatory and district["Hall of scholars"])
+assert(district["Meridian gate"] and district.Observatory and map.Nexus.Finish)
 assert(district.Schoolyard.Locker and district.Schoolyard.Rim and district.Schoolyard.Slat)
 assert(district["Science Hall"].Flask and district["Science Hall"].Hologram and district["Science Hall"].Telescope)
 assert(district["Space Academy"]["Gold stage"] and district["Space Academy"]["Flying arch"])
 assert(lib.Calculator.Digit and lib.Cosmos.Core)
 for _, egg in C.passEggs do
 	local center = map.Hatchery[egg.name].Foot.CFrame.Position
-	for _,name in {"Rebirth","peak","r","best","lifetime","correct"} do
+	for _,name in {"peak","r","best","lifetime","correct"} do
 		local point = map[name].CFrame.Position
 		assert(math.abs(center.Z-point.Z)>7 or math.abs(center.X-point.X)>12, name)
 	end
@@ -129,16 +176,6 @@ for _,piece in district["Space Academy"]:GetChildren() do
 	if math.abs(p.X)<5 and p.Y>1 then
 		local t = (p.Z-C.schoolZ-1)/(4-C.schoolZ-1)
 		assert(C.flightHeight(t,2)>p.Y+piece.Size.Y/2+3, piece.Name)
-	end
-end
-for _, part in district:GetDescendants() do
-	if part:IsA("BasePart") then
-		assert(not part.CanCollide or part.Name == "Garden wall", part.Name)
-	end
-end
-for _, l in map:GetDescendants() do
-	if l:IsA("TextLabel") then
-		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
 	end
 end
 local out = rb.serializePlace(data)

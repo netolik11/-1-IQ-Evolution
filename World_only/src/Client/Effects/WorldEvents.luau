@@ -33,9 +33,11 @@ function events.bind(map,U,A,campus)
 			local color=colors[i]
 			if i==6 then
 				m:Destroy()
-				m=map.Discovery.Coach:Clone()
+				m=A.copy("Coach")
 				m.Parent=model
-				for _,p in m:GetChildren() do p.CanQuery=false end
+				for _,p in m:GetChildren() do
+					if p:IsA("BasePart") then p.CanQuery,p.CanCollide,p.CanTouch=false,false,false end
+				end
 			elseif i==1 then
 				add(m,"Apple",V(),V(1.2,1.13,1.21),color,nil,Enum.PartType.Ball)
 				add(m,"Leaf",V(.2,.6,0),V(.62,.23,.26),"68C04A")
@@ -62,16 +64,18 @@ function events.bind(map,U,A,campus)
 			table.insert(items,{m,center,rng:NextNumber(),alpha})
 		end
 	end
+	local rs=game:GetService("RunService")
+	local hasRS,rsStep=pcall(function() return rs.RenderStepped end)
 	task.spawn(function()
 		while map.Parent do
-			task.wait(if model then .04 else .18)
+			if hasRS and rsStep and model then rsStep:Wait() else task.wait(if model then .04 else .18) end
 			local nextToken=map:GetAttribute("WorldShow")
 			if nextToken~=token then clear() token=nextToken end
 			local i,start,duration,seed=events.decode(token)
 			if not i then continue end
 			local age=workspace:GetServerTimeNow()-start
 			local cam=workspace.CurrentCamera
-			if not cam or age<0 or age>=duration or U.inCinema or campus.reduced() or cam.CFrame.Z< -88 then
+			if not cam or age<0 or age>=duration or U.inCinema or campus.reduced() or cam.CFrame.X>1900 or cam.CFrame.Z< -88 then
 				if model then clear() end
 				continue
 			end

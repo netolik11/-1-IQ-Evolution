@@ -24,6 +24,8 @@ return function(done)
 	end
 	local room = A.model(workspace, "MyClass")
 	U.inCinema = true
+	if U.releaseFace then U.releaseFace(char) end
+	U.silenceScore()
 	local barsGui = Instance.new("ScreenGui")
 	barsGui.Name = "SkyAcademyBars"
 	barsGui.DisplayOrder = 29
@@ -85,6 +87,8 @@ return function(done)
 			end
 		end
 
+		U.cinemaActor=nil
+		U.cinemaPOV=false
 		U.inCinema = false
 		focus:Destroy()
 		grade:Destroy()
@@ -182,7 +186,8 @@ return function(done)
 		local cloned, actor = pcall(char.Clone, char)
 		char.Archivable = arch
 		if not cloned or not actor then return end
-		if not actor:FindFirstChild("IQFace") then A.expression(actor,0,true) end
+		local relic=actor:FindFirstChild("ScholarAccessory")
+		if relic then relic:Destroy() end
 		if actor:FindFirstChild("StudyBook") then
 			actor.StudyBook:Destroy()
 		end
@@ -226,7 +231,10 @@ return function(done)
 		end
 		actor:PivotTo(F(pos(0, 3.3, 0)))
 		-- During a first-person insert, keep hats and hair out of the camera.
+		U.cinemaActor=actor
 		local function firstPerson(active)
+			U.cinemaPOV=active
+			if active and U.releaseFace then U.releaseFace(actor) end
 			for _, part in actor:GetDescendants() do
 				if part:IsA("BasePart") then
 					part.LocalTransparencyModifier = if active then 1 else 0
@@ -256,11 +264,13 @@ return function(done)
 			task.wait(n)
 			return live
 		end
+		local animateMouth
 		local function animate(seconds, fn)
 			local t = os.clock()
 			while live do
 				local u = math.min(1, (os.clock() - t) / seconds)
 				fn(u)
+				if animateMouth then animateMouth() end
 				if u >= 1 then
 					break
 				end
@@ -279,6 +289,16 @@ return function(done)
 		end
 		local headParts, feet = {}, {}
 		local start = teacher:GetPivot()
+		local talkingUntil=0
+		local function speak(key,length)
+			talkingUntil=os.clock()+length
+			U.schoolAudio(key,cinema)
+		end
+		animateMouth=function()
+			local t=os.clock()
+			local opening=if t<talkingUntil then .045+.115*math.abs(math.sin(16*t)*math.cos(6*t)) else 0
+			teacher.Mouth.Size=V(.34,.065+opening,.05)
+		end
 		local headHeight = teacher.Head.Position.Y - teacher.Jacket.Position.Y
 		for _, p in teacher:GetChildren() do
 			if p:IsA("BasePart") then
@@ -330,13 +350,14 @@ return function(done)
 		local sheetStart = paper.CFrame
 		local raised = F(pos(1.75, 4.82, -3.81)) * R(0.09, -0.18, -0.08)
 		-- The hero's point of view starts with the clock on the school's facade.
-		local bell = V(0, 29, C.schoolZ + 1)
-		U.cue("start",cinema)
+		local bell = V(0, 27, C.schoolZ + 1)
+		if not U.schoolAudio("school",cinema) then U.cue("start",cinema) end
 		if not animate(.75, function(u)
 			local t = ease(u)
-			shotAt(bell + V(-16*(1-t), 13*(1-t), 31-19*t), bell, 48)
+			shotAt(bell + V(-21*(1-t), 12*(1-t), 77-61*t), bell, 48)
 		end) then return end
-		U.cue("tap",cinema)
+		local chatter=U.schoolAudio("hall",cinema)
+		U.schoolAudio("study",cinema)
 		local clock = pos(0, 10.63, -11.17)
 		shotAt(clock + V(0,0,3.4), clock, 48)
 		if not waitFor(.28) then return end
@@ -345,9 +366,9 @@ return function(done)
 			shotAt(pos(5.5-2*t, 7.4-1.7*t, 10-5*t), pos(0,4,-3), 60-6*t)
 		end) then return end
 		caption.Text = "Wait… 2 + 2 is 22, right?"
+		U.schoolAudio("math",cinema)
 		local puzzle = A.text(actor.Head, "?!", 68, 42, 1.55)
-		U.cue("mistake",cinema)
-		if not animate(1.38, function(u)
+		if not animate(2.35, function(u)
 			local center = actor.Head.Position
 			shotAt(center + V(1.62-1.35*ease(u),.41,-4.91+.95*ease(u)),center,49-11*ease(u))
 		end) then return end
@@ -381,8 +402,6 @@ return function(done)
 			reach("R", rest:Lerp(wrist, t) + V(0, .83*math.sin(math.pi*t), 0))
 			shotAt(pos(.22,5.6,2.13),pos(.12,3.95,-3.47),51)
 		end) then return end
-		exam.Text="0 / 100"
-		exam.TextColor3=Color3.fromHex("D72139")
 		U.cue("flick",cinema)
 		if not animate(1.14, function(u)
 			local t = ease(u)
@@ -395,31 +414,66 @@ return function(done)
 		if not waitFor(.48) then return end
 		firstPerson(false)
 		caption.Text="Can I eat the pencil for extra credit?"
-		local pencil=box(room,0,1,0,1.46,.14,.14,"FFD044")
-		local eraser=box(room,0,1,0,.23,.16,.16,"E74B69")
-		if not animate(2.15,function(u)
-			local center=actor.Head.Position
-			local chomp=math.max(0,math.sin(u*math.pi*4))
-			pencil.CFrame=F(center+V(.57,-.22-.51*(1-ease(math.min(u*2,1))),-.95-.12*chomp))*R(0,-.15,.17*chomp)
-			eraser.CFrame=pencil.CFrame*F(.77,0,0)
-			shotAt(center+V(1.7-u,.15,-4.1),center,48)
+		U.schoolAudio("pencil",cinema)
+		-- Keep the raised exam and the grading hand behind the reverse shot.
+		local pencil=A.copy("ExamPencil",room)
+		local hidden={}
+		for _,group in {teacher,launcher,paper} do
+			for _,p in group:GetDescendants() do
+				if p:IsA("BasePart") then
+					hidden[p]=p.LocalTransparencyModifier
+					p.LocalTransparencyModifier=1
+				end
+			end
+		end
+		paper.LocalTransparencyModifier=1
+		exam.Parent.Enabled=false
+		if not animate(2.22,function(u)
+			local head=actor.Head.CFrame
+			local center=head.Position
+			local bite=math.sin(u*math.pi*4)
+			local lift=ease(math.min(1,u*3))
+			pencil:PivotTo(head*F(.42,-.31-.62*(1-lift)+.05*bite,-1.17)*R(0,-.14,.19+.08*bite))
+			local narrow=cam.ViewportSize.X<cam.ViewportSize.Y
+			shotAt(center+V(.72-.3*u,.24,-3.18),center+V(.12,-.19,-.32),if narrow then math.clamp(math.deg(2*math.atan(1.72*cam.ViewportSize.Y/(2.6*math.max(1,cam.ViewportSize.X)))),60,99) else 53)
 		end) then return end
 		pencil:Destroy()
-		eraser:Destroy()
+		for p,value in hidden do p.LocalTransparencyModifier=value end
+		paper.LocalTransparencyModifier=0
+		exam.Parent.Enabled=true
 		firstPerson(true)
 		caption.Text = "What… is THIS?!"
-		if not animate(1.25,function(u)
+		speak("what",1.24)
+		if not animate(1.52,function(u)
 			local t = ease(u)
 			look(.17*(1-t),.33*(1-t),-.09+.21*t)
 			shotAt(pos(.1,5.61,1.49),pos(.25-t,5.08+.29*t,-4.5),48-17*t)
 		end) then return end
 		caption.Text = "How did you get EVERY answer wrong?!"
-		U.tween(teacher.Mouth,.25,{Size=V(.28,.102,.054)})
-		if not animate(.83,function(u)
+		speak("wrong",1.88)
+		if not animate(2.05,function(u)
 			local t = math.sin(u*math.pi)
 			look(-.1*t,.17*math.sin(2*math.pi*u),.12*(1-u))
 			holdSheet(raised+V(0,.16*t,0))
 			shotAt(pos(.08,5.37,1.73),pos(.31,5.06,-4.53),45)
+		end) then return end
+		local rival=classroom.Faculty1
+		local anchor=rival.Head.Position
+		local face={}
+		for _,p in rival:GetChildren() do
+			if p:IsA("BasePart") and p.Position.Y>3.78 and p.Name~="Eraser" then
+				face[p]=F(-anchor)*p.CFrame
+			end
+		end
+		caption.Text="Ha! You'll never amount to anything!"
+		U.schoolAudio("mock",cinema)
+		if not animate(2.85,function(u)
+			local turn=ease(math.min(1,u*6))*ease(math.min(1,(1-u)*6))
+			local laugh=math.sin(29*u)*math.max(0,1-2*u)
+			local frame=F(anchor+V(0,.09*laugh,0))*R(.18*laugh,-1.08*turn,-.1*turn)
+			for p,cf in face do p.CFrame=frame*cf end
+			rival.Smirk.Size=V(.42,.062+turn*(.06+.09*math.abs(math.sin(39*u))),.06)
+			shotAt(anchor+V(3.45-.38*u,.43,-2.6),anchor+V(.16,-.17,0),46)
 		end) then return end
 		caption.Text = ""
 		if not animate(.81,function(u)
@@ -428,7 +482,7 @@ return function(done)
 			look(.33*t,.15*t,0)
 		end) then return end
 		local seal = A.copy("Stamp",room)
-		local spot = sheetStart.Position + V(0,.114,0)
+		local spot = sheetStart.Position + V(0,(paper.Size.Z+seal.Rubber.Size.Y)/2,0)
 		local release = teacher.RPalm.Position
 		local pickup = spot + V(-1.89, .02, -.54)
 		if not animate(.42, function(u)
@@ -444,8 +498,25 @@ return function(done)
 			seal:PivotTo(F(p)*R(0,-.18,0))
 			reach("R",p+V(0,.91,0))
 		end) then return end
-		exam.Text = "F−\n0 / 100"
-		exam.TextColor3 = Color3.fromHex("CC1435")
+		-- This is the first frame with the rubber flush against the paper.
+		local imprint=exam:Clone()
+		imprint.Name="Grade"
+		imprint.Text="F−   0 / 100"
+		imprint.AnchorPoint=Vector2.new(.5,.5)
+		imprint.Position=UDim2.fromScale(.5,.5)
+		imprint.Size=UDim2.fromScale(.75,.29)
+		imprint.Rotation=-10
+		imprint.TextColor3=Color3.fromHex("B42735")
+		imprint.BackgroundColor3=paper.Color
+		imprint.BackgroundTransparency=.08
+		imprint.BorderSizePixel=0
+		imprint.ZIndex=exam.ZIndex+1
+		local border=Instance.new("UIStroke")
+		border.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+		border.Thickness=5
+		border.Color=imprint.TextColor3
+		border.Parent=imprint
+		imprint.Parent=exam.Parent
 		U.cue("stamp", cinema)
 		flash()
 		if not animate(.43,function(u)
@@ -459,6 +530,7 @@ return function(done)
 		reach("R",rest)
 		if not waitFor(.47) then return end
 		caption.Text="Time for a crash course."
+		speak("crash",1.38)
 		local button=launcher.Button
 		local up=button.CFrame
 		local idle=teacher.LPalm.Position
@@ -472,6 +544,7 @@ return function(done)
 		U.cue("stamp",cinema)
 		firstPerson(false)
 		caption.Text="Pass all 15 gates to come back!"
+		speak("gates",1.95)
 		local hinge=launcher.Pivot.Position
 		local moving={}
 		for _,p in launcher:GetChildren() do
@@ -500,7 +573,11 @@ return function(done)
 		focus.Enabled = false
 		flash()
 		U.tween(grade, 0.6, { TintColor = Color3.fromHex("EBF8FF"), Contrast = 0.02 })
-		U.cue("launch", cinema)
+		if typeof(chatter)=="Instance" then U.tween(chatter,.28,{Volume=0}) end
+		if not U.schoolAudio("eject",cinema) then U.cue("launch",cinema) end
+		task.delay(.17,function()
+			if live then U.schoolAudio("yell",cinema) end
+		end)
 		if
 			not animate(1.03, function(u)
 				-- Lift above the chair back before sweeping down the aisle.
@@ -540,7 +617,6 @@ return function(done)
 			trail.Parent = actor.HumanoidRootPart
 		end
 		-- Four somersaults with a tucked middle and a feet-first landing.
-		local lastBeat = 0
 		local function fly(u)
 			local line = launch:Lerp(goal, u)
 			local here = V(line.X, C.flightHeight(u, goal.Y), line.Z)
@@ -554,11 +630,6 @@ return function(done)
 			end
 			local turn = 4 * t - math.sin(2 * math.pi * t) * 0.28
 			actor:PivotTo(F(here) * R(-2 * math.pi * turn, 0, 0))
-			local beat = math.floor(turn)
-			if beat > lastBeat then
-				lastBeat = beat
-				U.sound(2 ^ ((beat - 1) / 6), false, cinema)
-			end
 			local eye, aim
 			if u > 0.805 then
 				-- Dip below the atlas as it passes between the subject and the lens.
@@ -583,7 +654,10 @@ return function(done)
 			cam.FieldOfView = if reduced then 64 else 57 + 19 * tuck
 			cam.CFrame = CFrame.lookAt(eye, aim)
 		end
+		local rush=U.schoolAudio("rush",cinema)
+		if not rush then U.cue("lift",cinema) end
 		if not animate(5.82, fly) then return end
+		if typeof(rush)=="Instance" then rush:Destroy() end
 		actor:Destroy()
 		for part, v in hide do
 			if part.Parent then
@@ -610,14 +684,13 @@ return function(done)
 				"FFDE82", Enum.Material.Neon, false, Enum.PartType.Block)
 			U.tween(wave, 0.52, { Size = V(0.09, 19, 19), Transparency = 1 })
 		end
-		U.cue("land", cinema)
+		U.cue("stamp", cinema)
 		caption.Text = "STARTING IQ: 0   /   15 GATES"
 		move(CFrame.lookAt(root.Position + V(0, 9, 14), root.Position + V(0, 2, -6)), 1.55)
 		if not waitFor(1.62) then
 			return
 		end
-		caption.Text = "Time to become a GENIUS!"
-		U.cue("start", cinema)
+		caption.Text = "MISSION   /   REACH GENIUS RANK"
 		waitFor(1.38)
 	end
 	task.defer(function()
