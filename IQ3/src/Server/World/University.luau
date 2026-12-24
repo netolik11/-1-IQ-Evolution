@@ -58,7 +58,10 @@ return function(map, C, A)
 		local egg = uni.Hatchery[C.passEggs[i].name]
 		egg.Name = row.name
 		tint(egg,if i==1 then teal else ink,.55)
-		uni[row.key].BillboardGui.TextLabel.Text = row.name.." Egg • Robux\n"..catalog.pets[row.kind]
+		local pad = uni:FindFirstChild(row.key) or uni:FindFirstChild(row.anchor)
+		if pad then
+			pad.BillboardGui.TextLabel.Text = row.name.." Egg • Robux\n"..catalog.pets[row.kind]
+		end
 	end
 	tint(uni.PetWorks,teal,.35)
 	tint(academy.Observatory,ink,.48)

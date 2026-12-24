@@ -122,7 +122,7 @@ local C = {
 }
 -- Game Pass IDs from this experience. Zero disables live checkout.
 C.passes = {
-	VIP = 0, EggSolar = 0, EggLunar = 0,
+	VIP = 0, EggSolar = 0, EggLunar = 0, EggAurora = 0, EggEclipse = 0,
 	-- Configure increasing prices in Creator Dashboard (e.g. 99 < 199 < 349 Robux).
 	Archive = 0, Library = 0, Computer = 0,
 }
@@ -157,13 +157,23 @@ end
 for i,v in C.bonus do uni.bonus[i] = v*2 end
 for i,v in C.passEggs do
 	v.university = false
+	v.anchor = v.key
 	uni.passEggs[i] = table.clone(v)
 	uni.passEggs[i].university = true
+	uni.passEggs[i].key = if i==1 then "EggAurora" else "EggEclipse"
 	uni.passEggs[i].name = if i==1 then "Aurora" else "Eclipse"
 end
 uni.subjects = table.clone(C.subjects)
 uni.subjects[1],uni.subjects[6],uni.subjects[15] = "Orientation","Quantitative Lab","Degree Exam"
 C.university = uni
+C.allPassEggs = {}
+C.passEggByKey = {}
+for _, list in { C.school.passEggs, uni.passEggs } do
+	for _, variant in list do
+		table.insert(C.allPassEggs, variant)
+		C.passEggByKey[variant.key] = variant
+	end
+end
 function C.catalog(d)
 	return if d.university then uni else C.school
 end
@@ -177,14 +187,9 @@ end
 function C.petCode(pet)
 	return (if pet.university then "U" else "S") .. pet.kind
 end
-function C.passPet(d, egg)
-	local origin = d.petOrigins and d.petOrigins[egg.key]
-	if origin == nil then origin = d.university == true end
-	local source = if origin then C.university else C.school
-	for _,variant in source.passEggs do
-		if variant.key == egg.key then return variant end
-	end
-	error("Unknown companion pass")
+function C.passPet(_, egg)
+	local key = if type(egg) == "string" then egg else egg and egg.key
+	return C.passEggByKey[key] or error("Unknown companion pass")
 end
 function C.offset(d)
 	return if d.university then C.universityX else 0
@@ -330,8 +335,8 @@ end
 function C.gain(d, i)
 	local catalog = C.catalog(d)
 	local bonus = 100
-	for _, egg in catalog.passEggs do
-		if C.has(d, egg.key) then bonus += C.petBonus(C.passPet(d,egg)) end
+	for _, egg in C.allPassEggs do
+		if C.has(d, egg.key) then bonus += C.petBonus(egg) end
 	end
 	for _, p in d.pets do
 		if p.on then

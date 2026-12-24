@@ -47,15 +47,32 @@ C.passes.VIP = 0
 print("Pass verification, replay, Studio isolation and profile reset passed")
 
 local preview = create(C, market, true, sessions, function() end)
-preview.start(player,session)
-preview.preview(player,session,"EggSolar")
-session.d.university=true
-local pet=C.passPet(session.d,C.school.passEggs[1])
-assert(C.petName(pet)=="Solar Owl" and C.petBonus(pet)==1800 and C.has(session.d,"EggSolar"))
-preview.preview(player,session,"EggLunar")
-session.d.university=false
-local second=C.passPet(session.d,C.school.passEggs[2])
-assert(C.petName(second)=="Eclipse Lynx" and C.petBonus(second)==6000)
-assert(C.gain(session.d)==.25*79)
-assert(not C.has(P.read(table.clone(session.d)),"EggSolar"))
-print("Pass companion variants stay fixed without persisting ownership")
+preview.start(player, session)
+preview.preview(player, session, "EggSolar")
+preview.preview(player, session, "EggLunar")
+assert(C.has(session.d, "EggSolar") and C.has(session.d, "EggLunar"))
+assert(not C.has(session.d, "EggAurora") and not C.has(session.d, "EggEclipse"))
+
+session.d.university = true
+local solar = C.passPet(session.d, C.school.passEggs[1])
+local aurora = C.passPet(session.d, C.university.passEggs[1])
+assert(C.petName(solar) == "Solar Owl" and C.petBonus(solar) == 1800)
+assert(C.petName(aurora) == "Aurora Owl" and C.petBonus(aurora) == 3600)
+assert(not C.has(session.d, C.university.passEggs[1].key) and not C.has(session.d, C.university.passEggs[2].key))
+assert(C.gain(session.d) == 0.25 * 2 * 49)
+
+preview.preview(player, session, "EggAurora")
+preview.preview(player, session, "EggEclipse")
+assert(C.has(session.d, "EggAurora") and C.has(session.d, "EggEclipse"))
+assert(C.gain(session.d) == 0.25 * 2 * 145)
+
+session.d.university = false
+assert(C.gain(session.d) == 0.25 * 145)
+preview.preview(player, session, "EggLunar")
+assert(not C.has(session.d, "EggLunar") and C.gain(session.d) == 0.25 * 115)
+
+local legacy = table.clone(session.d)
+legacy.petOrigins = { EggSolar = false, EggLunar = true }
+local reloaded = P.read(legacy)
+assert(not C.has(reloaded, "EggSolar") and not C.has(reloaded, "EggAurora"))
+print("Separate School and University companion passes verified")

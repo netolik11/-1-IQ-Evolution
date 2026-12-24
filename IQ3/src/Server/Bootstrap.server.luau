@@ -75,8 +75,8 @@ local function updateAvatar(p, d)
 			table.insert(kinds, C.petCode(v))
 		end
 	end
-	for _, egg in C.passEggs do
-		if C.has(d, egg.key) then table.insert(kinds, C.petCode(C.passPet(d,egg))) end
+	for _, egg in C.allPassEggs do
+		if C.has(d, egg.key) then table.insert(kinds, C.petCode(egg)) end
 	end
 	p:SetAttribute("Buddies", table.concat(kinds, ","))
 	local count = 1
@@ -235,8 +235,11 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 		return
 	end
 	if a == "Preview" then
-		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar"
-			elseif C.zones[x] then C.zones[x][6] else nil
+		local passEggs = C.catalog(s.d).passEggs
+		local key = if x == 1 then "VIP"
+			elseif passEggs[x - 1] then passEggs[x - 1].key
+			elseif C.zones[x] then C.zones[x][6]
+			else nil
 		if not key then return end
 		passes.preview(p, s, key)
 		return

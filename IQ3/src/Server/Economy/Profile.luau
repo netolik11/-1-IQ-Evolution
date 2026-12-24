@@ -53,9 +53,10 @@ return function(C)
 		end
 		assert(d.version == 2)
 		assert(d.university == nil or type(d.university) == "boolean")
-		if d.petOrigins then
-			for key,value in d.petOrigins do
-				assert((key=="EggSolar" or key=="EggLunar") and type(value)=="boolean")
+		if d.petOrigins ~= nil then
+			assert(type(d.petOrigins) == "table")
+			for key, value in d.petOrigins do
+				assert(C.passEggByKey[key] ~= nil and type(value) == "boolean")
 			end
 		end
 		local inactive = d.otherCampus

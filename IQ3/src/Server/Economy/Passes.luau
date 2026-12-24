@@ -7,13 +7,7 @@ return function(C, market, studio, sessions, notify)
 			ids[id] = key
 		end
 	end
-	local function rememberOrigin(d,key,university)
-		if key ~= "EggSolar" and key ~= "EggLunar" then return end
-		d.petOrigins = d.petOrigins or {}
-		if d.petOrigins[key] == nil then d.petOrigins[key] = university end
-	end
 	local function verify(p, s, id)
-		local university = s.d.university == true
 		local key = ids[id]
 		s.checks[key] = (s.checks[key] or 0) + 1
 		local seq = s.checks[key]
@@ -26,7 +20,6 @@ return function(C, market, studio, sessions, notify)
 			return
 		end
 		local active = owned == true
-		if active then rememberOrigin(s.d,key,university) end
 		if C.has(s.d, key) ~= active then
 			s.d.access[key] = active or nil
 			notify(p, s, "Access", key)
@@ -53,8 +46,6 @@ return function(C, market, studio, sessions, notify)
 	function api.preview(p, s, key)
 		if studio and C.studioMemory and C.passes[key] == 0 and s.checks then
 			s.d.access[key] = not s.d.access[key] or nil
-			if s.d.access[key] then rememberOrigin(s.d,key,s.d.university == true)
-			elseif s.d.petOrigins then s.d.petOrigins[key]=nil end
 			notify(p, s, "Access", key)
 		end
 	end

@@ -703,7 +703,7 @@ function M.show(name, d, send, replay, keep, selection)
 		end)
 	elseif name == "Pets" then
 		local companions = {}
-		for _, egg in C.passEggs do
+		for _, egg in C.allPassEggs do
 			if C.has(d, egg.key) then
 				table.insert(companions, C.passPet(d,egg))
 			end
@@ -743,6 +743,9 @@ function M.show(name, d, send, replay, keep, selection)
 		local companion = companions[page - #d.pets]
 		if companion then
 			local cStage = U.viewport(p, A.pet(nil, companion.kind, companion.university), 16, yTop, 236, 246, companion.color)
+			local cOrigin = U.pill(cStage, 10, 210, 120, 26, if companion.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
+			cOrigin.ZIndex = 3
+			L(cOrigin, if companion.university then "UNIVERSITY" else "SCHOOL", 4, 1, 112, 24, 13, U.ink).Font = U.fonts.display
 			local cBadge = U.pill(cStage, 10, 10, 96, 24, "D1FAE5", "047857")
 			cBadge.ZIndex = 3
 			L(cBadge, "BONUS ON", 6, 1, 84, 22, 11, "047857").Font = U.fonts.display
@@ -2446,6 +2449,7 @@ function M.mountEggBillboards(map, profile)
 			end
 
 			local triggerAnchor = map:FindFirstChild(anchorName)
+				or (passSpec and passSpec.anchor and map:FindFirstChild(passSpec.anchor))
 			local oldBb = triggerAnchor and triggerAnchor:FindFirstChild("BillboardGui")
 
 			local stand = hatchery and hatchery:WaitForChild(standName, 10)

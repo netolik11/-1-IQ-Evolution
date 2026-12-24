@@ -771,10 +771,12 @@ end
 local bindTraining = require(script.Parent.Effects.Training)
 local bindings = {}
 local updateTraining, mountCampus
-local function station(anchorName, name, selection, title, range)
+local function station(anchorName, name, selection, title, range, fallback)
 	local campus = map
 	task.spawn(function()
-		local part = campus:WaitForChild(anchorName)
+		local part = campus:FindFirstChild(anchorName)
+			or (fallback and campus:FindFirstChild(fallback))
+			or campus:WaitForChild(fallback or anchorName)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = title or name
 		prompt.RequiresLineOfSight = false
@@ -826,7 +828,7 @@ mountCampus = function()
 		station("VIPCash" .. i, "VIP", i, "Get VIP", 7)
 	end
 	for i, egg in C.passEggs do
-		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8)
+		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8, egg.anchor)
 	end
 	station("Mail", "Rewards", nil, "Quests")
 	for i, egg in C.eggs do
@@ -926,7 +928,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 	updateStands()
 	refresh()
 	if event == "Access" then
-		if value == "EggSolar" or value == "EggLunar" then updateEggBoards = M.mountEggBillboards(map,d) end
+		if C.passEggByKey[value] then updateEggBoards = M.mountEggBillboards(map,d) end
 		if U.mode == "Training" or U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Pets" or U.mode == "Shop" then
 			M.show(U.mode, d, send, replay, true)
 		end
