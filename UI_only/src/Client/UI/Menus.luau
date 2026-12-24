@@ -364,6 +364,7 @@ function M.show(name, d, send, replay, keep, selection)
 		root.Parent = p
 
 		local egg = C.passEggs[page - #C.eggs]
+		if egg then egg = C.passPet(d,egg) end
 		local stdEgg = if not egg then C.eggs[page] else nil
 		local isPass = egg ~= nil
 		local eggTitleText = if isPass then egg.name .. " Egg" else stdEgg[1] .. " Egg"
@@ -448,7 +449,7 @@ function M.show(name, d, send, replay, keep, selection)
 		local function showPetTip(cardX, cardY, petId, rarityName, glowHex, chanceText)
 			local ownedCount = 0
 			for _, pItem in d.pets do
-				if pItem.kind == petId then
+				if pItem.kind == petId and pItem.university == (d.university == true) then
 					ownedCount += 1
 				end
 			end
@@ -536,7 +537,7 @@ function M.show(name, d, send, replay, keep, selection)
 			softLabel(tile, "EXCLUSIVE PASS", 6, 4, 210, 22, 15, egg.color, Enum.TextXAlignment.Left, 6)
 
 			softGroundShadow(tile, 0.50, 0.78, 0.46, 0.12, 4)
-			local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, egg.kind), 24, 22, 184, 174, 5, { shadow = false })
+			local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, egg.kind, egg.university), 24, 22, 184, 174, 5, { shadow = false })
 			passSpinner = { setAng = setAng, baseAng = baseAng, spin = 0 }
 
 			softLabel(tile, "100%", 118, 194, 102, 30, 24, "FFFFFF", Enum.TextXAlignment.Right, 6)
@@ -545,10 +546,10 @@ function M.show(name, d, send, replay, keep, selection)
 			infoBox.BackgroundTransparency = 0.04
 			infoBox.ZIndex = 4
 			rarityPill(infoBox, 16, 16, "PASS BONUS SLOT", egg.color, 268)
-			local pName = L(infoBox, C.pets[egg.kind], 16, 54, 268, 36, 24, U.ink, Enum.TextXAlignment.Left)
+			local pName = L(infoBox, C.petName(egg), 16, 54, 268, 36, 24, U.ink, Enum.TextXAlignment.Left)
 			pName.Font = U.fonts.display
 			pName.ZIndex = 5
-			local pMult = L(infoBox, "+" .. C.bonus[egg.kind] .. "% IQ  ·  Always On", 16, 94, 268, 26, 16, "D97706", Enum.TextXAlignment.Left)
+			local pMult = L(infoBox, "+" .. C.petBonus(egg) .. "% IQ  ·  Always On", 16, 94, 268, 26, 16, "D97706", Enum.TextXAlignment.Left)
 			pMult.Font = U.fonts.display
 			pMult.ZIndex = 5
 			local pDesc = L(
@@ -704,7 +705,7 @@ function M.show(name, d, send, replay, keep, selection)
 		local companions = {}
 		for _, egg in C.passEggs do
 			if C.has(d, egg.key) then
-				table.insert(companions, egg)
+				table.insert(companions, C.passPet(d,egg))
 			end
 		end
 		if #d.pets + #companions == 0 then
@@ -720,7 +721,7 @@ function M.show(name, d, send, replay, keep, selection)
 		local equippedBonus = 0
 		local allBonuses = {}
 		for _, pet in d.pets do
-			local bVal = C.bonus[pet.kind] or 0
+			local bVal = C.petBonus(pet)
 			table.insert(allBonuses, bVal)
 			if pet.on then
 				equippedCount += 1
@@ -736,12 +737,12 @@ function M.show(name, d, send, replay, keep, selection)
 		end
 		local hasBetterPet = bestSum > equippedBonus
 		for _, egg in companions do
-			equippedBonus += C.bonus[egg.kind] or 0
+			equippedBonus += C.petBonus(egg) or 0
 		end
 
 		local companion = companions[page - #d.pets]
 		if companion then
-			local cStage = U.viewport(p, A.pet(nil, companion.kind), 16, yTop, 236, 246, companion.color)
+			local cStage = U.viewport(p, A.pet(nil, companion.kind, companion.university), 16, yTop, 236, 246, companion.color)
 			local cBadge = U.pill(cStage, 10, 10, 96, 24, "D1FAE5", "047857")
 			cBadge.ZIndex = 3
 			L(cBadge, "BONUS ON", 6, 1, 84, 22, 11, "047857").Font = U.fonts.display
@@ -752,10 +753,10 @@ function M.show(name, d, send, replay, keep, selection)
 				radius = 14,
 				cardArt = true,
 			})
-			rarityPill(card, 18, 16, "PASS  ·  +" .. C.bonus[companion.kind] .. "% IQ", companion.color, 212)
+			rarityPill(card, 18, 16, "PASS  ·  +" .. C.petBonus(companion) .. "% IQ", companion.color, 212)
 			local eqPill = U.pill(card, 224, 16, 110, 28, U.cardAlt, U.borderSubtle)
 			L(eqPill, equippedCount .. "/" .. C.slots .. " Pets · +" .. equippedBonus .. "%", 4, 2, 102, 24, 11, U.ink).Font = U.fonts.display
-			L(card, C.pets[companion.kind], 18, 54, 314, 40, 25, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
+			L(card, C.petName(companion), 18, 54, 314, 40, 25, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 			L(
 				card,
 				"Always equipped in its own bonus slot while you own the pass. Stacks with regular pets.",
@@ -779,7 +780,10 @@ function M.show(name, d, send, replay, keep, selection)
 		local v = d.pets[page]
 		local tier = (v.kind - 1) % 5 + 1
 		local tierHex = colors[tier]
-		local petStage = U.viewport(p, A.pet(nil, v.kind), 16, yTop, 236, 246, tierHex)
+		local petStage = U.viewport(p, A.pet(nil, v.kind, v.university), 16, yTop, 236, 246, tierHex)
+		local origin = U.pill(petStage, 10, 210, 120, 26, if v.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
+		origin.ZIndex = 3
+		L(origin, if v.university then "UNIVERSITY" else "SCHOOL", 4, 1, 112, 24, 13, U.ink).Font = U.fonts.display
 		if v.on then
 			local eChip = U.pill(petStage, 10, 10, 90, 24, "D1FAE5", "047857")
 			eChip.ZIndex = 3
@@ -791,11 +795,11 @@ function M.show(name, d, send, replay, keep, selection)
 			else
 				for _, pet in d.pets do
 					if pet.on then
-						minEq = math.min(minEq, C.bonus[pet.kind] or 0)
+						minEq = math.min(minEq, C.petBonus(pet))
 					end
 				end
 			end
-			if (C.bonus[v.kind] or 0) > minEq then
+			if (C.petBonus(v) or 0) > minEq then
 				local sChip = U.pill(petStage, 10, 10, 108, 24, "D1FAE5", "047857")
 				sChip.ZIndex = 3
 				L(sChip, "▲ STRONGER!", 4, 1, 100, 22, 11, "047857").Font = U.fonts.display
@@ -808,10 +812,10 @@ function M.show(name, d, send, replay, keep, selection)
 		end
 
 		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
-		rarityPill(card, 18, 14, string.upper(C.rarity[tier]) .. "  ·  +" .. C.bonus[v.kind] .. "% IQ", tierHex, 212)
+		rarityPill(card, 18, 14, string.upper(C.rarity[tier]) .. "  ·  +" .. C.petBonus(v) .. "% IQ", tierHex, 212)
 		local eqPill = U.pill(card, 224, 14, 110, 28, U.cardAlt, U.borderSubtle)
 		L(eqPill, equippedCount .. "/" .. C.slots .. " Pets · +" .. equippedBonus .. "%", 4, 2, 102, 24, 11, U.ink).Font = U.fonts.display
-		L(card, C.pets[v.kind] .. "  #" .. v.id, 18, 50, 314, 34, 21, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
+		L(card, C.petName(v) .. "  #" .. v.id, 18, 50, 314, 34, 21, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 
 		U.focus(B(card, if v.on then "Unequip" else "Equip", 18, 98, 152, 50, if v.on then U.slate else U.green, function()
 			send("Toggle", v.id)
@@ -832,7 +836,7 @@ function M.show(name, d, send, replay, keep, selection)
 			end
 			local f = U.open("Delete", "Delete permanently?")
 			local warnCard = U.card(f, 36, 92, 560, 120, { bg = U.cardBg, stroke = U.red, strokeWidth = 2, radius = 14 })
-			L(warnCard, C.pets[v.kind] .. "  #" .. v.id, 20, 18, 520, 42, 26, tierHex).Font = U.fonts.display
+			L(warnCard, C.petName(v) .. "  #" .. v.id, 20, 18, 520, 42, 26, tierHex).Font = U.fonts.display
 			L(warnCard, "This companion will be removed forever.", 20, 68, 520, 30, 16, U.textSecondary)
 			B(f, "Keep", 36, 250, 270, 60, U.green, redraw, { font = U.fonts.display, textSize = 20 })
 			B(f, "Delete", 326, 250, 270, 60, U.red, function()
@@ -1032,27 +1036,20 @@ function M.show(name, d, send, replay, keep, selection)
 				color = U.purple,
 				icon = "vip",
 			},
-			{
-				key = C.passEggs[1].key,
-				previewId = 2,
-				title = C.pets[C.passEggs[1].kind],
-				tag = string.upper(C.passEggs[1].name) .. " EGG PASS",
-				stat = "+" .. C.f(C.bonus[C.passEggs[1].kind]) .. "% IQ · Bonus",
-				desc = "Permanent companion with its own slot",
-				color = C.passEggs[1].color,
-				petId = C.passEggs[1].kind,
-			},
-			{
-				key = C.passEggs[2].key,
-				previewId = 3,
-				title = C.pets[C.passEggs[2].kind],
-				tag = string.upper(C.passEggs[2].name) .. " EGG PASS",
-				stat = "+" .. C.f(C.bonus[C.passEggs[2].kind]) .. "% IQ · Bonus",
-				desc = "Permanent companion with its own slot",
-				color = C.passEggs[2].color,
-				petId = C.passEggs[2].kind,
-			},
 		}
+		for i,offer in C.passEggs do
+			local pet = C.passPet(d,offer)
+			table.insert(shopPasses, {
+				key = pet.key,
+				previewId = i + 1,
+				title = C.petName(pet),
+				tag = string.upper(pet.name) .. " EGG PASS",
+				stat = "+" .. C.f(C.petBonus(pet)) .. "% IQ · Bonus",
+				desc = "Permanent companion with its own slot",
+				color = pet.color,
+				pet = pet,
+			})
+		end
 
 		local ownedCount = 0
 		local passBonusIq = 0
@@ -1071,16 +1068,16 @@ function M.show(name, d, send, replay, keep, selection)
 			local owned = C.has(d, item.key)
 			if owned then
 				ownedCount += 1
-				if item.petId then
-					passBonusIq += C.bonus[item.petId] or 0
+				if item.pet then
+					passBonusIq += C.petBonus(item.pet)
 				end
 			end
 
 			local topTag = U.pill(card, 14, 10, 164, 22, if owned then "D1FAE5" else item.color, if owned then "10B981" else nil)
 			L(topTag, if owned then "OWNED ✓" else item.tag, 6, 1, 152, 20, 11, if owned then "047857" else "FFFFFF").Font = U.fonts.display
 
-			if item.petId then
-				U.viewport(card, A.pet(nil, item.petId), 14, 38, 164, 128, item.color)
+			if item.pet then
+				U.viewport(card, A.pet(nil, item.pet.kind, item.pet.university), 14, 38, 164, 128, item.color)
 			else
 				local stageHex = col("FFFFFF"):Lerp(col(item.color), 0.22):ToHex()
 				local stageBox = U.card(card, 14, 38, 164, 128, {
@@ -1311,14 +1308,14 @@ function M.hatch(id, d, send, replay)
 	local otherEqCount, minOtherBonus = 0, math.huge
 	if d and d.pets then
 		for _, pet in d.pets do
-			if pet.kind == id and (not targetPet or pet.id > targetPet.id) then
+			if pet.kind == id and pet.university == (d.university == true) and (not targetPet or pet.id > targetPet.id) then
 				targetPet = pet
 			end
 		end
 		for _, pet in d.pets do
 			if pet.on and (not targetPet or pet.id ~= targetPet.id) then
 				otherEqCount += 1
-				minOtherBonus = math.min(minOtherBonus, C.bonus[pet.kind] or 0)
+				minOtherBonus = math.min(minOtherBonus, C.petBonus(pet))
 			end
 		end
 	end
@@ -2309,7 +2306,7 @@ function M.hatch(id, d, send, replay)
 	end)
 end
 
-function M.mountEggBillboards(map)
+function M.mountEggBillboards(map, profile)
 	local p = Players.LocalPlayer
 	local pGui = p and (p:FindFirstChild("PlayerGui") or p:WaitForChild("PlayerGui"))
 	if not pGui then
@@ -2400,7 +2397,7 @@ function M.mountEggBillboards(map)
 		return lbl
 	end
 
-	local function addScalePetViewport(parent, petId, x, y, w, h, aspect, z)
+	local function addScalePetViewport(parent, petId, x, y, w, h, aspect, z, university)
 		local vp = Instance.new("ViewportFrame")
 		vp.Position = UDim2.fromScale(x, y)
 		vp.Size = UDim2.fromScale(w, h)
@@ -2415,7 +2412,7 @@ function M.mountEggBillboards(map)
 		cam.FieldOfView = 42
 		vp.CurrentCamera = cam
 
-		local m = A.pet(nil, petId)
+		local m = A.pet(nil, petId, university)
 		m.Parent = vp
 		local cf, size = m:GetBoundingBox()
 		local fitY = math.max(size.Y, size.X / math.max(0.65, aspect or 1.4), size.Z)
@@ -2437,6 +2434,7 @@ function M.mountEggBillboards(map)
 				passSpec = C.passEggs[idx]
 				anchorName = passSpec.key
 				standName = passSpec.name
+				passSpec = C.passPet(profile,passSpec)
 				eggTitle = passSpec.name .. " Egg"
 				accentHex = passSpec.color
 			else
@@ -2544,17 +2542,17 @@ function M.mountEggBillboards(map)
 				addBoardStuds(leftTile, bodyW * 0.42, bodyH * 0.86, 0.52, 0.10, 4, 0.48, "FFFFFF")
 				local oval = makeBox(leftTile, 0.22, 0.66, 0.56, 0.14, "090E1A", 0.5, 4)
 				oval.BackgroundTransparency = 0.78
-				addScalePetViewport(leftTile, passSpec.kind, 0.08, 0.05, 0.84, 0.68, 1.35, 5)
+				addScalePetViewport(leftTile, passSpec.kind, 0.08, 0.05, 0.84, 0.68, 1.35, 5, passSpec.university)
 				local pctPill = makeBox(leftTile, 0.14, 0.74, 0.72, 0.21, accentHex, 0.5, 5, U.ink, 1.6)
 				makeText(pctPill, "100%", 0.06, 0.06, 0.88, 0.88, "FFFFFF", Enum.TextXAlignment.Center, 6, 1.8, 34)
 
 				local rightPanel = makeBox(body, 0.48, 0.07, 0.49, 0.86, "FFFFFF", 0.09, 4, "CBD5E1", 1.5)
 				local tagPill = makeBox(rightPanel, 0.08, 0.10, 0.84, 0.22, accentHex, 0.5, 5)
 				makeText(tagPill, "EXCLUSIVE PASS", 0.06, 0.08, 0.88, 0.84, "FFFFFF", Enum.TextXAlignment.Center, 6, 1.4, 24)
-				makeText(rightPanel, C.pets[passSpec.kind] or "Pet", 0.08, 0.36, 0.84, 0.24, U.ink, Enum.TextXAlignment.Left, 5, 0, 34)
+				makeText(rightPanel, C.petName(passSpec), 0.08, 0.36, 0.84, 0.24, U.ink, Enum.TextXAlignment.Left, 5, 0, 34)
 				makeText(
 					rightPanel,
-					"+" .. C.f(C.bonus[passSpec.kind] or 0) .. "% IQ",
+					"+" .. C.f(C.petBonus(passSpec)) .. "% IQ",
 					0.08,
 					0.60,
 					0.84,

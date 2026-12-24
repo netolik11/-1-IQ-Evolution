@@ -5,7 +5,7 @@ local C = {
 	duration = 15,
 	keepPending = true,
 	slots = 3,
-	capacity = 120,
+	capacity = 240,
 	levels = { "Beginner", "Elementary", "Intermediate", "Advanced", "Expert" },
 	subjects = {
 		"Warm-up",
@@ -156,7 +156,9 @@ for i,row in C.zones do
 end
 for i,v in C.bonus do uni.bonus[i] = v*2 end
 for i,v in C.passEggs do
+	v.university = false
 	uni.passEggs[i] = table.clone(v)
+	uni.passEggs[i].university = true
 	uni.passEggs[i].name = if i==1 then "Aurora" else "Eclipse"
 end
 uni.subjects = table.clone(C.subjects)
@@ -164,6 +166,25 @@ uni.subjects[1],uni.subjects[6],uni.subjects[15] = "Orientation","Quantitative L
 C.university = uni
 function C.catalog(d)
 	return if d.university then uni else C.school
+end
+-- kind is local to an egg catalog. Only the pet's origin chooses its stats.
+function C.petBonus(pet)
+	return C.catalog(pet).bonus[pet.kind] or 0
+end
+function C.petName(pet)
+	return C.catalog(pet).pets[pet.kind]
+end
+function C.petCode(pet)
+	return (if pet.university then "U" else "S") .. pet.kind
+end
+function C.passPet(d, egg)
+	local origin = d.petOrigins and d.petOrigins[egg.key]
+	if origin == nil then origin = d.university == true end
+	local source = if origin then C.university else C.school
+	for _,variant in source.passEggs do
+		if variant.key == egg.key then return variant end
+	end
+	error("Unknown companion pass")
 end
 function C.offset(d)
 	return if d.university then C.universityX else 0
@@ -310,11 +331,11 @@ function C.gain(d, i)
 	local catalog = C.catalog(d)
 	local bonus = 100
 	for _, egg in catalog.passEggs do
-		if C.has(d, egg.key) then bonus += catalog.bonus[egg.kind] end
+		if C.has(d, egg.key) then bonus += C.petBonus(C.passPet(d,egg)) end
 	end
 	for _, p in d.pets do
 		if p.on then
-			bonus += catalog.bonus[p.kind] or 0
+			bonus += C.petBonus(p)
 		end
 	end
 	local skin = catalog.skins[d.skin] or catalog.skins[1]

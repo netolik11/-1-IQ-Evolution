@@ -72,11 +72,11 @@ local function updateAvatar(p, d)
 	local kinds = {}
 	for _, v in d.pets do
 		if v.on then
-			table.insert(kinds, tostring(v.kind))
+			table.insert(kinds, C.petCode(v))
 		end
 	end
 	for _, egg in C.passEggs do
-		if C.has(d, egg.key) then table.insert(kinds, tostring(egg.kind)) end
+		if C.has(d, egg.key) then table.insert(kinds, C.petCode(C.passPet(d,egg))) end
 	end
 	p:SetAttribute("Buddies", table.concat(kinds, ","))
 	local count = 1

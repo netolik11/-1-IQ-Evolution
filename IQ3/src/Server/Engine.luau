@@ -201,13 +201,13 @@ return function(C, question)
 					d.wins -= cost
 					d.progress[4] += 1
 					local kind = (x - 1) * 5 + i
-					table.insert(d.pets, { kind = kind, id = d.serial, on = false, lock = false })
+					table.insert(d.pets, { kind = kind, university = d.university == true, id = d.serial, on = false, lock = false })
 					return "Hatched", kind
 				end
 			end
 		elseif a == "Best" then
 			table.sort(d.pets, function(p, q)
-				return catalog.bonus[p.kind] > catalog.bonus[q.kind]
+				return C.petBonus(p) > C.petBonus(q)
 			end)
 			for i, p in d.pets do
 				p.on = i <= C.slots
@@ -295,13 +295,13 @@ return function(C, question)
 		end
 		return event, value
 	end
-	-- Swap only campus-specific progress. The inactive inventory stays in the save.
+	-- Only outfits and course progress change at a portal.
 	function E.travel(s)
 		local d = s.d
 		if s.b or d.pending > 0 then return false end
-		local nextCampus = d.otherCampus or {skin=1,owned={true},pets={},serial=0,best=0,index=1,scale=1}
+		local nextCampus = d.otherCampus or {skin=1,owned={true},best=0,index=1,scale=1}
 		local previous = {}
-		for _,key in {"skin","owned","pets","serial","best","index","scale"} do
+		for _,key in {"skin","owned","best","index","scale"} do
 			previous[key],d[key] = d[key],nextCampus[key]
 		end
 		d.otherCampus = previous

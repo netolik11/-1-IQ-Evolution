@@ -98,3 +98,25 @@ records.student_52 = serde.encode("json", row)
 local corrupt = records.student_52
 assert(not S.load(user) and records.student_52 == corrupt)
 print("Mock store passed: JSON rejoin, lease exclusion, outage, expiry, stale write rejection and future schema")
+
+-- Simulate two full legacy bags with duplicate local identifiers.
+for _,university in {false,true} do
+	local d=profile(C).new()
+	d.university=university
+	d.serial=120
+	d.otherCampus={skin=1,owned={true},pets={},serial=120,best=0,index=1,scale=1}
+	for i=1,120 do
+		d.pets[i]={kind=1,id=i,on=i<=2,lock=true}
+		d.otherCampus.pets[i]={kind=1,id=i,on=i<=3,lock=false}
+	end
+	local function roundTrip()
+		d=profile(C).read(serde.decode("json",serde.encode("json",d)))
+	end
+	roundTrip()
+	roundTrip()
+	assert(#d.pets==240 and d.serial==240 and d.otherCampus.pets==nil)
+	assert(d.pets[1].university==university and d.pets[121].university~=university)
+	assert(d.pets[1].on and d.pets[2].on and d.pets[121].on and not d.pets[122].on)
+	assert(d.pets[1].lock and not d.pets[121].lock and d.pets[1].id~=d.pets[121].id)
+end
+print("Both legacy inventory directions, ID collisions, 240 pets and repeat JSON rejoin passed")

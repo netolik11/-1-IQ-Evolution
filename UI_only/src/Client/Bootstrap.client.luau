@@ -587,7 +587,7 @@ local function refresh()
 
 	local eqBonus, bestBonus, petBonuses = 0, 0, {}
 	for _, pet in d.pets do
-		local bVal = C.bonus[pet.kind] or 0
+		local bVal = C.petBonus(pet)
 		table.insert(petBonuses, bVal)
 		if pet.on then
 			eqBonus += bVal
@@ -794,7 +794,7 @@ local function station(anchorName, name, selection, title, range)
 end
 
 mountCampus = function()
-	updateEggBoards = M.mountEggBillboards(map)
+	updateEggBoards = M.mountEggBillboards(map,d)
 	if bindings[map] then
 		stands, updateTraining = table.unpack(bindings[map])
 		return
@@ -926,6 +926,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 	updateStands()
 	refresh()
 	if event == "Access" then
+		if value == "EggSolar" or value == "EggLunar" then updateEggBoards = M.mountEggBillboards(map,d) end
 		if U.mode == "Training" or U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Pets" or U.mode == "Shop" then
 			M.show(U.mode, d, send, replay, true)
 		end

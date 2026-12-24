@@ -45,3 +45,17 @@ finish(player,123,true)
 assert(not C.has(session.d,"VIP"))
 C.passes.VIP = 0
 print("Pass verification, replay, Studio isolation and profile reset passed")
+
+local preview = create(C, market, true, sessions, function() end)
+preview.start(player,session)
+preview.preview(player,session,"EggSolar")
+session.d.university=true
+local pet=C.passPet(session.d,C.school.passEggs[1])
+assert(C.petName(pet)=="Solar Owl" and C.petBonus(pet)==1800 and C.has(session.d,"EggSolar"))
+preview.preview(player,session,"EggLunar")
+session.d.university=false
+local second=C.passPet(session.d,C.school.passEggs[2])
+assert(C.petName(second)=="Eclipse Lynx" and C.petBonus(second)==6000)
+assert(C.gain(session.d)==.25*79)
+assert(not C.has(P.read(table.clone(session.d)),"EggSolar"))
+print("Pass companion variants stay fixed without persisting ownership")

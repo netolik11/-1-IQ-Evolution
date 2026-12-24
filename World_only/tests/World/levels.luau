@@ -108,3 +108,40 @@ pressed=nil
 menus.show("Rebirth",{iq=0,r=C.maxRebirths,pending=0},send)
 assert(not pressed)
 print("Rebirth dialog passed: live threshold, pending Wins, next cycle, final cap")
+
+-- Paging between same-kind pets must keep each preview, bonus and Toggle target.
+local actions,labels,preview = {},{},nil
+U.rarity={"22C55E"}
+U.applyPillArt=function() end
+U.viewport=function(parent) return create("Frame",parent) end
+U.label=function(parent,text)
+	labels[text]=true
+	return create("TextLabel",parent)
+end
+U.button=function(parent,text,_,_,_,_,_,callback)
+	actions[text]=callback
+	return create("TextButton",parent)
+end
+local art={pet=function(_,id,uni) preview={kind=id,university=uni} end}
+env.game={GetService=function() return {Shared={Config=C,Assets={Art=art}}} end}
+local pets=lua.load(ui.Menus.Source,{environment=env,injectGlobals=true})()
+local selected
+local function toggle(action,id)
+	assert(action=="Toggle")
+	selected=id
+end
+d={wins=0,pets={{kind=1,id=5,university=false,on=true},{kind=1,id=7,university=true,on=false}}}
+for _,world in {true,false} do
+	d.university=world
+	C.displayCampus(d)
+	actions,labels={},{}
+	pets.show("Pets",d,toggle)
+	assert(preview.university==false and labels.SCHOOL and labels["Pencil Pet  #5"])
+	actions.Unequip()
+	assert(selected==5)
+	actions["›"]()
+	assert(preview.university and labels.UNIVERSITY and labels["Quill Scout  #7"])
+	actions.Equip()
+	assert(selected==7)
+end
+print("Pets menu passed: both campus previews and selection by individual ID")

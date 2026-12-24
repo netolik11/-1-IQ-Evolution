@@ -53,10 +53,18 @@ return function(C)
 		end
 		assert(d.version == 2)
 		assert(d.university == nil or type(d.university) == "boolean")
-		if d.otherCampus then
+		if d.petOrigins then
+			for key,value in d.petOrigins do
+				assert((key=="EggSolar" or key=="EggLunar") and type(value)=="boolean")
+			end
+		end
+		local inactive = d.otherCampus
+		if inactive then
 			local other = P.new()
-			for _,key in {"skin","owned","pets","serial","best","index","scale"} do
-				other[key] = d.otherCampus[key]
+			for _,key in {"skin","owned","best","index","scale"} do other[key] = inactive[key] end
+			other.university = not d.university
+			if inactive.pets ~= nil or inactive.serial ~= nil then
+				other.pets,other.serial = inactive.pets,inactive.serial
 			end
 			P.read(other)
 		end
@@ -92,6 +100,8 @@ return function(C)
 		local seen, on = {}, 0
 		assert(#d.pets <= C.capacity)
 		for _, p in d.pets do
+			if p.university == nil then p.university = d.university == true end
+			assert(type(p.university)=="boolean")
 			integer(p.id, d.serial)
 			integer(p.kind, #C.pets)
 			assert(p.kind > 0 and p.id > 0 and not seen[p.id] and type(p.on) == "boolean" and type(p.lock) == "boolean")
@@ -101,6 +111,23 @@ return function(C)
 			end
 		end
 		assert(on <= C.slots)
+		-- Pre-shared saves had two ID sequences. Preserve active IDs and equipment.
+		if inactive and inactive.pets then
+			assert(#d.pets + #inactive.pets <= C.capacity)
+			d.serial = math.max(d.serial,inactive.serial)
+			for _,pet in inactive.pets do
+				if seen[pet.id] then
+					d.serial += 1
+					pet.id = d.serial
+				end
+				if pet.on then
+					pet.on = on < C.slots
+					if pet.on then on += 1 end
+				end
+				table.insert(d.pets,pet)
+			end
+			inactive.pets,inactive.serial = nil,nil
+		end
 		for k, v in P.new().settings do
 			assert(type(d.settings[k]) == type(v))
 			if type(v) == "number" then

@@ -32,12 +32,12 @@ local function refresh(p, c)
 		str = ""
 	end
 	local row = cache[p]
-	local uni = p:GetAttribute("University") == true
-	if not row or row.uni ~= uni or row.str ~= str or row.c ~= c then
+	if not row or row.str ~= str or row.c ~= c then
 		clear(p)
-		row = { uni = uni, str = str, c = c, models = {}, animate = {} }
+		row = { str = str, c = c, models = {}, animate = {} }
 		cache[p] = row
-		for n in str:gmatch("%d+") do
+		for origin,n in str:gmatch("([SU])(%d+)") do
+			local uni = origin == "U"
 			local m = A.pet(workspace, tonumber(n),uni)
 			A.text(m.PrimaryPart, (if uni then C.university else C.school).pets[tonumber(n)], 90, 17, 1.4)
 			m:PivotTo(c:GetPivot())

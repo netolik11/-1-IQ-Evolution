@@ -402,7 +402,7 @@ assert(run("Skin",3)=="Notice")
 assert(run("Skin",2)=="Outfit" and s.d.wins==485)
 assert(run("Hatch",1)=="Hatched" and s.d.wins==453)
 local uniPet=s.d.pets[1].kind
-assert(E.travel(s) and not s.d.university and #s.d.pets==0 and s.d.skin==2)
+assert(E.travel(s) and not s.d.university and #s.d.pets==1 and s.d.skin==2)
 assert(C.gain(s.d)==initialGain)
 s.d=P.read(s.d)
 assert(E.travel(s) and s.d.pets[1].kind==uniPet)
@@ -414,6 +414,40 @@ for i=1,15 do
 end
 local px,pz=C.pad(15)
 assert(E.step(s,px,3,pz,true)=="Final")
-assert(s.d.best==15 and E.travel(s) and s.d.best==0 and #s.d.pets==0)
+assert(s.d.best==15 and E.travel(s) and s.d.best==0 and #s.d.pets==1)
 assert(E.travel(s) and s.d.best==15)
-print("Both inventories, separate courses, 15 university victories and return passed")
+print("Shared pets, separate courses, 15 university victories and return passed")
+
+-- A school and university pet can share the same kind without sharing identity.
+s=new()
+s.d.wins=500
+assert(run("Hatch",1)=="Hatched")
+local pet=s.d.pets[1]
+local schoolName,schoolBonus=C.petName(pet),C.petBonus(pet)
+assert(run("Toggle",pet.id)=="Pets" and pet.on)
+run("Lock",pet.id)
+assert(E.travel(s) and #s.d.pets==1 and pet.on and pet.lock)
+C.displayCampus(s.d)
+assert(C.petName(pet)==schoolName and C.petBonus(pet)==schoolBonus)
+assert(C.petCode(pet)=="S"..pet.kind)
+t+=3
+assert(run("Hatch",1)=="Hatched")
+local uni=s.d.pets[2]
+uni.kind=pet.kind
+assert(uni.university and C.petName(uni)~=schoolName and C.petBonus(uni)==2*schoolBonus)
+assert(run("Toggle",uni.id)=="Pets")
+for i=1,6 do
+	assert(E.travel(s))
+	C.displayCampus(s.d)
+	assert(#s.d.pets==2 and pet.on and uni.on and pet.lock)
+	assert(C.petCode(uni)=="U"..pet.kind and C.petCode(pet)=="S"..pet.kind)
+	assert(C.gain(s.d)==.25*C.catalog(s.d).skins[1][3]*(100+3*schoolBonus)/100)
+end
+run("Best")
+assert(s.d.pets[1]==uni)
+run("Toggle",uni.id)
+assert(not uni.on and pet.on)
+run("Delete",pet.id)
+assert(#s.d.pets==2)
+C.displayCampus({})
+print("Mixed pet origin, appearance codes, bonuses, equipment, ranking and lock passed")
