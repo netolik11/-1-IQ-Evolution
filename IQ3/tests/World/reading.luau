@@ -19,6 +19,7 @@ local player={Character=char,GetAttribute=function() return index end}
 local players={LocalPlayer=player,GetPlayers=function() return {player} end,PlayerRemoving={Connect=function(_,fn) removed=fn end}}
 local services={Players=players,RunService=sim,ReplicatedStorage=rs}
 local env={Vector3=rb.Vector3,CFrame=rb.CFrame}
+env.require=function(module) return lua.load(module.Source)() end
 env.game={GetService=function(_,n) return services[n] end}
 local camera=rb.Instance.new("Camera")
 camera.Name="CurrentCamera"
@@ -37,16 +38,21 @@ for _,rig in {"R6","R15"} do
 	for i=1,8 do
 		index=i
 		local low,high=100,-100
+		local cycles,wasHigh=0,false
 		local minimum,maximum=100,-100
 		for frame=1,60 do
 			driver(1/60)
 			local m=stage["Source"..i]
 			local marker=if i==8 then m.Cursor elseif i==6 then m.Selector else m.Leaf
 			local x=if i==8 then marker.Transparency else marker.CFrame.X
+			local isHigh=if i==8 then x==1 elseif i==6 then x>0 else marker.Transparency==0
+			if isHigh and not wasHigh then cycles+=1 end
+			wasHigh=isHigh
 			low,high=math.min(low,x),math.max(high,x)
 			local y=shoulder.Transform.LookVector.Y
 			minimum,maximum=math.min(minimum,y),math.max(maximum,y)
 		end
+		assert(cycles==3,rig..i.." cycles: "..cycles)
 		assert(high-low>.3 and maximum-minimum>.01,rig..i)
 		index=nil
 		driver(0)

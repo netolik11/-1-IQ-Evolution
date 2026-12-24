@@ -4,6 +4,7 @@ local Run = game:GetService("RunService")
 local Players = game:GetService("Players")
 local V,F,R = Vector3.new,CFrame.new,CFrame.Angles
 local pi = math.pi
+local rate = require(RS.Shared.Config).autoStudyRate
 local Reading = {}
 local states = {}
 local pulse = 0
@@ -96,9 +97,7 @@ function Reading.tap()
 end
 function Reading.bind(U,world,view)
 	world=world or workspace
-	local elapsed=0
 	Run.PreSimulation:Connect(function(dt)
-		elapsed+=dt
 		local t=os.clock()
 		local camera=view or world.CurrentCamera
 		for _,p in Players:GetPlayers() do
@@ -118,7 +117,8 @@ function Reading.bind(U,world,view)
 			end
 			if state then
 				local extra=if p==Players.LocalPlayer then math.max(0,1-(t-pulse)*6) else 0
-				animate(state,root,elapsed,U.isReduced(),extra)
+				state.cycles = (state.cycles or 0) + dt * rate
+				animate(state,root,state.cycles,U.isReduced(),extra)
 			end
 		end
 	end)

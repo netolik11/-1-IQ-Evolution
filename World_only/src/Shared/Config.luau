@@ -1,6 +1,7 @@
 local C = {
 	studioMemory = true,
 	clickRate = 8,
+	autoStudyRate = 3,
 	duration = 15,
 	keepPending = true,
 	slots = 3,

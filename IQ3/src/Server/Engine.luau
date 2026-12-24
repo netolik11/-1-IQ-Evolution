@@ -79,13 +79,15 @@ return function(C, question)
 		return "Study", gain
 	end
 	-- Called only by the server sampler. Never accept auto ticks from Action.
+	local interval = 1 / C.autoStudyRate
 	function E.train(s, zone, t)
 		if s.b or not zone or not C.canTrain(s.d, zone) then
 			s.training, s.nextStudy = nil, nil
 		elseif s.training ~= zone then
-			s.training, s.nextStudy = zone, t + 1
-		elseif t >= s.nextStudy then
-			s.nextStudy = math.max(s.nextStudy + 1, t + 0.9)
+			s.training, s.nextStudy = zone, t + interval
+		elseif t + 1e-6 >= s.nextStudy then
+			-- Keep the scheduled cadence across sampler jitter, without a backlog after stalls.
+			s.nextStudy = math.max(s.nextStudy + interval, t + interval * 0.5)
 			return earn(s.d, zone)
 		end
 	end

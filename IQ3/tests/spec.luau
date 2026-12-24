@@ -333,13 +333,13 @@ run("Study")
 assert(C.iqLevel(s.d)==1)
 s.d.iq=29.75
 E.train(s,1,0)
-E.train(s,1,1)
+E.train(s,1,1/3)
 local level,extra=C.iqLevel(s.d)
 assert(level==2 and extra==.25)
 s=new()
 assert(not E.train(s,1,0))
-assert(not E.train(s,1,.9))
-assert(E.train(s,1,1)=="Study" and s.d.iq==.5)
+assert(not E.train(s,1,.32))
+assert(E.train(s,1,1/3)=="Study" and s.d.iq==.5)
 run("Study",0,0,1)
 assert(s.d.iq==1)
 assert(not E.train(s,2,3) and not E.train(s,4,4))
@@ -365,6 +365,30 @@ for i,row in C.zones do
 end
 assert(count==3)
 print("IQ progression, migration, rebirth, auto study, bonus clicks and pass order passed")
+
+-- Same per-tick IQ for manual and auto, three automatic rewards per second.
+for _,campus in {false,true} do
+	for i=1,#C.zones do
+		s=new()
+		s.d.university,s.d.r=campus,15
+		s.d.access={Archive=true,Library=true,Computer=true}
+		local gain=C.gain(s.d,i)
+		local count=0
+		for frame=0,100 do
+			local event,amount=E.train(s,i,frame/10)
+			if event then
+				assert(event=="Study" and amount==gain)
+				count+=1
+			end
+		end
+		assert(count==30 and s.d.iq==30*gain)
+		run("Study",0,0,i)
+		assert(s.d.iq==31*gain)
+		assert(not E.train(s,nil,10.1) and not E.train(s,i,11))
+		assert(not E.train(s,i,11.3))
+	end
+end
+print("3 auto ticks/s and unchanged manual gain in 16 zones passed")
 
 -- One player can travel without changing anyone else's economy.
 s=new()
