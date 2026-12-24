@@ -69,11 +69,13 @@ function A.book(parent, cf, col)
 	end
 	m:Destroy()
 end
+local PET_MODELS = { 1, 2, 3, 4, 5, 10, 6, 7, 8, 9, 14, 15, 16, 17 }
 function A.pet(parent, id, university)
-	local pet = A.copy("Pet" .. id, parent)
+	local modelId = PET_MODELS[id] or id
+	local pet = A.copy("Pet" .. modelId, parent)
 	if university == nil then university = A.university end
 	if university then
-		local tint = rgb(({"18C9BA","6C72EB","FFB336","0D96C4","B877FA"})[(id-1)%5+1])
+		local tint = rgb(({"18C9BA","6C72EB","FFB336","0D96C4","B877FA","FF4D8D"})[(id-1)%6+1])
 		for _,piece in pet:GetDescendants() do
 			if piece:IsA("BasePart") then piece.Color = piece.Color:Lerp(tint,.42) end
 		end

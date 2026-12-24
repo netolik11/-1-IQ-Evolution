@@ -597,7 +597,7 @@ local function refresh()
 	iq.Text = f(d.iq) .. " IQ"
 	gain.Text = "+" .. f(C.gain(d, zone)) .. (if zone and C.canTrain(d, zone) then " / tap + auto" else "/tap")
 	wins.Text = f(d.wins) .. " Wins"
-	totalMult.Text = "×" .. f(C.gain(d, zone) / 0.25) .. " Total"
+	totalMult.Text = "×" .. f(C.gain(d, zone) / 0.5) .. " Total"
 	reb.Text = d.r .. " Reb (×" .. (d.r + 1) .. ")"
 
 	if not U.isReduced() then
@@ -842,7 +842,7 @@ mountCampus = function()
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = "Unlock"
 			prompt.ObjectText = v[1] .. "  ×" .. v[3]
-			prompt.ActionText = "Unlock • Robux"
+			prompt.ActionText = "Unlock • " .. (if C.passPrices and C.passPrices[v[6]] then C.passPrices[v[6]] .. " R$" else "Robux")
 			prompt.RequiresLineOfSight = false
 			prompt.KeyboardKeyCode = Enum.KeyCode.F
 			prompt.MaxActivationDistance = 8
@@ -860,7 +860,8 @@ mountCampus = function()
 		station("VIPCash" .. i, "VIP", i, "Get VIP", 7)
 	end
 	for i, egg in C.passEggs do
-		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8, egg.anchor)
+		local priceTag = if C.passPrices and C.passPrices[egg.key] then C.passPrices[egg.key] .. " R$" else "Robux"
+		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  " .. priceTag, 8, egg.anchor)
 	end
 	station("Mail", "Rewards", nil, "Quests")
 	for i, egg in C.eggs do

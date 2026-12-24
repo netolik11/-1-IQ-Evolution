@@ -13,8 +13,8 @@ local col = Color3.fromHex
 local L, B = U.label, U.button
 local D = UDim2.fromOffset
 local colors = U.rarity
-local TIER_GLOW = { "FFFFFF", "22C55E", "0EA5E9", "A855F7", "FACC15" }
-local TIER_CORE = { "F8FAFC", "86EFAC", "7DD3FC", "E9D5FF", "FEF08A" }
+local TIER_GLOW = { "FFFFFF", "22C55E", "0EA5E9", "A855F7", "FACC15", "F43F5E" }
+local TIER_CORE = { "F8FAFC", "86EFAC", "7DD3FC", "E9D5FF", "FEF08A", "FDA4AF" }
 
 local M = {}
 local page = 1
@@ -368,7 +368,9 @@ function M.show(name, d, send, replay, keep, selection)
 		local stdEgg = if not egg then C.eggs[page] else nil
 		local isPass = egg ~= nil
 		local eggTitleText = if isPass then egg.name .. " Egg" else stdEgg[1] .. " Egg"
-		local costText = if isPass then (if C.has(d, egg.key) then "OWNED" else "PASS") else C.f(stdEgg[2])
+		local costText = if isPass
+			then (if C.has(d, egg.key) then "OWNED" elseif C.passPrices and C.passPrices[egg.key] then C.passPrices[egg.key] .. " R$" else "PASS")
+			else C.f(stdEgg[2])
 		local canAfford = if isPass then C.has(d, egg.key) else d.wins >= stdEgg[2]
 
 		-- Showcase Title & Trophy Cost Header above Dark Stud Grid on white modal background
@@ -565,16 +567,17 @@ function M.show(name, d, send, replay, keep, selection)
 			)
 			pDesc.ZIndex = 5
 		else
-			-- Pyramid 3 + 2 Grid of Pet Tiles with Paint-Splatter Aura & Drop Chances
+			-- 3 x 2 Grid of Pet Tiles with Paint-Splatter Aura & Drop Chances
 			local coords = {
 				{ 18, 8 },
 				{ 211, 8 },
 				{ 404, 8 },
-				{ 112, 128 },
-				{ 310, 128 },
+				{ 18, 128 },
+				{ 211, 128 },
+				{ 404, 128 },
 			}
 			for i, w in C.odds do
-				local id = (page - 1) * 5 + i
+				local id = (page - 1) * #C.odds + i
 				local xy = coords[i]
 				local tile = Instance.new("Frame")
 				tile.Name = "PetTile" .. i
@@ -781,8 +784,8 @@ function M.show(name, d, send, replay, keep, selection)
 			return
 		end
 		local v = d.pets[page]
-		local tier = (v.kind - 1) % 5 + 1
-		local tierHex = colors[tier]
+		local tier = (v.kind - 1) % #C.odds + 1
+		local tierHex = colors[tier] or colors[1]
 		local petStage = U.viewport(p, A.pet(nil, v.kind, v.university), 16, yTop, 236, 246, tierHex)
 		local origin = U.pill(petStage, 10, 210, 120, 26, if v.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
 		origin.ZIndex = 3
@@ -1297,9 +1300,9 @@ function M.hatch(id, d, send, replay)
 
 	U.mode = "Reveal"
 
-	local eggIdx = math.clamp(math.ceil(id / 5), 1, #C.eggs)
-	local tier = (id - 1) % 5 + 1
-	local tierHex = colors[tier]
+	local eggIdx = math.clamp(math.ceil(id / #C.odds), 1, #C.eggs)
+	local tier = (id - 1) % #C.odds + 1
+	local tierHex = colors[tier] or colors[1]
 	local glowHex = TIER_GLOW[tier] or U.gold
 	local coreHex = TIER_CORE[tier] or "FFFFFF"
 	local Motion = require(script.Parent.Parent.Effects.Motion)
@@ -2523,7 +2526,7 @@ function M.mountEggBillboards(map, profile)
 			local pricePill = makeBox(header, 0.58, 0.14, 0.38, 0.72, if isPass then accentHex else "475569", 0.5, 4, U.ink, 1.8)
 			local priceLbl = makeText(
 				pricePill,
-				if isPass then "ROBUX" else C.f(stdSpec[2]) .. " Wins",
+				if isPass then (if C.passPrices and C.passPrices[passSpec.key] then C.passPrices[passSpec.key] .. " R$" else "ROBUX") else C.f(stdSpec[2]) .. " Wins",
 				0.08,
 				0.10,
 				0.84,
@@ -2573,11 +2576,12 @@ function M.mountEggBillboards(map, profile)
 					{ 0.025, 0.045 },
 					{ 0.3475, 0.045 },
 					{ 0.67, 0.045 },
-					{ 0.185, 0.515 },
-					{ 0.51, 0.515 },
+					{ 0.025, 0.515 },
+					{ 0.3475, 0.515 },
+					{ 0.67, 0.515 },
 				}
 				for tier, pct in C.odds do
-					local petId = (idx - 1) * 5 + tier
+					local petId = (idx - 1) * #C.odds + tier
 					local tierHex = TIER_GLOW[tier] or U.blue
 					local frameHex = if tier == 1 then "64748B" else tierHex
 					local tintHex = col("FFFFFF"):Lerp(col(frameHex), if tier == 1 then 0.10 else 0.18):ToHex()
@@ -2706,7 +2710,10 @@ function M.mountEggBillboards(map, profile)
 				if entry.isPass then
 					local owned = C.has(d, entry.spec.key)
 					entry.pricePill.BackgroundColor3 = col(if owned then U.green else entry.accentHex)
-					entry.priceLbl.Text = if owned then "OWNED" else "ROBUX"
+					entry.priceLbl.Text = if owned
+						then "OWNED"
+						elseif C.passPrices and C.passPrices[entry.spec.key] then C.passPrices[entry.spec.key] .. " R$"
+						else "ROBUX"
 					entry.footPill.BackgroundColor3 = col(if owned then U.green else "1E293B")
 					entry.footLbl.Text = if owned
 						then "Pass Owned · Bonus Active"

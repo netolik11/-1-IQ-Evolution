@@ -26,71 +26,68 @@ local C = {
 	},
 	boards = {
 		{ 20, 1, 1 },
-		{ 40, 2, 1 },
-		{ 75, 3, 1 },
-		{ 125, 5, 2 },
-		{ 200, 8, 2 },
-		{ 350, 12, 2 },
-		{ 600, 18, 3 },
-		{ 1000, 25, 3 },
-		{ 1750, 40, 3 },
-		{ 3000, 60, 4 },
-		{ 5000, 90, 4 },
-		{ 8500, 135, 4 },
-		{ 14000, 200, 4 },
-		{ 23000, 300, 5 },
-		{ 40000, 500, 5 },
+		{ 75, 2, 1 },
+		{ 300, 5, 1 },
+		{ 1200, 11, 2 },
+		{ 4500, 22, 2 },
+		{ 15000, 45, 2 },
+		{ 55000, 90, 3 },
+		{ 160000, 175, 3 },
+		{ 500000, 330, 3 },
+		{ 1500000, 620, 4 },
+		{ 4500000, 1150, 4 },
+		{ 13000000, 2100, 4 },
+		{ 40000000, 3800, 4 },
+		{ 115000000, 6800, 5 },
+		{ 320000000, 12000, 5 },
 	},
 	skins = {
 		{ "Your Avatar", 0, 1 },
-		{ "Isaac Newton", 5, 1.5 },
-		{ "Galileo Galilei", 15, 2 },
-		{ "Charles Darwin", 40, 3 },
-		{ "Louis Pasteur", 100, 4.5 },
-		{ "Nikola Tesla", 250, 7 },
-		{ "Alan Turing", 600, 10 },
-		{ "Gregor Mendel", 1500, 15 },
-		{ "Dmitri Mendeleev", 4000, 25 },
-		{ "Michael Faraday", 10000, 40 },
-		{ "Archimedes", 14000, 44 },
-		{ "Johannes Kepler", 19000, 48 },
-		{ "Leonardo da Vinci", 25000, 52 },
-		{ "Stephen Hawking", 32000, 56 },
-		{ "Albert Einstein", 40000, 60 },
+		{ "Isaac Newton", 1, 1.5 },
+		{ "Galileo Galilei", 3, 2 },
+		{ "Charles Darwin", 10, 3 },
+		{ "Louis Pasteur", 30, 4.5 },
+		{ "Nikola Tesla", 75, 7 },
+		{ "Alan Turing", 225, 10 },
+		{ "Gregor Mendel", 500, 15 },
+		{ "Dmitri Mendeleev", 900, 25 },
+		{ "Michael Faraday", 1700, 40 },
+		{ "Archimedes", 3000, 44 },
+		{ "Johannes Kepler", 5000, 48 },
+		{ "Leonardo da Vinci", 9100, 52 },
+		{ "Stephen Hawking", 17500, 56 },
+		{ "Albert Einstein", 50000, 60 },
 	},
-	eggs = { { "School", 16 }, { "Smart", 100 }, { "Genius", 1000 } },
-	odds = { 40, 30, 20, 8, 2 },
-	rarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary" },
+	eggs = { { "School", 10 }, { "Smart", 250 } },
+	odds = { 60, 25, 10, 3.5, 1.2, 0.3 },
+	rarity = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" },
 	pets = {
 		"Pencil Pet",
 		"Eraser Pet",
 		"Notebook Pet",
 		"Calculator Pet",
 		"Golden Book",
+		"Diamond Brain",
 		"Smart Owl",
 		"Mini Teacher",
 		"Science Frog",
 		"Robot Assistant",
-		"Diamond Brain",
-		"Genius Cat",
-		"Professor Dog",
-		"Atom Pet",
 		"Quantum Robot",
 		"Galaxy Brain Pet",
 	},
-	bonus = { 25, 40, 65, 100, 200, 100, 150, 225, 350, 600, 400, 600, 900, 1400, 2500 },
+	bonus = { 200, 300, 400, 600, 800, 1200, 500, 700, 1000, 1400, 2000, 3000 },
 	maxRebirths = 15,
 	maxIQ = 8e10,
 	zones = {
 		-- Title, rebirths, IQ multiplier, X, Z, optional permanent pass.
-		{ "Kids Magazine", 0, 2, -19, 20 },
-		{ "Math Book", 3, 4, -19, -12 },
-		{ "World Atlas", 6, 8, -43, 20 },
-		{ "Science Archive", 0, 60, -43, -12, "Archive" },
-		{ "Encyclopedia", 10, 16, -67, 20 },
+		{ "Kids Magazine", 0, 1, -19, 20 },
+		{ "Math Book", 1, 3, -19, -12 },
+		{ "World Atlas", 3, 7, -43, 20 },
+		{ "Science Archive", 0, 25, -43, -12, "Archive" },
+		{ "Encyclopedia", 5, 14, -67, 20 },
 		{ "Digital Library", 0, 100, -67, -12, "Library" },
-		{ "Research Journal", 15, 32, -91, 20 },
-		{ "Quantum Computer", 0, 160, -91, -12, "Computer" },
+		{ "Research Journal", 7, 25, -91, 20 },
+		{ "Quantum Computer", 0, 250, -91, -12, "Computer" },
 	},
 	days = { 1, 2, 3, 5, 8, 10, 20 },
 	quests = {
@@ -122,16 +119,20 @@ local C = {
 }
 -- Game Pass IDs from this experience. Zero disables live checkout.
 C.passes = {
-	VIP = 0, EggSolar = 0, EggLunar = 0,
-	-- Configure increasing prices in Creator Dashboard (e.g. 99 < 199 < 349 Robux).
+	VIP = 0, EggSolar = 0, EggLunar = 0, EggAurora = 0, EggEclipse = 0,
+	-- Configure prices in Creator Dashboard (Archive 99, Library 199, Computer 700, EggSolar 99, EggLunar 49 Robux).
 	Archive = 0, Library = 0, Computer = 0,
 }
-C.passEggs = {
-	{ key = "EggSolar", name = "Solar", kind = 16, color = "FF9238", x = -43 },
-	{ key = "EggLunar", name = "Lunar", kind = 17, color = "A496FF", x = 43 },
+C.passPrices = {
+	EggSolar = 99, EggLunar = 49, EggAurora = 99, EggEclipse = 49,
+	Archive = 99, Library = 199, Computer = 700,
 }
-C.pets[16], C.bonus[16] = "Solar Owl", 1800
-C.pets[17], C.bonus[17] = "Lunar Cat", 3000
+C.passEggs = {
+	{ key = "EggSolar", name = "Solar", kind = 13, color = "FF9238", x = -43, price = 99 },
+	{ key = "EggLunar", name = "Lunar", kind = 14, color = "A496FF", x = 43, price = 49 },
+}
+C.pets[13], C.bonus[13] = "Solar Owl", 5000
+C.pets[14], C.bonus[14] = "Lunar Cat", 2500
 -- Each campus has its own inventory. Pass ownership, IQ, rebirths and Wins travel.
 C.universityX = 4000
 C.school = {}
@@ -145,10 +146,9 @@ local tools = {"Course Reader","Calculus Notes","Geology Atlas","Rare Manuscript
 	"Medical Handbook","Thesis Database","Peer Review","Research Cluster"}
 local uni = {
 	skins = {}, zones = {}, bonus = {}, passEggs = {},
-	eggs = {{"Seminar",32},{"Faculty",200},{"Doctoral",2000}},
-	pets = {"Quill Scout","Chalk Puff","Thesis Tome","Graph Bot","Laurel Codex",
-		"Library Owl","Tiny Dean","Pond Scholar","Lab Droid","Sapphire Mind",
-		"Campus Lynx","Alumni Hound","Ion Sprite","Photon Bot","Cosmic Mind","Aurora Owl","Eclipse Lynx"},
+	eggs = {{"Seminar",20},{"Faculty",500}},
+	pets = {"Quill Scout","Chalk Puff","Thesis Tome","Graph Bot","Laurel Codex","Sapphire Mind",
+		"Library Owl","Tiny Dean","Pond Scholar","Lab Droid","Photon Bot","Cosmic Mind","Aurora Owl","Eclipse Lynx"},
 }
 for i,row in C.skins do uni.skins[i] = {faculty[i],row[2]*2, row[3]*2} end
 for i,row in C.zones do
@@ -157,13 +157,23 @@ end
 for i,v in C.bonus do uni.bonus[i] = v*2 end
 for i,v in C.passEggs do
 	v.university = false
+	v.anchor = v.key
 	uni.passEggs[i] = table.clone(v)
 	uni.passEggs[i].university = true
+	uni.passEggs[i].key = if i==1 then "EggAurora" else "EggEclipse"
 	uni.passEggs[i].name = if i==1 then "Aurora" else "Eclipse"
 end
 uni.subjects = table.clone(C.subjects)
 uni.subjects[1],uni.subjects[6],uni.subjects[15] = "Orientation","Quantitative Lab","Degree Exam"
 C.university = uni
+C.allPassEggs = {}
+C.passEggByKey = {}
+for _, list in { C.school.passEggs, uni.passEggs } do
+	for _, variant in list do
+		table.insert(C.allPassEggs, variant)
+		C.passEggByKey[variant.key] = variant
+	end
+end
 function C.catalog(d)
 	return if d.university then uni else C.school
 end
@@ -177,14 +187,9 @@ end
 function C.petCode(pet)
 	return (if pet.university then "U" else "S") .. pet.kind
 end
-function C.passPet(d, egg)
-	local origin = d.petOrigins and d.petOrigins[egg.key]
-	if origin == nil then origin = d.university == true end
-	local source = if origin then C.university else C.school
-	for _,variant in source.passEggs do
-		if variant.key == egg.key then return variant end
-	end
-	error("Unknown companion pass")
+function C.passPet(_, egg)
+	local key = if type(egg) == "string" then egg else egg and egg.key
+	return C.passEggByKey[key] or error("Unknown companion pass")
 end
 function C.offset(d)
 	return if d.university then C.universityX else 0
@@ -287,36 +292,59 @@ function C.multiplier(d, i)
 	return if i and C.canTrain(d, i) then C.catalog(d).zones[i][3] else 1
 end
 -- IQ is the single source of truth, including any overflow from a large study reward.
-local totals = { [0] = 0 }
-local costs = { 5, 25, 25, 50, 75 }
-while totals[#totals] < C.maxIQ do
-	local i = #totals + 1
-	local cost = costs[i] or (if i <= 10 then 75 + 25 * (i - 5) else math.round(200 * 1.1 ^ (i - 10)))
-	totals[i] = totals[i - 1] + cost
-end
+-- Eased progression, especially across the first 5 rebirths (r = 0..4).
+local LEVEL_DISCOUNT = 0.25
+local baseSteps = {
+	5, 100, 100, 200, 300, 400, 500, 600, 750, 1000,
+	1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000,
+}
+local earlyScales = { [0] = 0.8, [1] = 0.5, [2] = 0.8, [3] = 1.05, [4] = 1.35, [5] = 1.7 }
 
 function C.levelCostScale(r)
-	return if r == 0 then 1 else r + 1.5
+	if earlyScales[r] then
+		return earlyScales[r]
+	end
+	return math.round((1.7 + 0.38 * (r - 5)) * 100) / 100
+end
+
+local totalsByRebirth = {}
+local function getTotals(r)
+	local idx = math.clamp(r or 0, 0, C.maxRebirths)
+	if totalsByRebirth[idx] then
+		return totalsByRebirth[idx]
+	end
+	local t = { [0] = 0 }
+	local scale = C.levelCostScale(idx)
+	while t[#t] < C.maxIQ do
+		local i = #t + 1
+		local raw = (baseSteps[i] or math.round(20000 * 1.12 ^ (i - 19))) * scale
+		local step = raw * LEVEL_DISCOUNT
+		t[i] = math.round((t[i - 1] + step) * 1e5) / 1e5
+	end
+	totalsByRebirth[idx] = t
+	return t
 end
 
 function C.rebirthLevel(r)
-	return if r < C.maxRebirths then 5 + 10 * r else nil
+	if r >= C.maxRebirths then return nil end
+	return if r <= 5 then 4 + 5 * r else 29 + 10 * (r - 5)
 end
 
 function C.iqForLevel(level, r)
-	return totals[level] * C.levelCostScale(r)
+	local t = getTotals(r)
+	return t[math.min(level, #t)]
 end
 
 function C.iqLevel(d)
-	local scale = C.levelCostScale(d.r)
-	local lo, hi = 0, #totals
+	local t = getTotals(d.r)
+	local lo, hi = 0, #t
 	while lo < hi do
 		local mid = math.ceil((lo + hi) / 2)
-		if totals[mid] * scale <= d.iq then lo = mid else hi = mid - 1 end
+		if t[mid] <= d.iq then lo = mid else hi = mid - 1 end
 	end
 	if d.iq >= C.maxIQ then return lo, 0, 0 end
-	local start = totals[lo] * scale
-	return lo, d.iq - start, math.min(C.maxIQ, totals[lo + 1] * scale) - start
+	local start = t[lo]
+	return lo, math.round((d.iq - start) * 1e5) / 1e5, math.round((math.min(C.maxIQ, t[lo + 1]) - start) * 1e5) / 1e5
 end
 
 function C.rebirthProgress(d)
@@ -324,7 +352,7 @@ function C.rebirthProgress(d)
 	local level, earned, cost = C.iqLevel(d)
 	if not target then return level, nil, 1, false end
 	if level >= target then return level, target, 1, true end
-	local progress = (level + earned / cost) / target
+	local progress = (level + (if cost > 0 then earned / cost else 0)) / target
 	return level, target, progress, false
 end
 
@@ -335,8 +363,8 @@ end
 function C.gain(d, i)
 	local catalog = C.catalog(d)
 	local bonus = 100
-	for _, egg in catalog.passEggs do
-		if C.has(d, egg.key) then bonus += C.petBonus(C.passPet(d,egg)) end
+	for _, egg in C.allPassEggs do
+		if C.has(d, egg.key) then bonus += C.petBonus(egg) end
 	end
 	for _, p in d.pets do
 		if p.on then
@@ -344,7 +372,7 @@ function C.gain(d, i)
 		end
 	end
 	local skin = catalog.skins[d.skin] or catalog.skins[1]
-	return 0.25 * skin[3] * bonus / 100 * (1 + d.r) * C.multiplier(d, i)
+	return 0.5 * skin[3] * bonus / 100 * (1 + d.r) * C.multiplier(d, i)
 end
 function C.f(n: number): string
 	for i = 4, 1, -1 do

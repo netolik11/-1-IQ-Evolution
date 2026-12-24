@@ -56,20 +56,20 @@ assert(not C.has(session.d, "EggAurora") and not C.has(session.d, "EggEclipse"))
 session.d.university = true
 local solar = C.passPet(session.d, C.school.passEggs[1])
 local aurora = C.passPet(session.d, C.university.passEggs[1])
-assert(C.petName(solar) == "Solar Owl" and C.petBonus(solar) == 1800)
-assert(C.petName(aurora) == "Aurora Owl" and C.petBonus(aurora) == 3600)
+assert(C.petName(solar) == "Solar Owl" and C.petBonus(solar) == 5000)
+assert(C.petName(aurora) == "Aurora Owl" and C.petBonus(aurora) == 10000)
 assert(not C.has(session.d, C.university.passEggs[1].key) and not C.has(session.d, C.university.passEggs[2].key))
-assert(C.gain(session.d) == 0.25 * 2 * 49)
+assert(C.gain(session.d) == 0.5 * 2 * 76)
 
 preview.preview(player, session, "EggAurora")
 preview.preview(player, session, "EggEclipse")
 assert(C.has(session.d, "EggAurora") and C.has(session.d, "EggEclipse"))
-assert(C.gain(session.d) == 0.25 * 2 * 145)
+assert(C.gain(session.d) == 0.5 * 2 * 226)
 
 session.d.university = false
-assert(C.gain(session.d) == 0.25 * 145)
+assert(C.gain(session.d) == 0.5 * 226)
 preview.preview(player, session, "EggLunar")
-assert(not C.has(session.d, "EggLunar") and C.gain(session.d) == 0.25 * 115)
+assert(not C.has(session.d, "EggLunar") and C.gain(session.d) == 0.5 * 201)
 
 local legacy = table.clone(session.d)
 legacy.petOrigins = { EggSolar = false, EggLunar = true }

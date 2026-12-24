@@ -1,12 +1,29 @@
 -- Extend the Blender campus after import, using the same styles as the shop.
 return function(map, C, A, rb)
+	local V, F, R = rb.Vector3.new, rb.CFrame.new, rb.CFrame.Angles
+	-- Keep Sky harbour rear planter cylinders strictly behind the Honor Roll leaderboards (Z = 49.92..52).
+	local skyAcademy = map:FindFirstChild("Sky Academy")
+	local harbour = if skyAcademy then skyAcademy:FindFirstChild("Sky harbour") else nil
+	if harbour then
+		for _, p in harbour:GetDescendants() do
+			if p:IsA("BasePart") and p.Name == "Band" and p.Shape == rb.Enum.PartType.Cylinder then
+				local pos = p.CFrame.Position
+				if pos.Z >= 58 and pos.Z <= 66 and p.Size.Z >= 20 then
+					local dia = if p.Size.X < 2 then 12.25 else 12
+					p.Size = V(p.Size.X, dia, dia)
+				elseif pos.Z >= 44 and pos.Z <= 52 and math.abs(pos.X) >= 100 and p.Size.Z >= 20 then
+					local dia = if p.Size.X < 2 then 16.25 else 16
+					p.Size = V(p.Size.X, dia, dia)
+				end
+			end
+		end
+	end
 	if map:FindFirstChild("VIPCash1") then return end
 	local function label(...)
 		local l = A.text(...)
 		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")
 		return l
 	end
-	local V, F, R = rb.Vector3.new, rb.CFrame.new, rb.CFrame.Angles
 	local neon = rb.Enum.Material.Neon
 	local function disc(group, name, x, y, z, width, height, color, lit, solid)
 		return A.part(group, name, V(height, width, width), F(x,y,z) * R(0,0,math.pi/2),
@@ -79,6 +96,6 @@ return function(map, C, A, rb)
 		disc(group,"Plinth",x,0.5,42,12,1,"28365D",false,true)
 		disc(group,"Halo",x,1.1,42,10,0.25,egg.color,true,false)
 		disc(group,"Foot",x,1.65,42,7,1,"42689F",false,true)
-		anchor(egg.key,x,3,37,egg.name .. " Egg • Robux\n" .. C.pets[egg.kind],9)
+		anchor(egg.key,x,3,37,egg.name .. " Egg • " .. (if egg.price then egg.price .. " R$" else "Robux") .. "\n" .. C.pets[egg.kind],9)
 	end
 end

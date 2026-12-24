@@ -37,22 +37,22 @@ local function simulate(cps, seconds, accuracy, pause)
 			result[1] = result[1] or t
 			pending += b[2]
 			t += pause * 0.22
-			if wins + pending >= (if result[2] then C.eggs[1][2] else 5) then
+			if wins + pending >= (if result[2] then C.eggs[1][2] else C.skins[2][2]) then
 				break
 			end
 		end
 		wins += pending
 		t += pause * 0.45
 		if not result[2] and wins >= C.skins[2][2] then
-			wins -= 5
+			wins -= C.skins[2][2]
 			result[2] = t
 			d.skin = 2
 		elseif result[2] and wins >= C.eggs[1][2] then
 			result[3] = t
-			local roll = math.random(100)
+			local roll = math.random(1000) / 10
 			for k, v in C.odds do
 				roll -= v
-				if roll <= 0 then
+				if roll <= 1e-6 then
 					d.pets = { { kind = k, on = true } }
 					break
 				end
@@ -76,4 +76,4 @@ for _, v in { { "Casual", 1.3, 2.65, 0.85, 20 }, { "Average", 2.5, 2, 0.92, 16 }
 	end
 	print(line)
 end
-print("Max rate", C.gain({ access = {Computer=true, EggSolar=true, EggLunar=true}, skin = #C.skins, r = 15, pets = table.create(3, { on = true, kind = 15 }) }, 8))
+print("Max rate", C.gain({ access = {Computer=true, EggSolar=true, EggLunar=true}, skin = #C.skins, r = 15, pets = table.create(3, { on = true, kind = #C.eggs * #C.odds }) }, 8))

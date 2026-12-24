@@ -59,7 +59,7 @@ return function(map, C, A)
 		tint(egg,if i==1 then teal else ink,.55)
 		local pad = uni:FindFirstChild(row.key) or uni:FindFirstChild(row.anchor)
 		if pad then
-			pad.BillboardGui.TextLabel.Text = row.name.." Egg • Robux\n"..catalog.pets[row.kind]
+			pad.BillboardGui.TextLabel.Text = row.name.." Egg • "..(if row.price then row.price.." R$" else "Robux").."\n"..catalog.pets[row.kind]
 		end
 	end
 	tint(uni.PetWorks,teal,.35)

@@ -48,16 +48,16 @@ end
 local panel = bar.Panel
 local d = {iq=0, r=0, pending=0}
 show(d)
-assert(panel.Track.IQ.Text=="0 / 5 IQ" and bar.Medal.Center.Rank.Text=="0")
-assert(panel.Goal.State.Text=="REBIRTH  •  LV. 5")
-d.iq=2.5
+assert(panel.Track.IQ.Text=="0 / 1 IQ" and bar.Medal.Center.Rank.Text=="0")
+assert(panel.Goal.State.Text=="REBIRTH  •  LV. 4")
+d.iq=0.5
 show(d)
 assert(panel.Track.Fill.Size.X.Scale==.5 and animations==1)
-d.iq=30.25
+d.iq=21.25
 show(d)
-assert(panel.Track.IQ.Text=="0.25 / 25 IQ" and bar.Medal.Center.Rank.Text=="2" and animations==2)
+assert(panel.Track.IQ.Text=="0.25 / 20 IQ" and bar.Medal.Center.Rank.Text=="2" and animations==2)
 reduced=true
-d.iq,d.pending=180,5
+d.iq,d.pending=81,5
 show(d)
 assert(panel.Goal.State.Text=="COLLECT WINS" and animations==2)
 d.pending=0
@@ -65,7 +65,7 @@ show(d)
 assert(panel.Goal.State.Text=="REBIRTH READY")
 d.r,d.iq=1,0
 show(d)
-assert(panel.Track.IQ.Text=="0 / 12.5 IQ" and panel.Goal.State.Text=="REBIRTH  •  LV. 15")
+assert(panel.Track.IQ.Text=="0 / 0.625 IQ" and panel.Goal.State.Text=="REBIRTH  •  LV. 9")
 d.r,d.iq=C.maxRebirths,C.maxIQ
 show(d)
 assert(panel.Next.Text=="MAX IQ" and panel.Goal.State.Text=="MAX REBIRTHS")
@@ -89,21 +89,21 @@ env.game = {GetService=function() return {Shared={Config=C, Assets={Art={}}}} en
 env.require = function(module) return module end
 local menus = lua.load(ui.Menus.Source, {environment=env, injectGlobals=true})()
 local function send(action) sent=action end
-d = {iq=179.75, r=0, pending=0}
+d = {iq=80.5, r=0, pending=0}
 menus.show("Rebirth",d,send)
 pressed()
-assert(not sent and caption=="Reach level 5 to rebirth")
-d.iq=180
+assert(not sent and caption=="Reach level 4 to rebirth")
+d.iq=81
 menus.refreshRebirth(d)
 assert(caption=="Rebirth now!  ×2 IQ")
 pressed()
 assert(sent=="Rebirth")
 sent=nil
-menus.refreshRebirth({iq=180, r=0, pending=3})
+menus.refreshRebirth({iq=81, r=0, pending=3})
 pressed()
 assert(not sent and caption=="Collect your Wins first")
 menus.show("Rebirth",{iq=0,r=1,pending=0},send)
-assert(caption=="Reach level 15 to rebirth")
+assert(caption=="Reach level 9 to rebirth")
 pressed=nil
 menus.show("Rebirth",{iq=0,r=C.maxRebirths,pending=0},send)
 assert(not pressed)

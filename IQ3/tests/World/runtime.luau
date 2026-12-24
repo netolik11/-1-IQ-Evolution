@@ -284,7 +284,7 @@ for i,v in C.zones do
 	original[i] = {mat.Color,mat.Size,map["Zone"..i].Color}
 end
 local update = lua.load(client.Training.Source,{environment=envTraining,injectGlobals=true})()(map,C)
-for _,level in {0,3,6,10,15,16,0} do
+for _,level in {0,1,3,5,7,16,0} do
 	local d={r=level,access=if level==16 then {Computer=true,Library=true,Archive=true} else {}}
 	update(d)
 	for i,v in C.zones do

@@ -96,6 +96,6 @@ return function(map, C, A, rb)
 		disc(group,"Plinth",x,0.5,42,12,1,"28365D",false,true)
 		disc(group,"Halo",x,1.1,42,10,0.25,egg.color,true,false)
 		disc(group,"Foot",x,1.65,42,7,1,"42689F",false,true)
-		anchor(egg.key,x,3,37,egg.name .. " Egg • Robux\n" .. C.pets[egg.kind],9)
+		anchor(egg.key,x,3,37,egg.name .. " Egg • " .. (if egg.price then egg.price .. " R$" else "Robux") .. "\n" .. C.pets[egg.kind],9)
 	end
 end

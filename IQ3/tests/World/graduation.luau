@@ -8,13 +8,14 @@ local map=data:GetService("Workspace").Map
 local V,F=rb.Vector3.new,rb.CFrame.new
 local C=require("../../src/Shared/Config")
 local E=require("../../src/Server/Engine")(C)
-local d={index=16,scale=1,pending=700,best=15,iq=4999,progress={0,0,0,0,0},wins=0,lifetime=0,step=5}
+local gradNeed = C.boards[#C.boards][1] / 8
+local d={index=16,scale=1,pending=700,best=15,iq=gradNeed - 1,progress={0,0,0,0,0},wins=0,lifetime=0,step=5}
 local s={d=d}
 local function report(vip,dist)
 	return E.report(s,V(-17,3,-535),dist or 5,true,vip)
 end
 assert(not report())
-d.iq=5000
+d.iq=gradNeed
 d.university=true
 assert(not report())
 d.university=false

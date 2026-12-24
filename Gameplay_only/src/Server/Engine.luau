@@ -148,7 +148,8 @@ return function(C, question)
 			s.tokens -= 1
 			return earn(d, zone)
 		elseif a == "Honors" and d.best == #C.boards and d.index == 1 and d.pending == 0 then
-			d.scale = if d.scale == 1 then math.max(2, math.floor(d.peak / 10000)) else 1
+			local honorsBase = math.max(1, C.boards[#C.boards][1] / 4)
+			d.scale = if d.scale == 1 then math.clamp(math.floor(d.peak / honorsBase), 2, 8000000) else 1
 			return "Difficulty"
 		elseif a == "Start" and x == d.index and x <= #C.boards and near then
 			if d.iq <= 0 then
@@ -192,15 +193,15 @@ return function(C, question)
 			if cost > d.wins then
 				return "Notice", "Earn more Wins!"
 			end
-			local roll = math.random(100)
+			local roll = math.random(1000) / 10
 			for i, w in C.odds do
 				roll -= w
-				if roll <= 0 then
+				if roll <= 1e-6 then
 					s.hatch = t + 2
 					d.serial += 1
 					d.wins -= cost
 					d.progress[4] += 1
-					local kind = (x - 1) * 5 + i
+					local kind = (x - 1) * #C.odds + i
 					table.insert(d.pets, { kind = kind, university = d.university == true, id = d.serial, on = false, lock = false })
 					return "Hatched", kind
 				end
@@ -267,6 +268,15 @@ return function(C, question)
 			end
 		end
 		return nil
+	end
+	-- The adapter supplies the real position and distance to Ms Green.
+	function E.report(s, position, distance, grounded, useVIP)
+		local d=s.d
+		if s.b or not grounded or not C.canGraduate(d) then return end
+		local vip=C.has(d,"VIP") and C.onPad(d,position.X,position.Y,position.Z,true,true)
+		if (useVIP and not vip) or (not vip and distance>10) then return end
+		s.challenge=nil
+		return "Ceremony",collect(d,if vip then 3 else 1)
 	end
 	-- Only called by the server position sampler. No public collect action.
 	function E.step(s, x, y, z, grounded)

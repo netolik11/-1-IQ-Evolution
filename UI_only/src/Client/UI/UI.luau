@@ -35,7 +35,7 @@ local U = {
 	textPrimary = "FFFFFF",
 	textSecondary = "475569",
 	textMuted = "64748B",
-	rarity = { "64748B", "10B981", "0EA5E9", "8B5CF6", "F59E0B" },
+	rarity = { "64748B", "10B981", "0EA5E9", "8B5CF6", "F59E0B", "F43F5E" },
 	settings = { Sound = 3, Music = 2, Shake = true },
 	fonts = {
 		display = Enum.Font.GothamBlack,

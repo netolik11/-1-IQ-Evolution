@@ -13,6 +13,8 @@ local Art = require(RS.Shared.Assets.Art)
 local X = require(script.Parent.Effects.Effects)
 local M = require(script.Parent.UI.Menus)
 local Intro = require(script.Parent.Effects.Intro)
+local Arrival = require(script.Parent.Effects.Arrival)
+local Graduation = require(script.Parent.Effects.Graduation)
 local school = workspace:WaitForChild("Map")
 local university = workspace:WaitForChild("University")
 local map = school
@@ -27,6 +29,12 @@ local starting = true
 local function send(a, x, y)
 	RS.Action:FireServer(a, x or 0, y or 0)
 end
+
+local updateMeet = Graduation.prompts(school, function(vip)
+	if d and C.canGraduate(d) and not stop and not starting and not b and not U.mode then
+		send("Report", if vip then 1 else 0)
+	end
+end)
 
 local hud = F(U.gui, 0, 0, 1, 1)
 hud.Name = "HUD"
@@ -243,6 +251,27 @@ local function replay()
 		send("Intro")
 		hud.Visible = true
 	end)
+end
+
+local function graduation(reward)
+	U.close()
+	hud.Visible=false
+	stop=Intro(function()
+		stop=nil
+		hud.Visible=true
+		if reward then
+			U.toast("A+   ·   +"..f(reward).." Wins   ·   Enter University when ready",U.gold)
+		end
+	end, Graduation.scene(school,reward))
+end
+
+local function arrival()
+	U.close()
+	hud.Visible=false
+	stop=Intro(function()
+		stop=nil
+		hud.Visible=true
+	end, Arrival(d.iq,university))
 end
 
 menu = function(name, selection)
@@ -490,6 +519,7 @@ beam.Attachment1 = a1
 
 
 local lastWins, lastReb, lastDistrict, notifiedSkin
+local FACULTIES = {{"Archives","CC8941"},{"Engineering","197973"},{"Astronomy","7469BE"}}
 local DISTRICTS = {
 	{ "Yard", "2575FC" },
 	{ "Class", "D97706" },
@@ -545,6 +575,7 @@ local function refresh()
 	end
 
 
+	updateMeet(C.canGraduate(d) and not starting and not stop and not U.mode and not b, C.has(d,"VIP"))
 	if starting or stop or U.mode or pos.X>1900 then
 		target = nil
 	end
@@ -566,7 +597,7 @@ local function refresh()
 	iq.Text = f(d.iq) .. " IQ"
 	gain.Text = "+" .. f(C.gain(d, zone)) .. (if zone and C.canTrain(d, zone) then " / tap + auto" else "/tap")
 	wins.Text = f(d.wins) .. " Wins"
-	totalMult.Text = "×" .. f(C.gain(d, zone) / 0.25) .. " Total"
+	totalMult.Text = "×" .. f(C.gain(d, zone) / 0.5) .. " Total"
 	reb.Text = d.r .. " Reb (×" .. (d.r + 1) .. ")"
 
 	if not U.isReduced() then
@@ -633,10 +664,11 @@ local function refresh()
 		end
 	end
 
-	local districtIdx = math.clamp(math.ceil(math.min(d.index, #C.boards) / 3), 1, #DISTRICTS)
-	local dist = DISTRICTS[districtIdx]
+	local areas=if d.university then FACULTIES else DISTRICTS
+	local districtIdx=math.clamp(math.ceil(d.index*#areas/#C.boards),1,#areas)
+	local dist=areas[districtIdx]
 	if lastDistrict ~= nil and districtIdx > lastDistrict and not starting and not stop and not U.mode then
-		U.toast("Entered " .. dist[1] .. " District (" .. districtIdx .. "/5)!", dist[2])
+		U.toast("Entered " .. dist[1] .. " District (" .. districtIdx .. "/" .. #areas .. ")!", dist[2])
 	end
 	lastDistrict = districtIdx
 	if updateEggBoards then
@@ -771,10 +803,12 @@ end
 local bindTraining = require(script.Parent.Effects.Training)
 local bindings = {}
 local updateTraining, mountCampus
-local function station(anchorName, name, selection, title, range)
+local function station(anchorName, name, selection, title, range, fallback)
 	local campus = map
 	task.spawn(function()
-		local part = campus:WaitForChild(anchorName)
+		local part = campus:FindFirstChild(anchorName)
+			or (fallback and campus:FindFirstChild(fallback))
+			or campus:WaitForChild(fallback or anchorName)
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = title or name
 		prompt.RequiresLineOfSight = false
@@ -808,7 +842,7 @@ mountCampus = function()
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.Name = "Unlock"
 			prompt.ObjectText = v[1] .. "  ×" .. v[3]
-			prompt.ActionText = "Unlock • Robux"
+			prompt.ActionText = "Unlock • " .. (if C.passPrices and C.passPrices[v[6]] then C.passPrices[v[6]] .. " R$" else "Robux")
 			prompt.RequiresLineOfSight = false
 			prompt.KeyboardKeyCode = Enum.KeyCode.F
 			prompt.MaxActivationDistance = 8
@@ -826,7 +860,8 @@ mountCampus = function()
 		station("VIPCash" .. i, "VIP", i, "Get VIP", 7)
 	end
 	for i, egg in C.passEggs do
-		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8)
+		local priceTag = if C.passPrices and C.passPrices[egg.key] then C.passPrices[egg.key] .. " R$" else "Robux"
+		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  " .. priceTag, 8, egg.anchor)
 	end
 	station("Mail", "Rewards", nil, "Quests")
 	for i, egg in C.eggs do
@@ -889,10 +924,10 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 		map = destination
 		C.displayCampus(d)
 		Art.university = d.university
-		lastRoute, lastBoard, notifiedSkin = nil,nil,nil
+		lastRoute, lastBoard, notifiedSkin, lastDistrict = nil,nil,nil,nil
 		if event == "Campus" then
 			U.close()
-			U.toast(if d.university then "Welcome to University!" else "Welcome back to School!", U.gold)
+			if not d.university then U.toast("Welcome back to School!",U.gold) end
 		end
 		mountCampus()
 	end
@@ -925,8 +960,9 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 	updateTraining(d)
 	updateStands()
 	refresh()
+	if event=="Campus" and d.university and not stop then arrival() end
 	if event == "Access" then
-		if value == "EggSolar" or value == "EggLunar" then updateEggBoards = M.mountEggBillboards(map,d) end
+		if C.passEggByKey[value] then updateEggBoards = M.mountEggBillboards(map,d) end
 		if U.mode == "Training" or U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Pets" or U.mode == "Shop" then
 			M.show(U.mode, d, send, replay, true)
 		end
@@ -990,7 +1026,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 		U.burst(if value % 5 == 0 then 28 else 16)
 		U.toast(
 			if d.index > #C.boards
-				then "A+  ·  Return to your teacher!"
+				then (if C.canGraduate(d) then "15 / 15  ·  Talk to Ms. Green!" else "A+  ·  Return to your teacher!")
 				else "Gate open!  ·  +" .. d.pending .. " Wins waiting",
 			U.green
 		)
@@ -1000,6 +1036,8 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 	elseif event == "Hatched" then
 		M.hatch(value, d, send, replay)
 		refresh()
+	elseif event == "Ceremony" then
+		graduation(value)
 	elseif event == "Collected" or event == "Final" or event == "Born" then
 		U.close()
 		U.burst(24)
@@ -1073,7 +1111,11 @@ UIS.InputBegan:Connect(function(input, processed)
 		return
 	end
 	local k = input.KeyCode
-	if table.find(numbers, k) then
+	if k==Enum.KeyCode.F7 and game:GetService("RunService"):IsStudio() and not b and not U.mode then
+		graduation(nil)
+	elseif k==Enum.KeyCode.F8 and game:GetService("RunService"):IsStudio() and not b and not U.mode then
+		arrival()
+	elseif table.find(numbers, k) then
 		answer(table.find(numbers, k))
 	elseif k == Enum.KeyCode.ButtonB and U.mode then
 		if b then

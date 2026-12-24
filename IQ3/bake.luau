@@ -74,6 +74,8 @@ for i in C.zones do
 end
 require("./blender/clear")(map,lib,art,rb)
 require("./blender/exhibits")(map,lib,C,art,rb)
+if map.Hatchery:FindFirstChild("Genius") then map.Hatchery.Genius:Destroy() end
+if map:FindFirstChild("Egg3") then map.Egg3:Destroy() end
 require("./blender/studySources")(map,lib,C,art,rb)
 for _, l in map:GetDescendants() do
 	if l:IsA("TextLabel") then
@@ -99,7 +101,7 @@ end
 for i = 1, 15 do
 	assert(lib["Look" .. i].Torso and map["Look" .. i])
 end
-for i = 1, 3 do
+for i = 1, #C.eggs do
 	assert(lib["Egg" .. i].Shell and map["Egg" .. i])
 end
 assert(lib.Classroom.Faculty1.Arm and lib.Atlas.Pages)

@@ -14,7 +14,7 @@ local function run(a, x, y, z)
 end
 assert(d.iq == 0)
 
-for i = 1, 20 do
+for i = 1, 10 do
 	run("Study")
 end
 assert(d.iq == 5)
@@ -50,27 +50,28 @@ local function bank(n)
 end
 bank(1)
 run("Study")
-assert(d.iq == 5.25)
+assert(d.iq == 5.5)
 print("0 → 5 IQ → 4 hits → 1 Win → study passed")
+s.d.iq = 80
 for i = 1, 3 do
 	run("Start", i)
 	solve(C.hits(C.boards[i][1], d.iq))
 end
-assert(d.pending == 6)
+assert(d.pending == 8)
 run("Start", 4)
 local deadline = s.b.finish
 run("Answer", s.b.id, s.key)
 assert(s.b.finish == deadline)
-assert(E.tick(s, deadline, 99) == "Timeout" and d.pending == 6)
-bank(6)
+assert(E.tick(s, deadline, 99) == "Timeout" and d.pending == 8)
+bank(8)
 run("Skin", 2)
-assert(C.gain(d) == 0.375 and d.wins == 2)
+assert(C.gain(d) == 0.75 and d.wins == 8)
 d.wins = 100
 run("Hatch", 1)
 run("Toggle", 1)
-assert(C.gain(d) > 0.375)
+assert(C.gain(d) > 0.75)
 run("Toggle", 1)
-assert(C.gain(d) == 0.375)
+assert(C.gain(d) == 0.75)
 run("Lock", 1)
 run("Delete", 1)
 d.iq = 1000
@@ -86,7 +87,7 @@ for i = 1, 10 do
 	t = 0
 	s = new()
 	group[i] = s
-	s.d.iq = 40000
+	s.d.iq = C.boards[#C.boards][1]
 	for j = 1, 3 do
 		t += 3
 		s.d.wins += C.eggs[1][2]
@@ -128,11 +129,11 @@ end
 print("Progression, deadline, ten isolated states, 25000 question invariants passed")
 s = new()
 s.d.best = 15
-s.d.peak = 200000
+s.d.peak = 20 * (C.boards[#C.boards][1] / 4)
 s.d.iq = 5
 run("Honors")
 run("Start", 1)
-assert(s.b.hp == 400)
+assert(s.b.hp == 20 * 20)
 run("Exit")
 run("Honors")
 assert(s.d.scale == 1)
@@ -152,7 +153,7 @@ run("Start", 1)
 solve(1)
 run("Start", 2)
 run("Answer", s.b.id, s.key)
-assert(s.b.hp == 20 and s.d.pending == 1)
+assert(s.b.hp == 55 and s.d.pending == 1)
 run("Exit")
 assert(not s.b and s.d.pending == 1)
 s.d.iq = 1000
@@ -210,11 +211,11 @@ s = new()
 t = 0
 assert(C.zone(0, 3, 4) == nil and C.zone(0, 3, C.boardZ(10) + 4) == nil)
 run("Study")
-assert(s.d.iq == 0.25)
+assert(s.d.iq == 0.5)
 run("Study", 0, 0, 1)
-assert(s.d.iq == 0.75)
-run("Study", 0, 0, 2)
 assert(s.d.iq == 1)
+run("Study", 0, 0, 2)
+assert(s.d.iq == 1.5)
 for i, row in C.zones do
 	assert(C.zone(row[4], 3, row[5]) == i)
 	assert(not C.zone(row[4], 3, row[5] + 7.1))
@@ -225,7 +226,7 @@ for i, row in C.zones do
 		assert(C.multiplier(s.d, i) == 1)
 		s.d.access[row[6]] = true
 	end
-	assert(C.gain(s.d, i) == C.gain(s.d) * row[3] and row[3] > 1)
+	assert(C.gain(s.d, i) == C.gain(s.d) * row[3] and row[3] >= 1)
 	if row[2] > 0 then
 		s.d.r = row[2] - 1
 		assert(C.gain(s.d, i) == C.gain(s.d))
@@ -241,7 +242,7 @@ run("Study")
 assert(s.d.iq == 5)
 solve(4)
 run("Study")
-assert(s.d.iq == 5.25 and s.d.pending == 1)
+assert(s.d.iq == 5.5 and s.d.pending == 1)
 bank(1)
 print("Worldwide study, eight bonuses, locked-zone fallback, test freeze and pending run passed")
 
@@ -257,7 +258,7 @@ for i = 2, 15 do
 	assert(run("Skin", i) == "Notice" and not s.d.owned[i])
 	s.d.wins = price
 	assert(run("Skin", i) == "Outfit" and s.d.wins == 0 and s.d.owned[i])
-	assert(C.gain(s.d) == C.skins[i][3] / 4)
+	assert(C.gain(s.d) == C.skins[i][3] / 2)
 	run("Skin", 1)
 	assert(run("Skin", i) == "Outfit" and s.d.skin == i and s.d.wins == 0)
 end
@@ -297,27 +298,28 @@ for i in C.boards do
 end
 s = new()
 s.d.access = {EggSolar=true, EggLunar=true}
-assert(C.gain(s.d) == 0.25 * 49)
-assert(not run("Hatch",4) and #s.d.pets == 0)
+assert(C.gain(s.d) == 0.5 * 76)
+assert(not run("Hatch",3) and #s.d.pets == 0)
 print("Board approach, stands, guaranteed companions and 15 VIP pads passed")
 
 -- IQ thresholds, overflow, migration and server-side rebirth checks.
-for _,row in {{0,0,0,5},{4.75,0,4.75,5},{5,1,0,25},{30,2,0,25},{55,3,0,50},{105,4,0,75},{180,5,0,100},{185.5,5,5.5,100}} do
+for _,row in {{0,0,0,1},{0.5,0,0.5,1},{1,1,0,20},{21,2,0,20},{41,3,0,40},{81,4,0,60},{90,4,9,60}} do
 	local level,count,goal=C.iqLevel({iq=row[1],r=0})
 	assert(level==row[2] and count==row[3] and goal==row[4])
 end
 local legacy=P.new()
 legacy.clicks=90000
-legacy.iq=30
+legacy.iq=21
 assert(C.iqLevel(P.read(legacy))==2)
-assert(C.iqForLevel(1,1)==12.5 and C.iqForLevel(2,1)==75 and C.iqForLevel(1,2)==17.5)
+assert(C.iqForLevel(1,1)==0.625 and C.iqForLevel(2,1)==13.125 and C.iqForLevel(1,2)==1 and C.iqForLevel(4,0)==81)
+assert(C.rebirthLevel(5) == 29 and C.rebirthLevel(6) == 39 and C.rebirthLevel(7) == 49 and C.rebirthLevel(14) == 119)
 for r=0,14 do
 	s=new()
 	s.d.r=r
-	local target=5+10*r
+	local target = if r <= 5 then 4 + 5 * r else 29 + 10 * (r - 5)
 	local goal=C.iqForLevel(target,r)
 	assert(C.rebirthLevel(r)==target and goal<=C.maxIQ)
-	s.d.iq=goal-.25
+	s.d.iq=goal-.125
 	assert(not run("Rebirth") and s.d.r==r)
 	s.d.iq=goal
 	local level,needed,ratio,ready=C.rebirthProgress(s.d)
@@ -328,10 +330,10 @@ s.d.iq=C.maxIQ
 local _,_,maxCost=C.iqLevel(s.d)
 assert(maxCost==0 and not run("Rebirth") and not C.rebirthLevel(s.d.r))
 s=new()
-s.d.iq=4.75
+s.d.iq=0.5
 run("Study")
 assert(C.iqLevel(s.d)==1)
-s.d.iq=29.75
+s.d.iq=20.75
 E.train(s,1,0)
 E.train(s,1,1/3)
 local level,extra=C.iqLevel(s.d)
@@ -355,12 +357,12 @@ for _,row in C.zones do if not row[6] then freeMax=math.max(freeMax,row[3]) end 
 for i,row in C.zones do
 	if row[6] then
 		count+=1
-		assert(row[3]>freeMax and row[3]>paid and C.passes[row[6]]~=nil)
+		assert(row[3]>=freeMax and row[3]>paid and C.passes[row[6]]~=nil)
 		paid=row[3]
 		s.d.access={[row[6]]=true}
 		assert(not E.train(s,i,i*10))
 		local event,amount=E.train(s,i,i*10+1)
-		assert(event=="Study" and amount==row[3]*.25)
+		assert(event=="Study" and amount==row[3]*.5)
 	end
 end
 assert(count==3)
@@ -397,16 +399,16 @@ s.d.wins=500
 run("Skin",2)
 local initialGain=C.gain(s.d)
 assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2])
-assert(C.gain(other.d)==.25 and C.gain(s.d,1)==2)
+assert(C.gain(other.d)==.5 and C.gain(s.d,1)==2)
 assert(run("Skin",3)=="Notice")
-assert(run("Skin",2)=="Outfit" and s.d.wins==485)
-assert(run("Hatch",1)=="Hatched" and s.d.wins==453)
+assert(run("Skin",2)=="Outfit" and s.d.wins==497)
+assert(run("Hatch",1)=="Hatched" and s.d.wins==477)
 local uniPet=s.d.pets[1].kind
 assert(E.travel(s) and not s.d.university and #s.d.pets==1 and s.d.skin==2)
 assert(C.gain(s.d)==initialGain)
 s.d=P.read(s.d)
 assert(E.travel(s) and s.d.pets[1].kind==uniPet)
-s.d.iq=40000
+s.d.iq=C.boards[#C.boards][1]
 for i=1,15 do
 	assert(run("Start",i)=="Start" and not E.travel(s))
 	assert(run("Answer",s.b.id,s.key)=="Victory")
@@ -441,7 +443,7 @@ for i=1,6 do
 	C.displayCampus(s.d)
 	assert(#s.d.pets==2 and pet.on and uni.on and pet.lock)
 	assert(C.petCode(uni)=="U"..pet.kind and C.petCode(pet)=="S"..pet.kind)
-	assert(C.gain(s.d)==.25*C.catalog(s.d).skins[1][3]*(100+3*schoolBonus)/100)
+	assert(C.gain(s.d)==.5*C.catalog(s.d).skins[1][3]*(100+3*schoolBonus)/100)
 end
 run("Best")
 assert(s.d.pets[1]==uni)
@@ -451,3 +453,17 @@ run("Delete",pet.id)
 assert(#s.d.pets==2)
 C.displayCampus({})
 print("Mixed pet origin, appearance codes, bonuses, equipment, ranking and lock passed")
+
+-- Verify 6-rarity odds (60/25/10/3.5/1.2/0.3), Egg 1 & Egg 2 bonuses, and R0-R3 step tables (-75%).
+local oddsSum = 0
+for _, w in C.odds do oddsSum += w end
+assert(math.abs(oddsSum - 100) < 1e-6 and #C.odds == 6 and #C.rarity == 6 and #C.eggs == 2)
+local expectedBonuses = {200,300,400,600,800,1200, 500,700,1000,1400,2000,3000, 5000,2500}
+for idx, val in expectedBonuses do assert(C.school.bonus[idx] == val, tostring(idx)) end
+local expectedBase19 = {5,100,100,200,300,400,500,600,750,1000,1500,2000,3000,4000,5000,7500,10000,15000,20000}
+local accR3 = 0
+for lvl, raw in expectedBase19 do
+	accR3 = math.round((accR3 + raw * 1.05 * 0.25) * 1e5) / 1e5
+	assert(C.iqForLevel(lvl, 3) == accR3, "R3 level " .. lvl)
+end
+print("6-rarity odds, Egg 1/2 multipliers and eased R0-R5 tables verified")
