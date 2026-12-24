@@ -15,7 +15,7 @@ function Faces.controller(A, world)
 		row.model:Destroy()
 	end
 
-	local function draw(char, stage)
+	local function draw(char, stage, speech)
 		local head = char:FindFirstChild("Head")
 		local row = rows[char]
 		if not head or not stage then return release(char) end
@@ -48,6 +48,14 @@ function Faces.controller(A, world)
 		else
 			row.model:PivotTo(head.CFrame)
 		end
+		if speech then
+			local mouth=row.model:FindFirstChild("Mouth")
+			if mouth then
+				row.mouthSize=row.mouthSize or mouth.Size
+				local size=row.mouthSize
+				mouth.Size=Vector3.new(size.X*(1-.065*speech),size.Y*(1+.46*speech),size.Z)
+			end
+		end
 		row.active = true
 	end
 
@@ -69,7 +77,7 @@ function Faces.bind(players, A, U)
 		if not head or not cam then return end
 		if not cinema and char == players.LocalPlayer.Character
 			and (cam.CFrame.Position-head.Position).Magnitude < 1.34 then return end
-		local ok, err = pcall(draw, char, char:GetAttribute("IQStage") or (if cinema then 1 else nil))
+		local ok, err = pcall(draw, char, char:GetAttribute("IQStage") or (if cinema then 1 else nil),if cinema then U.cinemaMouth else nil)
 		if not ok then
 			release(char)
 			warn("IQ face restored to avatar", err)

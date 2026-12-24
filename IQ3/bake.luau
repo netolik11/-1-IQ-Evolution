@@ -235,7 +235,7 @@ local function isGameplayNonSolid(part, rootMap)
 	local cur = part
 	while cur and cur ~= rootMap do
 		local cn = cur.Name
-		if cn == "MapBounds" then
+		if cn == "MapBounds" or cn=="Discovery" or cn=="ExhibitBays" or cn=="Campus workshops" or cn=="CampusEnclosure" or part.Name:match("^Final_") or part.Name=="Frame" then
 			return true
 		end
 		if cn:match("^Board%d+$") or cn:match("^Target%d+$") or cn:match("^TrainingMat%d+$") or cn:match("^Zone%d+$") or cn:match("^Symbol%d+$") or cn:match("^Gate%d+$") or cn:match("^Cash%d+$") or cn:match("^VIPCash%d+$") or cn:match("^SideWall") or cn == "VIP trim" then
@@ -503,22 +503,6 @@ local function elevateSidewalks(rootMap)
 				end
 			end
 		end
-		local greenBelt = workshops:FindFirstChild("Green belt")
-		if greenBelt then
-			for _, p in greenBelt:GetChildren() do
-				if p:IsA("BasePart") and (p.Name == "Cliff" or p.Name == "Baseplate") then
-					local pos = p.CFrame.Position
-					if math.abs(pos.Z + 71) < 1 and math.abs(pos.X) < 125 then
-						-- Trim the two perimeter cliff blocks behind the north/side enclosure walls.
-						local s = if pos.X < 0 then -1 else 1
-						local newW = if p.Name == "Cliff" then 36.5 else 37.0
-						local outerX = if p.Name == "Cliff" then 136.5 else 137.0
-						p.Size = rb.Vector3.new(newW, p.Size.Y, 61.0)
-						p.CFrame = rb.CFrame.new(s * (outerX - newW * 0.5), pos.Y, -76.5)
-					end
-				end
-			end
-		end
 		for _, wName in { "Varsity", "Library walk", "Reactor", "Sky bridge", "Orbital dock" } do
 			local w = workshops:FindFirstChild(wName)
 			if w then
@@ -700,6 +684,11 @@ local function decoratePlaza(rootMap)
 		local bulb = part(m, "Lantern", V(1.45, 1.65, 1.45), CF(x, 9.45, z), "FFF3D0", NEON)
 		part(m, "Cap", V(1.85, 0.42, 1.85), CF(x, 10.42, z), "1E2E52")
 		part(m, "Finial", V(0.55, 0.55, 0.55), CF(x, 10.85, z), "FFBD38")
+		for _, dx in {-.7,.7} do
+			for _, dz in {-.7,.7} do
+				part(m,"Frame",V(.108,1.51,.108),CF(x+dx,9.465,z+dz),"293953").CanCollide=false
+			end
+		end
 		local pl = rb.Instance.new("PointLight")
 		pl.Color = rb.Color3.fromHex("FFE8B5")
 		pl.Brightness = 0.85
@@ -718,8 +707,8 @@ local function decoratePlaza(rootMap)
 			part(m, "Arm", V(0.45, 0.80, 2.05), baseCF * CF(sx, 1.50, 0), "FFBD38")
 		end
 		part(m, "Seat", V(4.8, 0.32, 2.0), baseCF * CF(0, 1.22, 0.05), "C8824E", WOOD)
-		part(m, "Back", V(4.8, 1.15, 0.30), baseCF * CF(0, 2.05, -0.82) * R(math.rad(-10), 0, 0), "C8824E", WOOD)
-		part(m, "TopRail", V(5.0, 0.24, 0.38), baseCF * CF(0, 2.66, -0.92), "1E2E52")
+		part(m, "Back", V(4.8, 1.15, 0.30), baseCF * CF(0, 1.955, -0.82) * R(math.rad(-10), 0, 0), "C8824E", WOOD)
+		part(m, "TopRail", V(5.0, 0.24, 0.38), baseCF * CF(0, 2.64, -0.92), "1E2E52")
 	end
 
 	local function addPlanter(x, z, flowerHex)
@@ -826,6 +815,7 @@ end
 elevateSidewalks(map)
 upgradeServiceModels(map)
 decoratePlaza(map)
+require("./blender/finish")(map,art,rb)
 
 for _, part in map:GetDescendants() do
 	if part:IsA("BasePart") then
@@ -1002,7 +992,15 @@ local function applyMapStuds(placeData, rootMap, library)
 				part.MaterialVariant = ""
 				continue
 			end
-			if facialParts[part.Name] then
+			-- Keep detail maps on walkable panels and props. Large, steep walls and
+			-- thin metal trim read better without the high-frequency normal pattern.
+			if facialParts[part.Name] or part.Name:match("^Final_") or part.Name=="Cloud"
+				or part.Name=="Meadow" or part.Name=="Frame" or part.Name=="Lantern" or part.Name=="ClockFace" or part.Name=="Hour"
+				or part.Name=="HourHand" or part.Name=="MinuteHand"
+				or part.Parent.Name=="CampusEnclosure" or part.Parent.Name=="ExhibitBays"
+				or part.Parent.Parent.Name=="ExhibitBays"
+				or (part.Size.Y>16 and math.min(part.Size.X,part.Size.Z)<3)
+			then
 				part.MaterialVariant = ""
 				continue
 			end

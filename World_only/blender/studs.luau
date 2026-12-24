@@ -119,38 +119,10 @@ return function(map,C,A,rb)
 			block("Lane",s*5.82,.16,z,.23,.1,7.66,amber)
 			for _,k in {-1,1} do peg(s*6.82,.23,z+k*2.4,"376094") end
 		end
-		local x=s*12.68
-		block("Banner post",x,7,-17,.72,14,.72,navy)
-		plate(x,14.13,-17,1.36,.47,1.3,amber)
-		block("Finial",x,14.7,-17,.81,.81,.81,ivory,M.Neon,R(0,0,.785))
-		block("Yardarm",x+s*2.24,13.26,-17,5.61,.31,.48,amber)
-		local flag=if s<0 then "EF5935" else "007FA5"
-		block("Pennant",x+s*2.61,9.93,-17,4.1,6.5,.22,flag)
-		for t=-1,1,2 do
-			block("Chevron",x+s*2.61+t*.96,7.57,-16.83,2.28,.49,.15,ivory,nil,R(0,0,t*.46))
-		end
-		sign(block("Direction",x+s*2.61,10.48,-16.84,3.99,2.25,.12,flag),if s<0 then "STUDY" else "PETS",N.Back)
-		light(block("Bollard",x,2.6,-17,1.18,.82,1.18,ivory,M.Neon),"FFE7BA",12)
 	end
-	-- A deck outside the playable garden hides the finite baseplate on wide lenses.
+	-- The flyover only needs a distant horizon. No miniature streets outside the walls.
 	group=A.model(root,"Green belt")
-	block("Meadow",0,-3.15,-263,850,1.8,1240,"59A978",M.Grass)
-	for s=-1,1,2 do
-		for j=0,9 do
-			local z=67-j*69
-			local h=17+(j*17)%27
-			local x=s*(if j<2 then 140 else 117)
-			block("Cliff",x,h/2-6,z,39,h,72,"427E99",M.Slate)
-			plate(x,h-5,z,40,2.18,72,"68B46C")
-		end
-		for j=0,4 do
-			local x=s*(11+23*j)
-			local h=12+(j*7)%13
-			block("Library wing",x,h/2-2,76,23,h,15,"3E6990",M.Brick)
-			plate(x,h-1.8,76,23.4,1,16,ivory)
-			for b=-1,1 do block("Window",x+b*6.7,h-6,68.38,4.6,4,.31,"88D4E3",M.Glass) end
-		end
-	end
+	block("Meadow",0,-3.15,-263,850,1.8,1240,"649A83",M.Grass)
 	local accents={"ED913C","EAB04B","39D8B6","5FB7FF","DEA2FF"}
 	for i=1,15 do
 		local zone=math.ceil(i/3)

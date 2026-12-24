@@ -2,6 +2,10 @@ local U = require(script.Parent.Parent.UI.UI)
 local C = require(game.ReplicatedStorage.Shared.Config)
 local A = require(game.ReplicatedStorage.Shared.Assets.Art)
 local P = game.Players.LocalPlayer
+local Acting = require(script.Parent.Acting)
+local Flight = require(script.Parent.Flight)
+local Launcher = require(script.Parent.Launcher)
+local ClassReaction = require(script.Parent.ClassReaction)
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 return function(done)
 	local char = P.Character
@@ -66,15 +70,12 @@ return function(done)
 	local live = true
 	local hide = {}
 	local old, oldType, oldSubject = cam.FieldOfView, cam.CameraType, cam.CameraSubject
-	local died, removed, shot
+	local died, removed
 	local function stop()
 		if not live then
 			return
 		end
 		live = false
-		if shot then
-			shot:Cancel()
-		end
 		if died then
 			died:Disconnect()
 		end
@@ -88,6 +89,7 @@ return function(done)
 		end
 
 		U.cinemaActor=nil
+		U.cinemaMouth=nil
 		U.cinemaPOV=false
 		U.inCinema = false
 		focus:Destroy()
@@ -165,17 +167,12 @@ return function(done)
 		light.Range = 19
 		light.Brightness = 0.64
 		local classroom = A.copy("Classroom", room)
+		local writers={}
 		for _, o in classroom:GetDescendants() do
 			if o:IsA("BasePart") then
 				o.CFrame = F(0, 0, base) * o.CFrame
-				if o.Name == "Arm" or o.Name == "Writing" or o.Name == "Pencil" or o.Name == "Eraser" then
-					game:GetService("TweenService")
-						:Create(
-							o,
-							TweenInfo.new(0.28, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-							{ CFrame = o.CFrame + V(.126, 0, -.11) }
-						)
-						:Play()
+				if o.Parent.Name:match("^Faculty%d+$") and (o.Name == "Arm" or o.Name == "Writing" or o.Name == "Pencil" or o.Name == "Eraser") then
+					writers[o]={tonumber(o.Parent.Name:sub(-1)),o.CFrame}
 				end
 			end
 		end
@@ -191,6 +188,8 @@ return function(done)
 		if actor:FindFirstChild("StudyBook") then
 			actor.StudyBook:Destroy()
 		end
+		local joints={}
+		local neck, neutralNeck
 		for _, o in actor:GetDescendants() do
 			if o:IsA("LuaSourceContainer") or o:IsA("BillboardGui") then
 				o:Destroy()
@@ -199,27 +198,18 @@ return function(done)
 				o.Massless = true
 				o.Anchored = o.Name == "HumanoidRootPart"
 			elseif o:IsA("Motor6D") then
+				if o.Name:find("Hip") or o.Name:find("Shoulder") or o.Name:find("Knee")
+					or o.Name:find("Ankle") or o.Name:find("Elbow") or o.Name=="Neck" or o.Name=="Waist" then
+					joints[o]=o.C0
+				end
 				if o.Name:find("Hip") then
-					o.C0 *= R(1.4, 0, 0)
-				elseif o.Name:find("Right") and o.Name:find("Shoulder") then
-					game:GetService("TweenService")
-						:Create(
-							o,
-							TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 6, true),
-							{ C0 = o.C0 * R(2.55, 0, 0.6) }
-						)
-						:Play()
+					o.C0 = F(o.C0.Position)*R(1.37,0,0)*o.C0.Rotation
 				elseif o.Name == "Neck" then
-					game:GetService("TweenService")
-						:Create(
-							o,
-							TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 5, true),
-							{ C0 = o.C0 * R(0.2, 0.45, 0) }
-						)
-						:Play()
+					neck, neutralNeck = o, o.C0
 				end
 			end
 		end
+		actor.PrimaryPart=actor.HumanoidRootPart
 		actor.Humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		actor.Humanoid.PlatformStand = true
 		actor.Parent = room
@@ -244,20 +234,38 @@ return function(done)
 		local paper = box(room, 1.07, 2.835, -2, 2.5, 0.05, 2.25, "FFFBEB")
 		paper.CFrame *= R(-math.pi / 2, 0, 0)
 		paper.Size = V(2.48, 2.24, 0.05)
-		local exam = A.text(paper, "2 + 2 = 22\n5 − 3 = 53\n10 ÷ 2 = 102", 380, 320, 0, Enum.NormalId.Back)
-		exam.TextColor3 = Color3.fromHex("182449")
+		local exam = A.text(paper, "FINAL EXAM                                  01", 620, 560, 0, Enum.NormalId.Back)
+		exam.TextColor3 = Color3.fromHex("1B5966")
 		exam.TextStrokeTransparency = 1
-		local function move(f, t)
-			if shot then
-				shot:Cancel()
-			end
-			shot = U.tween(cam, t, { CFrame = f })
+		exam.Position=UDim2.fromScale(.075,.045)
+		exam.Size=UDim2.fromScale(.85,.12)
+		local function printOnPage(str,x,y,w,h,color)
+			local label=exam:Clone()
+			label.Position=UDim2.fromScale(x,y)
+			label.Size=UDim2.fromScale(w,h)
+			label.TextColor3=Color3.fromHex(color)
+			label.Text=str
+			label.Parent=exam.Parent
+			return label
+		end
+		local answers={}
+		for i,question in {"2 + 2 =", "5 − 3 =", "10 ÷ 2 ="} do
+			local y=.22+(i-1)*.249
+			printOnPage(question,.06,y,.49,.147,"273B53")
+			local line=printOnPage("",.06,y+.172,.87,.005,"A1BCC7")
+			line.BackgroundTransparency=0
+			line.BorderSizePixel=0
+			line.BackgroundColor3=line.TextColor3
+			local ink=printOnPage(if i==1 then "" elseif i==2 then "53" else "102",.575,y,.31,.146,"2656A0")
+			ink.Rotation=-6+i
+			ink.Font=Enum.Font.Cartoon
+			answers[i]=ink
 		end
 		local function flash()
 			if reduced then return end
 			local wash = U.frame(layer, 0, 0, 0, 0, "FFF0BD", 0)
 			wash.Size = UDim2.fromScale(1, 1)
-			wash.BackgroundTransparency = 0.52
+			wash.BackgroundTransparency = 0.81
 			U.tween(wash, 0.32, { BackgroundTransparency = 1 })
 		end
 		local function waitFor(n)
@@ -289,15 +297,22 @@ return function(done)
 		end
 		local headParts, feet = {}, {}
 		local start = teacher:GetPivot()
-		local talkingUntil=0
-		local function speak(key,length)
-			talkingUntil=os.clock()+length
+		local line,started=nil,0
+		local function speak(key)
+			line,started=key,os.clock()
 			U.schoolAudio(key,cinema)
+		end
+		local heroLine,heroStart=nil,0
+		local function respond(key)
+			heroLine,heroStart=key,os.clock()
+			return U.schoolAudio(key,cinema)
 		end
 		animateMouth=function()
 			local t=os.clock()
-			local opening=if t<talkingUntil then .045+.115*math.abs(math.sin(16*t)*math.cos(6*t)) else 0
-			teacher.Mouth.Size=V(.34,.065+opening,.05)
+			local jaw=Acting.mouth(line,t-started)
+			teacher.Mouth.Size=V(.34+.038*jaw,.065+.168*jaw,.05)
+			U.cinemaMouth=Acting.mouth(heroLine,t-heroStart)
+			for p,entry in writers do p.CFrame=entry[2]+Acting.pen(t,entry[1]) end
 		end
 		local headHeight = teacher.Head.Position.Y - teacher.Jacket.Position.Y
 		for _, p in teacher:GetChildren() do
@@ -320,7 +335,13 @@ return function(done)
 		local function reach(side, wrist)
 			local sign = if side == "R" then 1 else -1
 			local shoulder = teacher.Jacket.Position + V(sign*1.264, 0.55, 0)
-			local elbow = shoulder:Lerp(wrist, 0.51) + V(sign*0.22, -0.29, 0)
+			local delta=wrist-shoulder
+			local pole=V(sign*.55,-1,-.38)
+			local axis=if delta.Magnitude>.001 then delta.Unit else V(0,-1,0)
+			local plane=pole-axis*axis:Dot(pole)
+			if plane.Magnitude<.001 then plane=axis:Cross(V(0,0,1)) end
+			local flex=math.sqrt(math.max(.018,1.14^2-.25*delta:Dot(delta)))
+			local elbow=shoulder+delta*.5+plane.Unit*flex
 			if wrist.Z > base - 3.7 then
 				elbow = V(elbow.X, math.max(3.24, elbow.Y), elbow.Z)
 			end
@@ -347,50 +368,133 @@ return function(done)
 		end
 		local launcher=A.copy("Launcher",room)
 		for _,p in launcher:GetChildren() do p.CFrame+=V(0,0,base) end
+		local charge,tilt=Launcher.build(launcher,classroom,A)
 		local sheetStart = paper.CFrame
 		local raised = F(pos(1.75, 4.82, -3.81)) * R(0.09, -0.18, -0.08)
-		-- The hero's point of view starts with the clock on the school's facade.
-		local bell = V(0, 27, C.schoolZ + 1)
-		if not U.schoolAudio("school",cinema) then U.cue("start",cinema) end
-		if not animate(.75, function(u)
-			local t = ease(u)
-			shotAt(bell + V(-21*(1-t), 12*(1-t), 77-61*t), bell, 48)
+		-- Match the apparent width of the two dials across the exterior/interior cut.
+		local bell = V(0,27,C.schoolZ+.79)
+		local clock = pos(0,10.63,-11.06)
+		local sweep,counter=classroom.Final_Sweep,classroom.Final_Balance
+		local function second(seconds)
+			local frame=F(clock)*R(0,0,-seconds*math.pi/30)
+			sweep.CFrame=frame*F(0,.365,0)
+			counter.CFrame=frame*F(0,-.17,0)
+		end
+		second(-3)
+		local function tick()
+			if not U.schoolAudio("tick",cinema) then U.cue("tick",cinema) end
+		end
+		local function framing(angle)
+			local size=cam.ViewportSize
+			local ratio=math.max(.42,size.X/math.max(size.Y,1))
+			return math.min(95,math.deg(2*math.atan(math.tan(math.rad(angle/2))/math.min(1,ratio))))
+		end
+		local glass=framing(48)
+		local endDistance=18.2
+		local innerDistance=endDistance*2.52/11.7
+		if not animate(3.45,function(u)
+			local wide=1-ease(u)
+			local offset=if reduced then V(0,1.8,13) else V(-13,10,55)
+			shotAt(bell+V(0,0,endDistance)+offset*wide,bell,glass+5*wide)
+			if u>.78 then caption.Text="" end
 		end) then return end
-		local chatter=U.schoolAudio("hall",cinema)
-		U.schoolAudio("study",cinema)
-		local clock = pos(0, 10.63, -11.17)
-		shotAt(clock + V(0,0,3.4), clock, 48)
-		if not waitFor(.28) then return end
-		if not animate(1.42, function(u)
-			local t = ease(u)
-			shotAt(pos(5.5-2*t, 7.4-1.7*t, 10-5*t), pos(0,4,-3), 60-6*t)
+		local chatter=U.schoolAudio("roomTone",cinema) or U.schoolAudio("hall",cinema)
+		if typeof(chatter)=="Instance" then
+			local full=chatter.Volume
+			caption:GetPropertyChangedSignal("Text"):Connect(function()
+				if chatter.Parent and chatter.IsPlaying then
+					U.tween(chatter,.19,{Volume=if caption.Text=="" then full else full*.42})
+				end
+			end)
+		end
+		-- One tick per second, even on a slow device. Don't queue missed sounds.
+		local previous=0
+		if not animate(2.72,function(u)
+			local elapsed=u*2.72
+			local step=math.clamp(math.floor(elapsed+.77),0,3)
+			if step>previous then
+				tick()
+				previous=step
+			end
+			local progress=ease(math.clamp((elapsed+.77-step)/.105,0,1))
+			second(-3+step-(if step>0 then 1-progress else 0))
+			shotAt(clock+V(0,0,innerDistance-.21*ease(u)),clock,glass)
+		end) then return end
+		if not U.schoolAudio("school",cinema) then U.cue("start",cinema) end
+		local endEye=pos(4.25,7.6,9.25)
+		local endTarget=pos(0,4.25,-3.2)
+		if not animate(2.85,function(u)
+			local t=ease(u)
+			local eye=(clock+V(0,0,innerDistance-.21)):Lerp(endEye,t)
+			local target=clock:Lerp(endTarget,ease(math.clamp((u-.12)/.88,0,1)))
+			shotAt(eye,target,glass+(framing(56)-glass)*t)
+			second(2.85*u)
+			look(.04+.12*t,.17*(1-t),0)
+		end) then return end
+		if not animate(1.25,function(u)
+			local t=ease(u)
+			local hero=actor.Head.Position
+			shotAt(endEye:Lerp(pos(2.9,6.12,6.62),t),endTarget:Lerp(hero,t),framing(56-8*t))
+			if neck then neck.C0=neutralNeck*R(.09*t,-.19*t,.09*t) end
 		end) then return end
 		caption.Text = "Wait… 2 + 2 is 22, right?"
-		U.schoolAudio("math",cinema)
+		respond("math")
 		local puzzle = A.text(actor.Head, "?!", 68, 42, 1.55)
 		if not animate(2.35, function(u)
+			if neck then neck.C0=neutralNeck*R(.09,-.19+.31*ease(u),.09+.16*math.sin(math.pi*u)) end
 			local center = actor.Head.Position
-			shotAt(center + V(1.62-1.35*ease(u),.41,-4.91+.95*ease(u)),center,49-11*ease(u))
+			shotAt(center + V(1.62-1.35*ease(u),.41,-4.91+.95*ease(u)),center,framing(49-11*ease(u)))
 		end) then return end
 		puzzle.Parent:Destroy()
 		caption.Text = ""
+		-- The student writes two twos. Cut to the macro view only after the
+		-- previous actor's reaction so the pencil never obscures the face.
 		local function closeUp(height)
-			cam.FieldOfView = 47
+			cam.FieldOfView = framing(47)
 			focus.FocusDistance = height
 			cam.CFrame = CFrame.lookAt(sheetStart.Position+V(0,height,0), sheetStart.Position, V(0,0,-1))
 		end
-		if not animate(.48, function(u) closeUp(4.35-.72*ease(u)) end) then return end
-		-- Independently lift the shoes. No sliding the torso into the desk.
-		if not animate(1.77, function(u)
-			local t = ease(u)
-			local step = math.sin(6*math.pi*u)
-			local at = F(pos(-0.72, 3.22, -9.45+4.24*t))
-			teacher:PivotTo(at)
-			for p, localFrame in feet do
-				local side = if localFrame.X > 0 then 1 else -1
-				p.CFrame = at * F(0, math.max(0,side*step)*.18, step*side*.24) * localFrame
+		firstPerson(true)
+		local nib=A.copy("ExamPencil",room)
+		local tip=nib.Barrel.CFrame:ToObjectSpace(nib.Lead.CFrame).Position-V(.05,0,0)
+		local written=0
+		if not U.schoolAudio("scribble",cinema) then U.schoolAudio("study",cinema) end
+		if not animate(2.17,function(u)
+			local t=ease(math.clamp((u-.08)/.66,0,1))
+			local count=if t>.965 then 2 elseif t>.46 then 1 else 0
+			if count~=written then
+				written=count
+				answers[1].Text=if count==1 then "2 " else "22"
 			end
-			look(.18*t,.14*t,.04*step)
+			local pull=ease(math.clamp((u-.74)/.25,0,1))
+			local x=.305+.53*t+.063*math.sin(t*math.pi*6)
+			local stroke=if t<.5 then 2*t else 2*t-1
+			local z=-.57+.225*stroke+.064*math.sin(t*math.pi*4)
+			local hop=math.max(0,1-math.abs(t-.5)*12)
+			z+=.225*hop*(if t<.5 then -.5 else .5)
+			local point=sheetStart.Position+V(x+1.88*pull,.065+.115*hop+.15*(1-math.min(1,u*12))+.49*pull,z+.29*pull)
+			nib:PivotTo(F(point)*R(0,-.48,.55+.055*math.sin(7*t))*F(-tip))
+			closeUp(3.58+.92*ease(u))
+		end) then return end
+		nib:Destroy()
+		firstPerson(false)
+		if neck then neck.C0=neutralNeck end
+		-- Independently lift the shoes. No sliding the torso into the desk.
+		local footfall=0
+		if not animate(1.77, function(u)
+			local stride=math.floor(u*6)
+			if stride>footfall then
+				footfall=stride
+				local tap=U.schoolAudio("floorStep",cinema)
+				if typeof(tap)=="Instance" then tap.PlaybackSpeed=.95+.09*(stride%2) end
+			end
+			local t,step=Acting.walk(teacher,feet,F(pos(-.72,3.22,-9.45)),u)
+			for _,side in {"L","R"} do
+				local sign=if side=="L" then -1 else 1
+				local joint=teacher.Jacket.Position+V(sign*1.36,-1.16,.22)
+				reach(side,joint+V(0,.06*math.abs(step),sign*.31*step))
+			end
+			look(.18*t,.14*t,.019*step)
 			shotAt(pos(4.8-1.6*t, 4.16+t, -1.1+t), teacher.Jacket.Position+V(0,.68,0), 54)
 		end) then return end
 		firstPerson(true)
@@ -414,7 +518,7 @@ return function(done)
 		if not waitFor(.48) then return end
 		firstPerson(false)
 		caption.Text="Can I eat the pencil for extra credit?"
-		U.schoolAudio("pencil",cinema)
+		respond("pencil")
 		-- Keep the raised exam and the grading hand behind the reverse shot.
 		local pencil=A.copy("ExamPencil",room)
 		local hidden={}
@@ -431,8 +535,8 @@ return function(done)
 		if not animate(2.22,function(u)
 			local head=actor.Head.CFrame
 			local center=head.Position
-			local bite=math.sin(u*math.pi*4)
-			local lift=ease(math.min(1,u*3))
+			local bite=math.sin(u*math.pi*3)*math.sin(u*math.pi)
+			local lift=ease(math.min(1,u*2.6))*ease(math.min(1,(1-u)*5))
 			pencil:PivotTo(head*F(.42,-.31-.62*(1-lift)+.05*bite,-1.17)*R(0,-.14,.19+.08*bite))
 			local narrow=cam.ViewportSize.X<cam.ViewportSize.Y
 			shotAt(center+V(.72-.3*u,.24,-3.18),center+V(.12,-.19,-.32),if narrow then math.clamp(math.deg(2*math.atan(1.72*cam.ViewportSize.Y/(2.6*math.max(1,cam.ViewportSize.X)))),60,99) else 53)
@@ -443,20 +547,24 @@ return function(done)
 		exam.Parent.Enabled=true
 		firstPerson(true)
 		caption.Text = "What… is THIS?!"
-		speak("what",1.24)
+		speak("what")
 		if not animate(1.52,function(u)
 			local t = ease(u)
-			look(.17*(1-t),.33*(1-t),-.09+.21*t)
-			shotAt(pos(.1,5.61,1.49),pos(.25-t,5.08+.29*t,-4.5),48-17*t)
+			look(.17*(1-t),.33*(1-t),-.09+.19*t)
+			shotAt(pos(.1,5.61,1.49),pos(.25-t,5.08+.29*t,-4.5),48-7*t)
 		end) then return end
 		caption.Text = "How did you get EVERY answer wrong?!"
-		speak("wrong",1.88)
+		speak("wrong")
 		if not animate(2.05,function(u)
 			local t = math.sin(u*math.pi)
 			look(-.1*t,.17*math.sin(2*math.pi*u),.12*(1-u))
 			holdSheet(raised+V(0,.16*t,0))
-			shotAt(pos(.08,5.37,1.73),pos(.31,5.06,-4.53),45)
+			shotAt(pos(.1,5.61,1.49),pos(-.75+.45*ease(u),5.37-.28*ease(u),-4.5),41+3*ease(u))
 		end) then return end
+		for part,entry in writers do
+			writers[part]=nil
+			part.CFrame=entry[2]
+		end
 		local rival=classroom.Faculty1
 		local anchor=rival.Head.Position
 		local face={}
@@ -468,14 +576,29 @@ return function(done)
 		caption.Text="Ha! You'll never amount to anything!"
 		U.schoolAudio("mock",cinema)
 		if not animate(2.85,function(u)
-			local turn=ease(math.min(1,u*6))*ease(math.min(1,(1-u)*6))
-			local laugh=math.sin(29*u)*math.max(0,1-2*u)
+			local turn=ease(math.min(1,u*4.1))*ease(math.min(1,(1-u)*4.6))
+			local laugh=math.sin(21*u)*math.sin(math.pi*math.min(1,u*2))
 			local frame=F(anchor+V(0,.09*laugh,0))*R(.18*laugh,-1.08*turn,-.1*turn)
 			for p,cf in face do p.CFrame=frame*cf end
-			rival.Smirk.Size=V(.42,.062+turn*(.06+.09*math.abs(math.sin(39*u))),.06)
+			rival.Smirk.Size=V(.42,.062+Acting.mouth("mock",u*2.85)*.16,.06)
 			shotAt(anchor+V(3.45-.38*u,.43,-2.6),anchor+V(.16,-.17,0),46)
 		end) then return end
 		caption.Text = ""
+		firstPerson(false)
+		local viewport=cam.ViewportSize
+		if not ClassReaction.play(classroom,A,U,cinema,animate,shotAt,pos,viewport.X/math.max(1,viewport.Y),reduced) then return end
+		-- Hold the hero's reaction after the laughter dies down.
+		if not animate(1.66,function(u)
+			local t=ease(u)
+			local turn=math.sin(math.pi*t)
+			if neck then neck.C0=neutralNeck*R(.16*turn,.49*turn,-.09*turn) end
+			local center=actor.Head.Position
+			shotAt(center+V(-1.3+.8*t,.12,-3.86+.41*t),center,framing(41))
+		end) then return end
+		firstPerson(true)
+		if neck then neck.C0=neutralNeck end
+		shotAt(pos(.1,5.61,1.49),pos(.25,5.08,-4.5),48)
+		U.cue("flick",cinema)
 		if not animate(.81,function(u)
 			local t = ease(u)
 			holdSheet(raised:Lerp(sheetStart,t)+V(0,.78*math.sin(t*math.pi),0))
@@ -524,86 +647,84 @@ return function(done)
 			seal:PivotTo(F(p)*R(0,-.18,0))
 			reach("R",p+V(0,.91,0))
 			closeUp(4.52-.61*ease(u))
-			if U.settings.Shake and not reduced then cam.CFrame *= R(0,0,.065*(1-u)*math.sin(22*u)) end
+			if U.settings.Shake and not reduced then cam.CFrame *= R(0,0,.009*(1-u)*math.sin(9*u)) end
 		end) then return end
 		seal:Destroy()
 		reach("R",rest)
 		if not waitFor(.47) then return end
 		caption.Text="Time for a crash course."
-		speak("crash",1.38)
+		speak("crash")
 		local button=launcher.Button
 		local up=button.CFrame
 		local idle=teacher.LPalm.Position
-		if not animate(2.56,function(u)
-			local press=ease(math.clamp((u-.63)*6,0,1))
-			button.CFrame=up-V(0,.23*press,0)
-			reach("L",idle:Lerp(button.Position+V(0,.4,0),ease(math.min(1,u*1.56)))+V(0,.51*math.sin(math.pi*math.min(1,u*1.56)),0))
+		local armed=false
+		if not animate(2.66,function(u)
+			local press=ease(math.clamp((u-.55)*8,0,1))
+			button.CFrame=up-V(0,.17*press,0)
+			if not armed and press>=.94 then
+				armed=true
+				charge(.2)
+				if not U.schoolAudio("armConsole",cinema) then U.cue("tap",cinema) end
+			end
+			local reachT=ease(math.min(1,u/.55))
+			local release=ease(math.clamp((u-.72)/.28,0,1))
+			local palm=idle:Lerp(button.Position+V(0,.39,0),reachT)
+			reach("L",palm+V(0,.51*math.sin(math.pi*reachT),0)+V(.31,.65,-.67)*release)
 			look(-.28*u,-.21*u,0)
-			shotAt(pos(-5.4,5.37,-.75),button.Position:Lerp(teacher.Head.Position,.64*(1-u)),56-15*u)
+			local close=ease(math.clamp(u/.62,0,1))
+			shotAt(pos(-5.4+.94*close,5.37-.97*close,-.75-.68*close),
+				button.Position:Lerp(teacher.Head.Position,.64*(1-close)),framing(56-16*close))
 		end) then return end
-		U.cue("stamp",cinema)
 		firstPerson(false)
 		caption.Text="Pass all 15 gates to come back!"
-		speak("gates",1.95)
-		local hinge=launcher.Pivot.Position
-		local moving={}
-		for _,p in launcher:GetChildren() do
-			if p.Name=="Seat" or p.Name=="Arm" then moving[p]=p.CFrame end
-		end
+		speak("gates")
 		if not animate(2.14,function(u)
+			local tension=ease(u)
+			charge(.2+.8*math.min(1,u/.91))
+			tilt(.13*tension,ease(math.clamp((u-.34)/.65,0,1)))
+			actor:PivotTo(F(pos(0,3.3-.22*tension,0))*R(.13*tension,0,0))
 			local t=ease(u)
-			local a=.13*t
-			for p,cf in moving do p.CFrame=F(hinge)*R(a,0,0)*F(-hinge)*cf end
-			actor:PivotTo(F(pos(0,3.3-.22*t,0))*R(a,0,0))
-			shotAt(pos(5.8-u,3.57+t,2.9),pos(0,2.46,-.77),61)
+			shotAt(pos(4.65-1.37*t,3.74+.49*t,4.63+3.02*t),pos(0,3.36-.28*t,0),framing(56))
 		end) then return end
-		local boom = U.label(layer, "BOOM!", 0, 0, 0, 0, 140, "FFD431")
-		boom.Size = UDim2.fromScale(0.72, 0.38)
-		boom.Position = UDim2.fromScale(0.14, 0.45)
-		boom.Rotation = -12
-		boom.Font = Enum.Font.FredokaOne
-		local stroke = Instance.new("UIStroke", boom)
-		stroke.Thickness = 5
-		stroke.Color = Color3.fromHex("5C1934")
-		for _, joint in actor:GetDescendants() do
-			if joint:IsA("Motor6D") and joint.Name:find("Hip") then
-				U.tween(joint, 0.24, { C0 = joint.C0 * R(-1.2, 0, 0) })
+		caption.Text=""
+		focus.Enabled=false
+		if typeof(chatter)=="Instance" then U.tween(chatter,.22,{Volume=0}) end
+		-- Hide the painted view beyond the exit before the lens passes through it.
+		for _,p in classroom:GetChildren() do
+			if p:IsA("BasePart") and p.Position.Z>base+14 then p.LocalTransparencyModifier=1 end
+		end
+		A.part(room,"Exit landing",V(42,.22,18),F(pos(0,-.11,23)),"9A7759",Enum.Material.WoodPlanks)
+		-- A single release cue drives all three events, including at low frame rates.
+		local sparks=Launcher.burst(room,A,pos,reduced)
+		local rush,cried
+		local released=false
+		if not animate(1.28,function(u)
+			if not released then
+				released=true
+				if not U.schoolAudio("buttonBlast",cinema) then U.cue("launch",cinema) end
+				rush=U.schoolAudio("skyRush",cinema)
+				flash()
+				U.tween(grade,.58,{TintColor=Color3.fromHex("EBF8FF"),Contrast=.02})
 			end
-		end
-		focus.Enabled = false
-		flash()
-		U.tween(grade, 0.6, { TintColor = Color3.fromHex("EBF8FF"), Contrast = 0.02 })
-		if typeof(chatter)=="Instance" then U.tween(chatter,.28,{Volume=0}) end
-		if not U.schoolAudio("eject",cinema) then U.cue("launch",cinema) end
-		task.delay(.17,function()
-			if live then U.schoolAudio("yell",cinema) end
-		end)
-		if
-			not animate(1.03, function(u)
-				-- Lift above the chair back before sweeping down the aisle.
-				local z = 16*(math.max(0, (u-.18)/.82))^2
-				local lift = ease(math.min(1, u/.24))
-				for p,cf in moving do p.CFrame=F(hinge)*R(.13-1.23*lift,0,0)*F(-hinge)*cf end
-				actor:PivotTo(F(pos(0, 3.08 + 3.74*lift - 1.06*u*u, z)) * R(-u * 1.6, 0, 0))
-				shotAt(pos(2.63*(1-u),6.15,z-5.3),pos(0,5.21,z),63)
-				boom.Visible = u < .48
-			end)
-		then
-			return
-		end
-		boom:Destroy()
-		caption.Text = ""
+			if not cried and u>=.184 then
+				cried=true
+				if not respond("launchCry") then U.schoolAudio("yell",cinema) end
+			end
+			local here,eye,rotation,fov=Launcher.path(u,reduced)
+			local spring=ease(math.min(1,u/.205))
+			tilt(.13-.62*spring+.45*ease(math.clamp((u-.22)/.51,0,1)),1)
+			sparks(u*1.28)
+			local extend=ease(math.clamp((u-.025)/.48,0,1))
+			local follow=ease(math.clamp((u-.1)/.78,0,1))
+			Flight.pose(joints,.82*follow,1-.76*extend,.74*follow,3.2*(u-1),if reduced then .25 else 1)
+			actor:PivotTo(F(pos(here.X,here.Y,here.Z))*rotation)
+			shotAt(pos(eye.X,eye.Y,eye.Z),pos(here.X,here.Y,here.Z),fov+(framing(fov)-fov)*(1-ease(u)))
+		end) then return end
 		local root = char.HumanoidRootPart
 		local goal = if (root.Position - Vector3.new(0, 3, 4)).Magnitude < 9
 			then root.Position
 			else Vector3.new(0, 3.4, 4)
 		local launch = V(0, 4.2, C.schoolZ + 1)
-		local joints = {}
-		for _, motor in actor:GetDescendants() do
-			if motor:IsA("Motor6D") and (motor.Name:find("Shoulder") or motor.Name:find("Hip")) then
-				joints[motor] = motor.C0
-			end
-		end
 		if not reduced then
 			local trail = Instance.new("Trail")
 			for i = 0, 1 do
@@ -611,63 +732,34 @@ return function(done)
 				pt.Position = V(i * 1.4 - 0.7, 0, 0)
 				trail["Attachment" .. i] = pt
 			end
-			trail.Lifetime = 0.33
+			trail.Lifetime = 0.145
 			trail.Color = ColorSequence.new(Color3.fromHex("FFE866"), Color3.fromHex("77F9FF"))
-			trail.Transparency = NumberSequence.new(0.08, 1)
+			trail.Transparency = NumberSequence.new(0.56, 1)
 			trail.Parent = actor.HumanoidRootPart
 		end
-		-- Four somersaults with a tucked middle and a feet-first landing.
-		local function fly(u)
+		local movePapers,flightSet=Flight.scenery(room,A,C,launch,goal,reduced)
+		-- Tuck, catch the air, then extend the legs before landing.
+		local function fly(time)
+			local u=Flight.progress(time)
 			local line = launch:Lerp(goal, u)
-			local here = V(line.X, C.flightHeight(u, goal.Y), line.Z)
-			local t = math.clamp(u / 0.94, 0, 1)
-			local tuck = math.sin(math.pi * t)
-			for joint, rest in joints do
-				local side = if joint.Name:find("Left") then -1 else 1
-				local pose = if joint.Name:find("Hip") then R(1.05 * tuck, 0, 0)
-					else R(0.35 + tuck, 0, side * (1.2 - tuck))
-				joint.C0 = rest * pose
-			end
-			local turn = 4 * t - math.sin(2 * math.pi * t) * 0.28
-			actor:PivotTo(F(here) * R(-2 * math.pi * turn, 0, 0))
-			local eye, aim
-			if u > 0.805 then
-				-- Dip below the atlas as it passes between the subject and the lens.
-				local dip = math.exp(-(((u - 0.89) / 0.046) ^ 2))
-				eye = here + V(-4 * (1 - u) / 0.195, 5 - 17 * dip, 13)
-				aim = here + V(0, -1.3, -1)
-			elseif reduced then
-				eye, aim = here + V(10, 8, 18), here + V(0, -3, -4)
-			elseif u < 0.2 then
-				-- From the school doorway into open sky.
-				eye, aim = here + V(6 + u * 24, 3 + u * 24, 15), here + V(0, -u * 27, 0)
-			elseif u < 0.67 then
-				-- Chase over all five campuses. Keep the camera above all gate roofs.
-				local arc = (u - 0.2) / 0.47
-				eye = here + V(18 * math.cos(arc * math.pi), 12 + 8 * math.sin(arc * math.pi), -24)
-				aim = here + V(0, -14, 12)
-			else
-				local approach = (u - 0.67) / 0.33
-				eye = here + V(-12 * (1 - approach), 5 + 5 * (1 - approach), 19 - 6 * approach)
-				aim = here + V(0, -4, -6)
-			end
-			cam.FieldOfView = if reduced then 64 else 57 + 19 * tuck
-			cam.CFrame = CFrame.lookAt(eye, aim)
+			local here = V(line.X, Flight.height(C,u,goal.Y), line.Z)
+			local attitude,spread,tuck,reachOut=Flight.glide(u,reduced)
+			Flight.pose(joints,spread,tuck,reachOut,10.8*time,if reduced then .25 else 1)
+			actor:PivotTo(F(here)*attitude)
+			local eye,aim,fov=Flight.camera(here,u,reduced)
+			movePapers(here,u)
+			cam.FieldOfView=fov
+			focus.FocusDistance=(eye-aim).Magnitude
+			cam.CFrame=CFrame.lookAt(eye,aim)
 		end
-		local rush=U.schoolAudio("rush",cinema)
+		if not rush then rush=U.schoolAudio("rush",cinema) end
 		if not rush then U.cue("lift",cinema) end
 		if not animate(5.82, fly) then return end
 		if typeof(rush)=="Instance" then rush:Destroy() end
-		actor:Destroy()
-		for part, v in hide do
-			if part.Parent then
-				part.LocalTransparencyModifier = v
-			end
-		end
-		table.clear(hide)
+		flightSet:Destroy()
 		if not reduced then
 			for i = 1, 12 do
-				local dust = A.part(room,"Paper",V(.36,.06,.62),F(0,1,4),"FFE3A8")
+				local dust = A.part(room,"Paper",V(.36,.06,.62),F(goal.X,1,goal.Z),"FFE3A8")
 				U.tween(
 					dust,
 					0.65,
@@ -686,10 +778,31 @@ return function(done)
 		end
 		U.cue("stamp", cinema)
 		caption.Text = "STARTING IQ: 0   /   15 GATES"
-		move(CFrame.lookAt(root.Position + V(0, 9, 14), root.Position + V(0, 2, -6)), 1.55)
-		if not waitFor(1.62) then
-			return
-		end
+		local settled=false
+		local landingFrame=cam.CFrame
+		local landingLens=cam.FieldOfView
+		if not animate(1.62,function(u)
+			local t=ease(u)
+			if not settled then
+				local contact=math.min(1,u*1.62/.46)
+				actor:PivotTo(F(goal)*Flight.land(joints,contact,reduced))
+				if contact>=1 then
+					settled=true
+					if U.releaseFace then U.releaseFace(actor) end
+					U.cinemaActor=char
+					actor:Destroy()
+					for part, v in hide do
+						if part.Parent then
+							part.LocalTransparencyModifier = v
+						end
+					end
+					table.clear(hide)
+				end
+			end
+			local endFrame=CFrame.lookAt(root.Position+V(0,4.7,13.4),root.Position+V(0,.85,-3))
+			cam.CFrame=landingFrame:Lerp(endFrame,t)
+			cam.FieldOfView=landingLens+(old-landingLens)*t
+		end) then return end
 		caption.Text = "MISSION   /   REACH GENIUS RANK"
 		waitFor(1.38)
 	end

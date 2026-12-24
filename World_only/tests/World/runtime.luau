@@ -96,7 +96,7 @@ for _,a in newer do
 end
 print(clouds,"cloud segments and",#newer*#scenery,"cross-layer bounds checks passed")
 assert(map.Dimension.Lintel.SurfaceGui.TextLabel.Text=="UNIVERSITY")
-assert(map.Collegiate.Hall and rs.Library.ExamPencil.PrimaryPart.Name=="Barrel")
+assert(not map:FindFirstChild('Collegiate') and rs.Library.ExamPencil.PrimaryPart.Name=="Barrel")
 assert(rs.Library.Classroom.Faculty1.CampusDetailVisor and rs.Library.MsGreen.Studio_Nameplate)
 assert(rs.Library.MsGreen.Studio_Signature.SurfaceGui.TextLabel.Text=="GREEN")
 assert(not map:FindFirstChild("Wayfinding"))

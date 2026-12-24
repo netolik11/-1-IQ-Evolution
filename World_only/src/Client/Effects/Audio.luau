@@ -4,6 +4,7 @@ local click, glass, page, bell = 113397864512278, 82845990304289, 9117229644, 91
 local deny, coins, wind, folder = 122104756433042, 1169806635, 18264807747, 9125557143
 -- sample, rate, gain, sustain
 local cues = {
+	tick = {click,.73,.12,.14},
 	evolve={bell,1.12,.19,.43}, electric={glass,.68,.094,.35}, lift={wind,1.21,.09,.94},
 	rebirth={coins,.84,.19,.93}, breakBoard={folder,.69,.21,.48}, suit={page,.93,.13,.41},
 	border={bell,.86,.12,.77},
@@ -38,7 +39,7 @@ return function(U)
 	-- Published builds use approved audio IDs set on this module.
 	local custom={}
 	local studio=game:GetService("RunService")
-	for key,ext in {what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
+	for key,ext in {armConsole="wav",roomTone="wav",floorStep="wav",scribble="wav",skyRush="wav",classLaugh="wav",buttonBlast="wav",launchCry="wav",tick="wav",what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
 		local id=script and tonumber(script:GetAttribute(key))
 		if id or (studio.IsStudio and studio:IsStudio()) then
 			local clip=Instance.new("Sound")
@@ -49,22 +50,22 @@ return function(U)
 			custom[key]=clip
 		end
 	end
-	local gains={study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.61,yell=.41,rush=.45}
+	local gains={armConsole=.47,roomTone=.145,floorStep=.18,scribble=.12,skyRush=.31,classLaugh=.45,buttonBlast=.58,launchCry=.45,tick=.26,study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.39,yell=.41,rush=.45}
 	local function level(key)
 		return (gains[key] or .63)*U.settings.Sound/4
 	end
 	function U.schoolAudio(key,parent)
 		local clip=custom[key]
-		if not clip then return false end
+		if not clip or (key=="tick" and not clip.IsLoaded) then return false end
 		if U.settings.Sound<=0 then return true end
 		local voice=clip:Clone()
 		voice.Volume=level(key)
-		voice.Looped=key=="hall"
+		voice.Looped=key=="hall" or key=="roomTone"
 		voice.Parent=parent or U.gui
 		-- Play queues pending content. Discard late lines before the next speaker.
 		voice:Play()
 		if not voice.Looped then
-			game.Debris:AddItem(voice,if key=="rush" then 6.15 elseif key=="mock" then 2.85 else 3.2)
+			game.Debris:AddItem(voice,if key=="skyRush" then 7.65 elseif key=="classLaugh" then 3.45 elseif key=="rush" then 6.15 elseif key=="mock" then 2.85 else 3.2)
 		end
 		return voice
 	end
