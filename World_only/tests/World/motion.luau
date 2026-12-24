@@ -26,7 +26,7 @@ local function check(file,strict)
 		local here=V(0,Flight.height(C,u,3.4),C.schoolZ+1+u*(3-C.schoolZ))
 		local eye,target,lens=Flight.camera(here,u,false)
 		local f=rb.CFrame.lookAt(eye,target)
-		local turn=Flight.glide(u,false)
+		local turn=Flight.glide(if strict then time else u,false)
 		local view=(eye-here).Magnitude*math.tan(math.rad(lens*.5))
 		low,high=math.min(low,view),math.max(high,view)
 		if previous then
@@ -43,6 +43,30 @@ local function check(file,strict)
 	print(string.format("Flight: camera %.1f deg/s peak, %.1f deg total; avatar %.1f deg/s peak, %.1f deg total; framing variation %.1f%%",peak,angle,peakBody,arc,100*(high/low-1)))
 	if not strict then return end
 	assert(peakBody<95 and peak<85 and high/low<1.075)
+	-- Measure motion of the arm and leg relative to the torso, even if
+	-- the camera or root itself moves. Verify both joint representations.
+	for _,suffix in {"Shoulder","Hip"} do
+		for _,side in {"Right","Left"} do
+			local old={Name=side.." "..suffix,ClassName="Motor6D"}
+			local constraint={Name=side..suffix,ClassName="AnimationConstraint"}
+			local rest=F(.8,.35,.2)*R(0,1.57,0)
+			local rig={[old]=rest,[constraint]=rest}
+			local travel=0
+			local prev
+			for frame=0,360 do
+				local seconds=Flight.duration*frame/360
+				Flight.pose(rig,seconds,false)
+				local offset=old.C0.UpVector
+				assert(((rest*constraint.Transform).UpVector-offset).Magnitude<.001)
+				if prev and seconds>1 and seconds<4.8 then
+					travel+=(offset-prev).Magnitude
+				end
+				prev=offset
+			end
+			assert(travel>5,old.Name.." appears frozen")
+			assert((constraint.Transform.UpVector-V(0,1,0)).Magnitude<.001)
+		end
+	end
 	local Acting=module("Acting")
 	local s=rs.Library.MsGreen:Clone()
 	local feet={}
@@ -87,8 +111,7 @@ local function check(file,strict)
 		joints[{Name=name}]=F(.9,.4,.1)*R(0,1.57,0)
 	end
 	for i=0,120 do
-		local _,a,b,c=Flight.glide(i/120,false)
-		Flight.pose(joints,a,b,c,i/120*10.8,1)
+		Flight.pose(joints,i/120*Flight.duration,false)
 	end
 	for joint,rest in joints do
 		assert(change(joint.C0,rest)<.001 and (joint.C0.Position-rest.Position).Magnitude<.001)

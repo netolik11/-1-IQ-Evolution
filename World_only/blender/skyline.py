@@ -89,7 +89,7 @@ for s in [-1,1]:
     for y in (1,11):q("Capital",s*9,y,2.9,1.87,1.46,1.87,bronze)
 q("Tower",0,28,-9,20,32,18,brick)
 q("Lintel",0,12.6,2,23,1.2,5,cream)
-q("University",0,15.77,2.2,30,5.14,4.4,navy,label="S K Y   U N I V E R S I T Y")
+q("University",0,15.77,2.2,30,5.14,4.4,navy,label="SKY SCHOOL")
 q("Gold",0,18.56,2.3,31,.44,4.7,bronze)
 q("ClockCase",0,27,.34,13,13,.68,navy)
 q("ClockFace",0,27,.79,11.7,11.7,.22,cream)

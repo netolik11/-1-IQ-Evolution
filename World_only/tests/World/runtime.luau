@@ -57,7 +57,7 @@ end
 print("Eight supported training stations, 30 lit side bays and 15 gallery displays passed")
 local sky=map["Sky Academy"]
 local facade=sky.Observatory
-assert(facade.University.SurfaceGui.TextLabel.Text:find("U N I V E R S I T Y"))
+assert(facade.University.SurfaceGui.TextLabel.Text=="SKY SCHOOL")
 assert(facade.Tower and facade.ClockFace and facade.Flag)
 local clouds=0
 for _,p in map:GetDescendants() do
@@ -215,6 +215,31 @@ end
 local U={gui={Parent=true},settings={Sound=4,Music=4},tween=function(s,_,props) s.Volume=props.Volume end}
 lua.load(client.Audio.Source,{environment=env,injectGlobals=true})()(U)
 assert(decks["Institute score 2"].IsPlaying)
+-- A delayed voice must be discarded at the cut even if it never loaded.
+local function testCut()
+	local line,late,wind=sound(),sound(),sound()
+	local screen={GetChildren=function() return {line,late,wind} end}
+	for _,voice in screen:GetChildren() do
+		voice.Volume=.6
+		voice.Parent=screen
+		function voice:IsA(name) return name=="Sound" end
+		function voice:GetAttribute(name) return self[name] end
+		function voice:SetAttribute(name,value) self[name]=value end
+		function voice:Stop() self.IsPlaying=false end
+	end
+	line.IsPlaying=true
+	late.IsLoaded=false
+	wind.IsPlaying=true
+	local carry={[wind]=true}
+	U.mixShot(screen,.06,carry)
+	assert(math.abs(line.Volume-.3)<.001 and wind.Volume==.6)
+	U.mixShot(screen,0,carry)
+	assert(not line.IsPlaying and not line.Parent and not late.Parent)
+	assert(wind.Parent==screen and wind.IsPlaying)
+	U.mixShot(screen,0,{})
+	assert(not wind.IsPlaying and not wind.Parent)
+end
+testCut()
 root.Position=v(0,3,-398)
 for i=1,45 do assert(coroutine.resume(clock)) end
 assert(decks["Institute score 3"].Volume>.35 and not decks["Institute score 2"].IsPlaying)

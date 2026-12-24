@@ -140,7 +140,7 @@ return function(done)
 	subtitle.BackgroundTransparency = 0.16
 	subtitle.Size = UDim2.fromScale(0.68, 0.085)
 	subtitle.Position = UDim2.fromScale(0.16, 0.825)
-	local caption = U.label(subtitle, "SKY ACADEMY    /    FINAL EXAM    /    15:00", 0, 0, 100, 60, 48)
+	local caption = U.label(subtitle, "SKY SCHOOL    /    FINAL EXAM    /    15:00", 0, 0, 100, 60, 48)
 	caption:GetPropertyChangedSignal("Text"):Connect(function()
 		subtitle.Visible = caption.Text ~= ""
 	end)
@@ -191,21 +191,30 @@ return function(done)
 		local joints={}
 		local neck, neutralNeck
 		for _, o in actor:GetDescendants() do
-			if o:IsA("LuaSourceContainer") or o:IsA("BillboardGui") then
+			if o:IsA("LuaSourceContainer") or o:IsA("BillboardGui") or o:IsA("Animator") then
 				o:Destroy()
 			elseif o:IsA("BasePart") then
 				o.CanCollide = false
 				o.Massless = true
 				o.Anchored = o.Name == "HumanoidRootPart"
-			elseif o:IsA("Motor6D") then
+			elseif o:IsA("Motor6D") or o:IsA("AnimationConstraint") then
+				local baseFrame
+				if o:IsA("AnimationConstraint") then
+					if not o.Attachment0 then continue end
+					o.IsKinematic=true
+					baseFrame=o.Attachment0.CFrame
+				else
+					baseFrame=o.C0
+				end
+				o.Transform=CFrame.identity
 				if o.Name:find("Hip") or o.Name:find("Shoulder") or o.Name:find("Knee")
 					or o.Name:find("Ankle") or o.Name:find("Elbow") or o.Name=="Neck" or o.Name=="Waist" then
-					joints[o]=o.C0
+					joints[o]=baseFrame
 				end
 				if o.Name:find("Hip") then
-					o.C0 = F(o.C0.Position)*R(1.37,0,0)*o.C0.Rotation
+					Flight.setJoint(o,baseFrame,R(1.37,0,0))
 				elseif o.Name == "Neck" then
-					neck, neutralNeck = o, o.C0
+					neck, neutralNeck = o, baseFrame
 				end
 			end
 		end
@@ -272,12 +281,15 @@ return function(done)
 			task.wait(n)
 			return live
 		end
+		-- Only the classroom bed and the continuous flight wind span cuts.
+		local carry={}
 		local animateMouth
 		local function animate(seconds, fn)
 			local t = os.clock()
 			while live do
 				local u = math.min(1, (os.clock() - t) / seconds)
 				fn(u)
+				U.mixShot(cinema,seconds*(1-u),carry)
 				if animateMouth then animateMouth() end
 				if u >= 1 then
 					break
@@ -304,7 +316,7 @@ return function(done)
 		end
 		local heroLine,heroStart=nil,0
 		local function respond(key)
-			heroLine,heroStart=key,os.clock()
+			heroLine,heroStart=key,os.clock()-(if key=="launchCry" then U.cryOffset else 0)
 			return U.schoolAudio(key,cinema)
 		end
 		animateMouth=function()
@@ -392,7 +404,18 @@ return function(done)
 		local glass=framing(48)
 		local endDistance=18.2
 		local innerDistance=endDistance*2.52/11.7
+		local approach=U.schoolAudio("clockApproach",cinema)
+		local outdoorTicks=0
+		if not approach then
+			U.cue("lift",cinema)
+			U.cue("start",cinema)
+		end
 		if not animate(3.45,function(u)
+			local beats=math.floor(u*3.45+.32)
+			if not approach and beats>outdoorTicks then
+				outdoorTicks=beats
+				tick()
+			end
 			local wide=1-ease(u)
 			local offset=if reduced then V(0,1.8,13) else V(-13,10,55)
 			shotAt(bell+V(0,0,endDistance)+offset*wide,bell,glass+5*wide)
@@ -400,6 +423,7 @@ return function(done)
 		end) then return end
 		local chatter=U.schoolAudio("roomTone",cinema) or U.schoolAudio("hall",cinema)
 		if typeof(chatter)=="Instance" then
+			carry[chatter]=true
 			local full=chatter.Volume
 			caption:GetPropertyChangedSignal("Text"):Connect(function()
 				if chatter.Parent and chatter.IsPlaying then
@@ -435,13 +459,13 @@ return function(done)
 			local t=ease(u)
 			local hero=actor.Head.Position
 			shotAt(endEye:Lerp(pos(2.9,6.12,6.62),t),endTarget:Lerp(hero,t),framing(56-8*t))
-			if neck then neck.C0=neutralNeck*R(.09*t,-.19*t,.09*t) end
+			if neck then Flight.setJoint(neck,neutralNeck,R(.09*t,-.19*t,.09*t)) end
 		end) then return end
 		caption.Text = "Wait… 2 + 2 is 22, right?"
 		respond("math")
 		local puzzle = A.text(actor.Head, "?!", 68, 42, 1.55)
 		if not animate(2.35, function(u)
-			if neck then neck.C0=neutralNeck*R(.09,-.19+.31*ease(u),.09+.16*math.sin(math.pi*u)) end
+			if neck then Flight.setJoint(neck,neutralNeck,R(.09,-.19+.31*ease(u),.09+.16*math.sin(math.pi*u))) end
 			local center = actor.Head.Position
 			shotAt(center + V(1.62-1.35*ease(u),.41,-4.91+.95*ease(u)),center,framing(49-11*ease(u)))
 		end) then return end
@@ -478,11 +502,11 @@ return function(done)
 		end) then return end
 		nib:Destroy()
 		firstPerson(false)
-		if neck then neck.C0=neutralNeck end
+		if neck then Flight.setJoint(neck,neutralNeck,CFrame.identity) end
 		-- Independently lift the shoes. No sliding the torso into the desk.
 		local footfall=0
 		if not animate(1.77, function(u)
-			local stride=math.floor(u*6)
+			local stride=math.min(6,math.floor(u*6+.39))
 			if stride>footfall then
 				footfall=stride
 				local tap=U.schoolAudio("floorStep",cinema)
@@ -591,12 +615,12 @@ return function(done)
 		if not animate(1.66,function(u)
 			local t=ease(u)
 			local turn=math.sin(math.pi*t)
-			if neck then neck.C0=neutralNeck*R(.16*turn,.49*turn,-.09*turn) end
+			if neck then Flight.setJoint(neck,neutralNeck,R(.16*turn,.49*turn,-.09*turn)) end
 			local center=actor.Head.Position
 			shotAt(center+V(-1.3+.8*t,.12,-3.86+.41*t),center,framing(41))
 		end) then return end
 		firstPerson(true)
-		if neck then neck.C0=neutralNeck end
+		if neck then Flight.setJoint(neck,neutralNeck,CFrame.identity) end
 		shotAt(pos(.1,5.61,1.49),pos(.25,5.08,-4.5),48)
 		U.cue("flick",cinema)
 		if not animate(.81,function(u)
@@ -678,6 +702,7 @@ return function(done)
 		firstPerson(false)
 		caption.Text="Pass all 15 gates to come back!"
 		speak("gates")
+		if typeof(chatter)=="Instance" then carry[chatter]=nil end
 		if not animate(2.14,function(u)
 			local tension=ease(u)
 			charge(.2+.8*math.min(1,u/.91))
@@ -688,7 +713,6 @@ return function(done)
 		end) then return end
 		caption.Text=""
 		focus.Enabled=false
-		if typeof(chatter)=="Instance" then U.tween(chatter,.22,{Volume=0}) end
 		-- Hide the painted view beyond the exit before the lens passes through it.
 		for _,p in classroom:GetChildren() do
 			if p:IsA("BasePart") and p.Position.Z>base+14 then p.LocalTransparencyModifier=1 end
@@ -703,10 +727,11 @@ return function(done)
 				released=true
 				if not U.schoolAudio("buttonBlast",cinema) then U.cue("launch",cinema) end
 				rush=U.schoolAudio("skyRush",cinema)
+				if typeof(rush)=="Instance" then carry[rush]=true end
 				flash()
 				U.tween(grade,.58,{TintColor=Color3.fromHex("EBF8FF"),Contrast=.02})
 			end
-			if not cried and u>=.184 then
+			if not cried and u>=.13 then
 				cried=true
 				if not respond("launchCry") then U.schoolAudio("yell",cinema) end
 			end
@@ -714,9 +739,7 @@ return function(done)
 			local spring=ease(math.min(1,u/.205))
 			tilt(.13-.62*spring+.45*ease(math.clamp((u-.22)/.51,0,1)),1)
 			sparks(u*1.28)
-			local extend=ease(math.clamp((u-.025)/.48,0,1))
-			local follow=ease(math.clamp((u-.1)/.78,0,1))
-			Flight.pose(joints,.82*follow,1-.76*extend,.74*follow,3.2*(u-1),if reduced then .25 else 1)
+			Flight.pose(joints,1.28*(u-1),reduced)
 			actor:PivotTo(F(pos(here.X,here.Y,here.Z))*rotation)
 			shotAt(pos(eye.X,eye.Y,eye.Z),pos(here.X,here.Y,here.Z),fov+(framing(fov)-fov)*(1-ease(u)))
 		end) then return end
@@ -743,19 +766,18 @@ return function(done)
 			local u=Flight.progress(time)
 			local line = launch:Lerp(goal, u)
 			local here = V(line.X, Flight.height(C,u,goal.Y), line.Z)
-			local attitude,spread,tuck,reachOut=Flight.glide(u,reduced)
-			Flight.pose(joints,spread,tuck,reachOut,10.8*time,if reduced then .25 else 1)
-			actor:PivotTo(F(here)*attitude)
+			Flight.pose(joints,time*Flight.duration,reduced)
+			actor:PivotTo(F(here)*Flight.glide(time,reduced))
 			local eye,aim,fov=Flight.camera(here,u,reduced)
 			movePapers(here,u)
 			cam.FieldOfView=fov
 			focus.FocusDistance=(eye-aim).Magnitude
 			cam.CFrame=CFrame.lookAt(eye,aim)
 		end
+		if typeof(rush)=="Instance" then carry[rush]=nil end
 		if not rush then rush=U.schoolAudio("rush",cinema) end
 		if not rush then U.cue("lift",cinema) end
-		if not animate(5.82, fly) then return end
-		if typeof(rush)=="Instance" then rush:Destroy() end
+		if not animate(Flight.duration, fly) then return end
 		flightSet:Destroy()
 		if not reduced then
 			for i = 1, 12 do

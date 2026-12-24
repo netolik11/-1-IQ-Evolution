@@ -91,12 +91,16 @@ for _,width in {540,1920} do
 			end
 			checks+=1
 		end
-		local U={schoolAudio=function(k) if k=="tick" then ticks+=1 end return true end}
+		local U={cue=function() end}
+		function U.schoolAudio(key)
+			if key=="tick" then ticks+=1 end
+			return key~="clockApproach" or width==1920
+		end
 		local env={C=C,F=F,V=V,R=R,actor={Head={Position=pos(0,4.8,0)}},caption={},reduced=reduced,
-			pos=pos,cam={ViewportSize=rb.Vector2.new(width,1080)},U=U,animate=animate,shotAt=shotAt,
+			pos=pos,carry={},cam={ViewportSize=rb.Vector2.new(width,1080)},U=U,animate=animate,shotAt=shotAt,
 			ease=function(t) return t*t*(3-2*t) end,look=function() end,classroom=room}
 		lua.load(sequence,{environment=env,injectGlobals=true})()
-		assert(ticks==3 and shot==4)
+		assert(ticks==(if width==1920 then 3 else 6) and shot==4)
 	end
 end
 for j=0,40 do

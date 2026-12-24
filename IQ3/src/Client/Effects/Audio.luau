@@ -39,7 +39,7 @@ return function(U)
 	-- Published builds use approved audio IDs set on this module.
 	local custom={}
 	local studio=game:GetService("RunService")
-	for key,ext in {armConsole="wav",roomTone="wav",floorStep="wav",scribble="wav",skyRush="wav",classLaugh="wav",buttonBlast="wav",launchCry="wav",tick="wav",what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
+	for key,ext in {clockApproach="wav",armConsole="wav",roomTone="wav",floorStep="wav",scribble="wav",skyRush="wav",classLaugh="wav",buttonBlast="wav",launchCry="wav",tick="wav",what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
 		local id=script and tonumber(script:GetAttribute(key))
 		if id or (studio.IsStudio and studio:IsStudio()) then
 			local clip=Instance.new("Sound")
@@ -50,9 +50,31 @@ return function(U)
 			custom[key]=clip
 		end
 	end
-	local gains={armConsole=.47,roomTone=.145,floorStep=.18,scribble=.12,skyRush=.31,classLaugh=.45,buttonBlast=.58,launchCry=.45,tick=.26,study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.39,yell=.41,rush=.45}
+	local gains={clockApproach=.42,armConsole=.47,roomTone=.145,floorStep=.18,scribble=.12,skyRush=.31,classLaugh=.45,buttonBlast=.58,launchCry=.45,tick=.26,study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.39,yell=.41,rush=.45}
+	-- Grace periods for delayed loading. Shot boundaries always take priority.
+	local lifetime={clockApproach=3.7,skyRush=7.65,classLaugh=3.6,rush=6.15}
 	local function level(key)
 		return (gains[key] or .63)*U.settings.Sound/4
+	end
+	U.cryOffset=.55
+	-- Debris is only a safety net. Fade the actual sounds attached to this
+	-- shot, including fallbacks and pending downloads, on the visual clock.
+	function U.mixShot(screen,remaining,carry)
+		if remaining>.12 then return end
+		for _,voice in screen:GetChildren() do
+			if not voice:IsA("Sound") or carry[voice] then continue end
+			if remaining<=0 then
+				voice:Stop()
+				voice:Destroy()
+			else
+				local gain=voice:GetAttribute("ShotVolume")
+				if gain==nil then
+					gain=voice.Volume
+					voice:SetAttribute("ShotVolume",gain)
+				end
+				voice.Volume=math.min(voice.Volume,gain*remaining/.12)
+			end
+		end
 	end
 	function U.schoolAudio(key,parent)
 		local clip=custom[key]
@@ -63,9 +85,13 @@ return function(U)
 		voice.Looped=key=="hall" or key=="roomTone"
 		voice.Parent=parent or U.gui
 		-- Play queues pending content. Discard late lines before the next speaker.
+		if key=="launchCry" then
+			-- Start on the shout after the intake of breath.
+			voice.TimePosition=U.cryOffset
+		end
 		voice:Play()
 		if not voice.Looped then
-			game.Debris:AddItem(voice,if key=="skyRush" then 7.65 elseif key=="classLaugh" then 3.45 elseif key=="rush" then 6.15 elseif key=="mock" then 2.85 else 3.2)
+			game.Debris:AddItem(voice,lifetime[key] or 3.2)
 		end
 		return voice
 	end
