@@ -32,7 +32,7 @@ return function(C, question)
 			or q.options[q.key] == nil
 		then
 			local level = C.level(s.d)
-			local prompt, answers, key, _, subject = question(level, s.history, s.d.index)
+			local prompt, answers, key, _, subject = question(level, s.history, s.d.index, s.d.university)
 			q = {
 				text = prompt,
 				options = answers,
@@ -70,8 +70,28 @@ return function(C, question)
 		end
 		return nil
 	end
+	local function earn(d, zone)
+		local gain = C.gain(d, zone)
+		d.iq = math.min(C.maxIQ, math.round((d.iq + gain) * 1e5) / 1e5)
+		d.peak = math.max(d.peak, d.iq)
+		d.progress[1] += gain
+		d.step = math.max(d.step, if d.iq >= 5 then 3 else 2)
+		return "Study", gain
+	end
+	-- Called only by the server sampler. Never accept auto ticks from Action.
+	function E.train(s, zone, t)
+		if s.b or not zone or not C.canTrain(s.d, zone) then
+			s.training, s.nextStudy = nil, nil
+		elseif s.training ~= zone then
+			s.training, s.nextStudy = zone, t + 1
+		elseif t >= s.nextStudy then
+			s.nextStudy = math.max(s.nextStudy + 1, t + 0.9)
+			return earn(s.d, zone)
+		end
+	end
 	local function act(s, a, x, y, t, zone, near)
 		local d = s.d
+		local catalog = C.catalog(d)
 		if a == "Sync" then
 			return "Update"
 		end
@@ -124,12 +144,7 @@ return function(C, question)
 				return
 			end
 			s.tokens -= 1
-			local gain = C.gain(d, zone)
-			d.iq = math.min(8e10, math.round((d.iq + gain) * 1e5) / 1e5)
-			d.peak = math.max(d.peak, d.iq)
-			d.progress[1] += gain
-			d.step = math.max(d.step, if d.iq >= 5 then 3 else 2)
-			return "Study", gain
+			return earn(d, zone)
 		elseif a == "Honors" and d.best == #C.boards and d.index == 1 and d.pending == 0 then
 			d.scale = if d.scale == 1 then math.max(2, math.floor(d.peak / 10000)) else 1
 			return "Difficulty"
@@ -141,11 +156,11 @@ return function(C, question)
 			d.step = math.max(4, d.step)
 			ask(s)
 			return "Start"
-		elseif a == "Skin" and C.skins[x] then
-			local cost = C.skins[x][2]
+		elseif a == "Skin" and catalog.skins[x] then
+			local cost = catalog.skins[x][2]
 			if not d.owned[x] then
 				if x ~= C.nextSkin(d) then
-					return "Notice", "Unlock " .. C.skins[C.nextSkin(d)][1] .. " first!"
+					return "Notice", "Unlock " .. catalog.skins[C.nextSkin(d)][1] .. " first!"
 				end
 				if cost > d.wins then
 					return "Notice", "Earn more Wins!"
@@ -161,7 +176,7 @@ return function(C, question)
 				d.step = 7
 			end
 			return "Outfit", x
-		elseif a == "Hatch" and C.eggs[x] then
+		elseif a == "Hatch" and catalog.eggs[x] then
 			if not s.eggs then
 				return "Notice", "Eggs unavailable for this profile"
 			end
@@ -171,7 +186,7 @@ return function(C, question)
 			if #d.pets >= C.capacity then
 				return "Notice", "Pet inventory full"
 			end
-			local cost = C.eggs[x][2]
+			local cost = catalog.eggs[x][2]
 			if cost > d.wins then
 				return "Notice", "Earn more Wins!"
 			end
@@ -190,7 +205,7 @@ return function(C, question)
 			end
 		elseif a == "Best" then
 			table.sort(d.pets, function(p, q)
-				return C.bonus[p.kind] > C.bonus[q.kind]
+				return catalog.bonus[p.kind] > catalog.bonus[q.kind]
 			end)
 			for i, p in d.pets do
 				p.on = i <= C.slots
@@ -219,7 +234,7 @@ return function(C, question)
 					return "Pets"
 				end
 			end
-		elseif a == "Rebirth" and C.needs[d.r + 1] and d.iq >= C.needs[d.r + 1] then
+		elseif a == "Rebirth" and C.canRebirth(d) then
 			if d.pending > 0 then
 				return "Notice", "Step on the gold platform first!"
 			end
@@ -277,6 +292,20 @@ return function(C, question)
 			end
 		end
 		return event, value
+	end
+	-- Swap only campus-specific progress. The inactive inventory stays in the save.
+	function E.travel(s)
+		local d = s.d
+		if s.b or d.pending > 0 then return false end
+		local nextCampus = d.otherCampus or {skin=1,owned={true},pets={},serial=0,best=0,index=1,scale=1}
+		local previous = {}
+		for _,key in {"skin","owned","pets","serial","best","index","scale"} do
+			previous[key],d[key] = d[key],nextCampus[key]
+		end
+		d.otherCampus = previous
+		d.university = not d.university
+		s.challenge,s.history,s.training,s.key = nil,nil,nil,nil
+		return true
 	end
 	return E
 end

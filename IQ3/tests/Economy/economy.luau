@@ -1,15 +1,16 @@
 local C = require("../../src/Shared/Config")
 math.randomseed(806)
+local firstGoal = C.iqForLevel(C.rebirthLevel(0), 0)
 local function simulate(cps, seconds, accuracy, pause)
 	local d = { skin = 1, pets = {}, r = 0, iq = 0 }
 	local t, wins = 0, 0
 	local result = {}
 	for cycle = 1, 80 do
-		local target = if cycle == 1 then 5 elseif not result[3] then d.iq + 10 else C.needs[1]
+		local target = if cycle == 1 then 5 elseif not result[3] then d.iq + 10 else firstGoal
 		local clicks = math.ceil((target - d.iq) / C.gain(d))
 		t += clicks / cps
 		d.iq += clicks * C.gain(d)
-		if d.iq >= C.needs[1] then
+		if d.iq >= firstGoal then
 			result[4] = t
 			break
 		end
@@ -75,4 +76,4 @@ for _, v in { { "Casual", 1.3, 2.65, 0.85, 20 }, { "Average", 2.5, 2, 0.92, 16 }
 	end
 	print(line)
 end
-print("Max rate", C.gain({ skin = #C.skins, r = 15, pets = table.create(3, { on = true, kind = 15 }) }, 8))
+print("Max rate", C.gain({ access = {Computer=true, EggSolar=true, EggLunar=true}, skin = #C.skins, r = 15, pets = table.create(3, { on = true, kind = 15 }) }, 8))

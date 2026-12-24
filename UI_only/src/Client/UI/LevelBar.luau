@@ -1,0 +1,122 @@
+-- Draw the active IQ step and the longer rebirth goal independently.
+return function(hud, U, C)
+	local F, L, D = U.frame, U.label, UDim2.fromOffset
+	local width = 460
+	local root = F(hud, 0, 0, width, 88, "FFFFFF", 0)
+	root.Name = "LevelBar"
+	root.AnchorPoint = Vector2.new(0.5, 1)
+	root.BackgroundTransparency = 1
+	local scale = Instance.new("UIScale", root)
+
+	local function resize(s, touch)
+		local view = U.gui.AbsoluteSize
+		local portrait = view.Y > view.X
+		local share = if touch then (if portrait then 0.87 else 0.57) else 0.52
+		local preferred = if touch then math.max(0.72, s * 1.12) else math.max(0.65, s)
+		scale.Scale = math.min(preferred, math.max(1, view.X) * share / width)
+		root.Position = UDim2.new(0.5, 0, 1, -math.max(9, math.round(15 * scale.Scale)))
+	end
+
+	local function title(parent, name, x, y, w, h, size, color, align)
+		local t = L(parent, "", x, y, w, h, size, color, align)
+		t.Name = name
+		t.Font = U.fonts.display
+		t.TextWrapped = false
+		t.ZIndex = 4
+		return t
+	end
+
+	local shade = F(root, 17, 13, 442, 74, "07122F", 24)
+	shade.BackgroundTransparency = 0.32
+	local body = F(root, 16, 7, 442, 73, "FFFFFF", 23)
+	body.Name = "Panel"
+	body.ZIndex = 2
+	U.gradient(body, "304D95", "101B48", 80)
+	U.stroke(body, "091333", 3)
+	local rim = F(body, 2, 2, 438, 69, "FFFFFF", 21)
+	rim.BackgroundTransparency = 1
+	U.stroke(rim, "82D9FF", 1.5, 0.21)
+	local nextLevel = title(body, "Next", 83, 7, 166, 25, 17, "BAF8FF", Enum.TextXAlignment.Left)
+	U.outline(nextLevel, 1.5, "0C2356")
+	local chip = F(body, 248, 8, 176, 23, "5948B7", 12)
+	chip.Name = "Goal"
+	local edge = U.stroke(chip, "BDACFF", 1.3)
+	local goal = title(chip, "State", 5, 1, 166, 21, 14, "FFFFFF")
+
+	local track = F(body, 79, 36, 347, 26, "081739", 13)
+	track.Name = "Track"
+	U.stroke(track, "607EB6", 1.5)
+	local fill = F(track, 0, 0, 0, 26, "FFFFFF", 13)
+	fill.Name = "Fill"
+	U.gradient(fill, "19E3C2", "198BFF", 5)
+	local gloss = F(fill, 0, 2, 0, 8, "FFFFFF", 8)
+	gloss.Size = UDim2.new(0.94, 0, 0, 8)
+	gloss.Position = UDim2.new(0.03, 0, 0, 2)
+	gloss.BackgroundTransparency = 0.75
+	for i = 1, 9 do
+		local tick = F(track, math.round(i * 34.7), 3, 2, 20, "081739", 1)
+		tick.BackgroundTransparency = 0.61
+		tick.ZIndex = 2
+	end
+	local meter = title(track, "IQ", 6, 0, 335, 26, 18, "FFFFFF")
+	U.outline(meter, 2, "071B41")
+
+	-- Nested rings stay centered while the level-up animation scales the medal.
+	local medal = F(root, 45, 43, 84, 84, "FFFFFF", 42)
+	medal.Name = "Medal"
+	medal.AnchorPoint = Vector2.new(0.5, 0.5)
+	medal.ZIndex = 3
+	local pop = Instance.new("UIScale", medal)
+	U.stroke(medal, "101934", 3)
+	U.gradient(medal, "FFF7AD", "FF921E", 70)
+	local center = F(medal, 6, 6, 72, 72, "FFFFFF", 36)
+	center.Name = "Center"
+	U.gradient(center, "6547CC", "201A58", 90)
+	U.stroke(center, "875221", 1.5)
+	local caption = title(center, "Caption", 5, 8, 62, 17, 13, "FFE18A")
+	caption.Text = "LEVEL"
+	local rank = title(center, "Rank", 3, 22, 66, 42, 37, "FFFFFF")
+	U.outline(rank, 2, "140D48")
+	for i = -1, 1 do
+		local size = if i == 0 then 10 else 6
+		local gem = F(medal, 42 + i * 14, 80 - math.abs(i) * 3, size, size, "FFFFFF", 1)
+		gem.AnchorPoint = Vector2.new(0.5, 0.5)
+		gem.Rotation = 45
+		gem.ZIndex = 5
+		U.gradient(gem, "FFFEBD", "FFA01B", 45)
+		U.stroke(gem, "9A5114", 1)
+	end
+
+	local previous, previousIQ, previousCycle, previousPending, slide
+	local function show(d)
+		if previousIQ == d.iq and previousCycle == d.r and previousPending == d.pending then return end
+		local level, earned, cost = C.iqLevel(d)
+		local target = C.rebirthLevel(d.r)
+		local met = target and level >= target
+		local ready = met and d.pending == 0
+		local motion = not U.isReduced() and previousCycle == d.r
+		rank.Text = tostring(level)
+		nextLevel.Text = if cost == 0 then "MAX IQ" else "NEXT LV. " .. (level + 1)
+		meter.Text = if cost == 0 then C.f(d.iq) .. " IQ" else C.f(earned) .. " / " .. C.f(cost) .. " IQ"
+		goal.Text = if not target then "MAX REBIRTHS"
+			elseif ready then "REBIRTH READY"
+			elseif met then "COLLECT WINS"
+			else "REBIRTH  •  LV. " .. target
+		chip.BackgroundColor3 = Color3.fromHex(if ready then "057653" elseif met then "A14E0D" else "5948B7")
+		edge.Color = Color3.fromHex(if ready then "81FFD1" elseif met then "FFDD81" else "BDACFF")
+
+		local size = UDim2.fromScale(if cost == 0 then 1 else earned / cost, 1)
+		if slide then slide:Cancel() end
+		if motion and previous == level then
+			slide = U.tween(fill, 0.11, { Size = size })
+		else
+			fill.Size = size
+			if motion and level > previous then
+				pop.Scale = 1.14
+				U.tween(pop, 0.32, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
+		end
+		previous, previousIQ, previousCycle, previousPending = level, d.iq, d.r, d.pending
+	end
+	return show, resize
+end

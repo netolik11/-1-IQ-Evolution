@@ -52,6 +52,14 @@ return function(C)
 			d.version = 2
 		end
 		assert(d.version == 2)
+		assert(d.university == nil or type(d.university) == "boolean")
+		if d.otherCampus then
+			local other = P.new()
+			for _,key in {"skin","owned","pets","serial","best","index","scale"} do
+				other[key] = d.otherCampus[key]
+			end
+			P.read(other)
+		end
 		for k, v in P.new() do
 			assert(type(d[k]) == type(v), k)
 		end
@@ -59,14 +67,14 @@ return function(C)
 			integer(d[k], 9e15)
 		end
 		for _, k in { "iq", "peak" } do
-			assert(d[k] >= 0 and d[k] <= 8e10)
+			assert(d[k] >= 0 and d[k] <= C.maxIQ)
 		end
 		integer(d.scale, 8000000)
 		assert(d.scale >= 1)
 		integer(d.index, #C.boards + 1)
 		assert(d.index > 0)
 		integer(d.best, #C.boards)
-		integer(d.r, #C.needs)
+		integer(d.r, C.maxRebirths)
 		integer(d.step, 7)
 		integer(d.skin, #C.skins)
 		assert(d.owned[d.skin] and d.owned[1])

@@ -32,13 +32,14 @@ local function refresh(p, c)
 		str = ""
 	end
 	local row = cache[p]
-	if not row or row.str ~= str or row.c ~= c then
+	local uni = p:GetAttribute("University") == true
+	if not row or row.uni ~= uni or row.str ~= str or row.c ~= c then
 		clear(p)
-		row = { str = str, c = c, models = {}, animate = {} }
+		row = { uni = uni, str = str, c = c, models = {}, animate = {} }
 		cache[p] = row
 		for n in str:gmatch("%d+") do
-			local m = A.pet(workspace, tonumber(n))
-			A.text(m.PrimaryPart, C.pets[tonumber(n)], 90, 17, 1.4)
+			local m = A.pet(workspace, tonumber(n),uni)
+			A.text(m.PrimaryPart, (if uni then C.university else C.school).pets[tonumber(n)], 90, 17, 1.4)
 			m:PivotTo(c:GetPivot())
 			campus.trail(m.PrimaryPart)
 			table.insert(row.models, m)
@@ -133,67 +134,17 @@ function X.spark(p, event)
 
 	end
 end
-function X.study(zone, n)
-	U.cue("study")
-	if campus.reduced() then
-		return
-	end
-	local avatar = me.Character
-	local root=avatar and avatar:FindFirstChild("HumanoidRootPart")
-	if not root then return end
-	local at=root.Position
-	zone=C.zone(at.X,at.Y,at.Z)
-	if not zone then return end
-	local book=avatar:FindFirstChild("StudyBook")
-	if book and book:GetAttribute("Instrument")~=avatar:GetAttribute("Instrument") then
-		book:Destroy()
-	end
-	A.equipBook(avatar)
-	book=avatar:FindFirstChild("StudyBook")
-	if not book or not book.PrimaryPart then
-		return
-	end
-	local stamp=os.clock()
-	book:SetAttribute("ReadAt",stamp)
-	task.delay(1.2,function()
-		if book.Parent and book:GetAttribute("ReadAt")==stamp then book:Destroy() end
-	end)
-	local pos = book.PrimaryPart.Position
-	local motor = book.PrimaryPart:FindFirstChild("ReadGrip")
-	if motor and not motor:GetAttribute("Flip") then
-		motor:SetAttribute("Flip", true)
-		local grip = motor.C0
-		U.tween(motor, 0.11, { C0 = grip * F(0, 0.15, -0.1) * R(0.27, 0, 0.08) })
-		task.delay(0.13, function()
-			if motor.Parent then
-				U.tween(motor, 0.12, { C0 = grip })
-				task.wait(0.13)
-				motor:SetAttribute("Flip", false)
-			end
-		end)
-	end
-	zone = zone or 1
-	local page = A.part(workspace, "Page", V(0.5, 0.035, 0.66), F(pos + V(0, 0.25, 0)), A.colors[zone])
-	A.text(page, ({ "＋", "π", "×", "√", "%", "Σ", "∞", "÷" })[zone] or "★", 27, 27, 1)
-	U.tween(page, 0.54, { CFrame = page.CFrame * F(math.random(-2, 2), 3, 0) * R(0, 0, 2.8), Transparency = 1 })
-	game.Debris:AddItem(page, 0.55)
-	local c = me.Character
-	local joint = c and (c:FindFirstChild("LeftShoulder", true) or c:FindFirstChild("Left Shoulder", true))
-	-- New avatar constraints expose a read-only C0. The book grip animates on both rigs.
-	if joint and joint:IsA("Motor6D") and not joint:GetAttribute("Studying") then
-		joint:SetAttribute("Studying", true)
-		local cf = joint.C0
-		U.tween(joint, 0.11, { C0 = cf * R(0.95 + zone * 0.08, 0, 0) })
-		task.delay(0.13, function()
-			if not joint.Parent then return end
-			U.tween(joint, 0.1, { C0 = cf })
-			task.wait(0.11)
-			joint:SetAttribute("Studying", false)
-		end)
+local Reading = require(script.Parent.Reading)
+Reading.bind(U)
+function X.study(zone, n, clickId)
+	if clickId then
+		U.cue("study")
+		if zone then Reading.tap() end
 	end
 end
 function X.hit(i, broken)
-	local m = map:FindFirstChild("Board" .. i)
+	local campusMap = if A.university then workspace.University else map
+	local m = campusMap:FindFirstChild("Board" .. i)
 	if not m or campus.reduced() then
 		return
 	end

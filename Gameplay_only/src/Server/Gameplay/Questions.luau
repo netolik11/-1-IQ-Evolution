@@ -192,6 +192,85 @@ for _, rows in courses do
 		row[6] = if i <= 7 then i else math.ceil((i - 7) / 2)
 	end
 end
+local seminars = {
+	Geography = {
+		{ "A compass points up on a standard map. Which way?", "North", "West", "South", "East" },
+		{ "Your flight lands in Madrid. Where are you?", "Spain", "Mexico", "France", "Italy" },
+		{ "Pick the island country.", "Iceland", "Poland", "Austria", "Bolivia" },
+		{ "Sydney field trip! Which ocean is just east?", "Pacific", "Indian", "Arctic", "Atlantic" },
+		{ "Find the river that links Vienna and Budapest.", "Danube", "Seine", "Thames", "Elbe" },
+		{ "Map error! Which capital is paired incorrectly?", "Italy – Milan", "Japan – Tokyo", "Peru – Lima", "Greece – Athens" },
+		{ "Your ship passes through the Suez Canal into the Red Sea. From where?", "Mediterranean", "Black Sea", "Baltic Sea", "Caspian Sea" },
+	},
+	Science = {
+		{ "A wet shirt dries in the sun. Where did the water go?", "Into the air", "Into the sun", "Into the ground", "It turned to ice" },
+		{ "Pick a tool to weigh a rock.", "Balance", "Lens", "Timer", "Ruler" },
+		{ "A magnet sorts the bin. What sticks?", "Iron nail", "Glass bead", "Rubber band", "Paper cup" },
+		{ "A pencil looks bent in water. Name the effect.", "Refraction", "Friction", "Gravity", "Erosion" },
+		{ "Label this sample made of sand grains pressed together.", "Sandstone", "Marble", "Obsidian", "Granite" },
+		{ "A sealed jar holds a burning candle. Which gas decreases?", "Oxygen", "Carbon dioxide", "Helium", "Neon" },
+		{ "Microscope slide: cells with walls and chloroplasts. Source?", "Leaf", "Skin", "Blood", "Muscle" },
+	},
+	English = {
+		{ "Choose the greeting.", "Hello", "Goodbye", "Later", "Farewell" },
+		{ "Fill the sign: Library ___ at nine.", "opens", "open", "opening", "openedly" },
+		{ "Find a rhyme for hall.", "Wall", "Hill", "Hole", "Hail" },
+		{ "A note says 'brief'. Pick its meaning.", "Short", "Loud", "Heavy", "Late" },
+		{ "Edit the sentence: They ___ finished.", "have", "has", "having", "is" },
+		{ "Spot the silent first letter.", "Knee", "Nest", "Lake", "Wind" },
+		{ "Pick the metaphor.", "Time is money.", "It is noon.", "I own a watch.", "We left early." },
+	},
+	History = {
+		{ "A museum displays a knight. What did he wear in battle?", "Armor", "Space suit", "Lab coat", "Toga" },
+		{ "Match the pharaoh to a country.", "Egypt", "Sweden", "Chile", "China" },
+		{ "Find the object from ancient Rome.", "Aqueduct", "Steam engine", "Radio", "Jet" },
+		{ "Pick the explorer who reached the Americas in 1492.", "Columbus", "Cook", "Magellan", "Polo" },
+		{ "Order the exhibits. Which came last?", "Airplane", "Steam train", "Printing press", "Chariot" },
+		{ "A 1789 Paris exhibit covers which revolution?", "French", "Russian", "American", "Industrial" },
+		{ "Match the treaty ending war with Germany in 1919.", "Versailles", "Rome", "Vienna", "Lisbon" },
+	},
+	Biology = {
+		{ "A chick hatches. What did it break?", "Eggshell", "Seed", "Cocoon", "Leaf" },
+		{ "Which part anchors a tree?", "Roots", "Leaves", "Flowers", "Fruit" },
+		{ "Find the mammal in the aquarium.", "Dolphin", "Shark", "Tuna", "Seahorse" },
+		{ "A cut stops bleeding. What helps blood clot?", "Platelets", "Hair", "Nerves", "Bones" },
+		{ "Label the green pigment in the leaf.", "Chlorophyll", "Melanin", "Hemoglobin", "Keratin" },
+		{ "A water sample shows single cells with no nucleus. Pick a match.", "Bacteria", "Yeast", "Amoeba", "Paramecium" },
+		{ "Which vessel carries oxygen-rich blood from lungs to heart?", "Pulmonary vein", "Aorta", "Vena cava", "Pulmonary artery" },
+	},
+	Space = {
+		{ "Night sky photo: Earth's natural satellite?", "Moon", "Mars", "Sun", "Venus" },
+		{ "Find the planet famous for its bright rings.", "Saturn", "Venus", "Mercury", "Earth" },
+		{ "Your rover lands on the red planet. Where?", "Mars", "Neptune", "Jupiter", "Uranus" },
+		{ "Pick the galaxy on Earth's address label.", "Milky Way", "Andromeda", "Whirlpool", "Sombrero" },
+		{ "Choose the unit for distance between stars.", "Light-year", "Kilogram", "Second", "Watt" },
+		{ "A shadow falls on the Moon during a lunar eclipse. Whose?", "Earth's", "Mars's", "Venus's", "Jupiter's" },
+		{ "Sort these stars by surface heat. Which color is hottest?", "Blue", "Red", "Yellow", "Orange" },
+	},
+	Chemistry = {
+		{ "Pick the gas in a floating party balloon.", "Helium", "Iron", "Water", "Salt" },
+		{ "A bottle reads H₂O. What is inside?", "Water", "Oxygen", "Hydrogen", "Salt" },
+		{ "Find the symbol on a gold sample.", "Au", "Ag", "Al", "Ar" },
+		{ "A test strip shows pH 3. Label the solution.", "Acidic", "Neutral", "Basic", "Pure water" },
+		{ "Two hydrogen atoms and one oxygen atom. Count the atoms.", "3", "2", "1", "4" },
+		{ "An atom loses an electron. Its charge becomes…", "Positive", "Negative", "Neutral", "Undefined" },
+		{ "Lab sorting: pick the noble gas.", "Argon", "Chlorine", "Nitrogen", "Oxygen" },
+	},
+	Physics = {
+		{ "Drop a ball. Which way does gravity pull it?", "Down", "Up", "Left", "Right" },
+		{ "Pick a surface for the longest slide.", "Ice", "Carpet", "Grass", "Sand" },
+		{ "A bell rings. What vibrates to carry its sound to you?", "Air", "Light", "Shadow", "Gravity" },
+		{ "A circuit has an open switch. The bulb is…", "Off", "Brighter", "Dimmer but lit", "Flashing" },
+		{ "Pick the unit on a force meter.", "Newton", "Joule", "Watt", "Ampere" },
+		{ "A cart doubles its speed in the same direction. Its momentum…", "Doubles", "Halves", "Stays fixed", "Triples" },
+		{ "A pendulum reaches the bottom. Which energy peaks?", "Kinetic", "Gravitational", "Chemical", "Nuclear" },
+	},
+}
+for name,rows in seminars do
+	for i=1,7 do rows[i][6]=i end
+	-- Two familiar cards per tier alongside a new field task.
+	for i=8,21 do rows[i]=courses[name][i] end
+end
 local topics = {
 	"Math",
 	"Geography",
@@ -212,7 +291,7 @@ local topics = {
 -- Each player's history carries independent decks. Prefer nearby difficulty
 -- tiers, then exhaust the remaining cards before starting a new cycle.
 local subjects = { "Geography", "Science", "English", "History", "Biology", "Space", "Chemistry", "Physics" }
-local function subjectQuestion(level, recent, board)
+local function subjectQuestion(level, recent, board, university)
 	local name = topics[board]
 	if name == "Final" then
 		if not recent.final or #recent.final == 0 then
@@ -224,7 +303,7 @@ local function subjectQuestion(level, recent, board)
 		end
 		name = table.remove(recent.final, i)
 	end
-	local rows = courses[name]
+	local rows = if university then seminars[name] else courses[name]
 	if not rows then
 		return
 	end
@@ -239,6 +318,7 @@ local function subjectQuestion(level, recent, board)
 	for i, card in deck do
 		if not table.find(recent, card[1]) then
 			local distance = math.max(0, math.abs(card[6] - level) - 2)
+			if university and #deck==#rows and card==rows[level] then distance = -1 end
 			if distance < best then
 				table.clear(candidates)
 				best = distance
@@ -271,7 +351,36 @@ local bank = {
 	{ "Water freezes at how many °C at 1 atm?", 0 },
 	{ "How many years in a century?", 100 },
 }
-local function make(l)
+-- Rotate situations as well as values. Both sets use one elementary operation.
+local stories = {
+	{"%d birds land. %d more join. How many?", "%d seats, %d students. Empty seats?",
+	"Collect %d red and %d blue stars. Total?", "You have %d stamps. Give away %d. Left?",
+	"%d + ? = %d", "Start on %d. Walk back %d spaces. Where?",
+	"Two pockets hold %d and %d coins. Total?", "%d pages, %d read. Pages left?"},
+	{"%d guests plus %d speakers. Total?", "%d lab desks, %d in use. Free desks?",
+	"Add %d notes to %d more. Total?", "A shelf holds %d books. Lend %d. Left?",
+	"Score %d. How many more to reach %d?", "Room %d is %d doors past yours. Your number?",
+	"Teams of %d and %d merge. New size?", "%d slides, %d shown. Still to show?"},
+}
+local function situation(level, recent, university)
+	local templates = stories[if university then 2 else 1]
+	if not recent.formats or #recent.formats==0 then
+		recent.formats = {1,2,3,4,5,6,7,8}
+	end
+	local pick = R(#recent.formats)
+	if recent.formats[pick] == recent.lastFormat then pick = pick % #recent.formats + 1 end
+	local k = table.remove(recent.formats,pick)
+	recent.lastFormat = k
+	local limit = if level==1 then 10 else 100
+	local a,b = R(1,limit-1),R(1,limit)
+	if k==5 then return string.format(templates[k],a,a+b),b,a+b end
+	if k%2==1 then return string.format(templates[k],a,b),a+b,math.abs(a-b) end
+	if a==b then b+=1 end
+	a,b=math.max(a,b),math.min(a,b)
+	return string.format(templates[k],a,b),a-b,a+b
+end
+local function make(l, recent, university, board)
+	if board and (l==1 or (l==2 and R(2)==1)) then return situation(l,recent,university) end
 	local a, b, c = R(2, 10), R(1, 9), R(1, 6)
 	if R(3) == 1 then
 		if l <= 2 then
@@ -299,7 +408,7 @@ local function make(l)
 	end
 	if l == 1 or (l == 2 and R(2) == 1) then
 		local m = if l == 1 then 10 else 100
-		a, b = R(0, m), R(0, m)
+		a, b = R(1, m), R(1, m)
 		if R(2) == 1 then
 			return a .. " + " .. b, a + b, math.abs(a - b)
 		end
@@ -340,17 +449,18 @@ local function make(l)
 	end
 	return c .. "x − " .. b .. " = " .. c * a - b, a, a + b
 end
-return function(level, recent, board)
+return function(level, recent, board, university)
 	if board then
-		local s, choices, key, answer, topic = subjectQuestion(level, recent, board)
+		local s, choices, key, answer, topic = subjectQuestion(level, recent, board, university)
 		if s then
 			return s, choices, key, answer, topic
 		end
 	end
 	local s, n, trap
 	repeat
-		s, n, trap = make(level)
-	until not table.find(recent, s)
+		s, n, trap = make(level, recent, university, board)
+	until not table.find(recent, s) and (not board or s:gsub("%d+", "#") ~= recent.lastShape)
+	recent.lastShape = s:gsub("%d+", "#")
 	table.insert(recent, s)
 	if #recent > 12 then
 		table.remove(recent, 1)

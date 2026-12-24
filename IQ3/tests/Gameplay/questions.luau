@@ -113,3 +113,29 @@ for cycle = 1, 30 do
 	end
 end
 print("Subject decks and final rotations passed")
+
+for _,university in {true,false} do
+	local recent,shape = {},nil
+	for i=1,1000 do
+		local text,options,key=gen(1,recent,1,university)
+		local nextShape=text:gsub("%d+","#")
+		assert(shape~=nextShape)
+		shape=nextShape
+		local x,y=text:match("(%d+)%D+(%d+)")
+		local a,b=tonumber(x),tonumber(y)
+		assert(a>0 and b>0)
+		local k=recent.lastFormat
+		local expected=if k==5 then b-a elseif k%2==1 then a+b else a-b
+		assert(options[key]==expected,text)
+	end
+end
+for board=1,15 do
+	local history={}
+	for i=1,180 do
+		local old=table.clone(history)
+		local q,choices,key,answer=gen(math.random(7),history,board,true)
+		assert(not table.find(old,q) and choices[key]==answer and #choices==4,q)
+		for j,v in choices do assert(table.find(choices,v)==j,q) end
+	end
+end
+print("2000 story problems and 2700 university questions passed")

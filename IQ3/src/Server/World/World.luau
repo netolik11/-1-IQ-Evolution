@@ -35,21 +35,6 @@ return function()
 	bloom.Parent = lighting
 	require(script.Parent.Runway).start(require(game.ReplicatedStorage.Shared.Config))
 	local map=workspace:WaitForChild("Map")
-	local function connect(gate,destination)
-		local door=gate.Portal
-		door.ProximityPrompt.Triggered:Connect(function(player)
-			local char=player.Character
-			local root=char and char:FindFirstChild("HumanoidRootPart")
-			local human=char and char:FindFirstChildOfClass("Humanoid")
-			if not root or not human or human.Health<=0 or (root.Position-door.Position).Magnitude>10 then return end
-			root.AssemblyLinearVelocity=Vector3.zero
-			char:PivotTo(destination)
-		end)
-	end
-	connect(map.Dimension,CFrame.new(2000,4,30))
-	for _,g in {map.Nexus.Return,map.Nexus.Finish} do
-		connect(g,CFrame.lookAt(Vector3.new(21,4,-18),Vector3.new(0,4,4)))
-	end
 	-- Local Studio server only. No client remote or persisted test controls.
 	if game:GetService("RunService"):IsStudio() then
 		local preview=Instance.new("BindableEvent")

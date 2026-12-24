@@ -219,6 +219,12 @@ for i, row in C.zones do
 	assert(C.zone(row[4], 3, row[5]) == i)
 	assert(not C.zone(row[4], 3, row[5] + 7.1))
 	s.d.r = row[2]
+	s.d.access = {}
+	if row[6] then
+		s.d.r = 15
+		assert(C.multiplier(s.d, i) == 1)
+		s.d.access[row[6]] = true
+	end
 	assert(C.gain(s.d, i) == C.gain(s.d) * row[3] and row[3] > 1)
 	if row[2] > 0 then
 		s.d.r = row[2] - 1
@@ -294,3 +300,96 @@ s.d.access = {EggSolar=true, EggLunar=true}
 assert(C.gain(s.d) == 0.25 * 49)
 assert(not run("Hatch",4) and #s.d.pets == 0)
 print("Board approach, stands, guaranteed companions and 15 VIP pads passed")
+
+-- IQ thresholds, overflow, migration and server-side rebirth checks.
+for _,row in {{0,0,0,5},{4.75,0,4.75,5},{5,1,0,25},{30,2,0,25},{55,3,0,50},{105,4,0,75},{180,5,0,100},{185.5,5,5.5,100}} do
+	local level,count,goal=C.iqLevel({iq=row[1],r=0})
+	assert(level==row[2] and count==row[3] and goal==row[4])
+end
+local legacy=P.new()
+legacy.clicks=90000
+legacy.iq=30
+assert(C.iqLevel(P.read(legacy))==2)
+assert(C.iqForLevel(1,1)==12.5 and C.iqForLevel(2,1)==75 and C.iqForLevel(1,2)==17.5)
+for r=0,14 do
+	s=new()
+	s.d.r=r
+	local target=5+10*r
+	local goal=C.iqForLevel(target,r)
+	assert(C.rebirthLevel(r)==target and goal<=C.maxIQ)
+	s.d.iq=goal-.25
+	assert(not run("Rebirth") and s.d.r==r)
+	s.d.iq=goal
+	local level,needed,ratio,ready=C.rebirthProgress(s.d)
+	assert(level==target and needed==target and ratio==1 and ready)
+	assert(run("Rebirth")=="Born" and s.d.r==r+1 and s.d.iq==0 and C.iqLevel(s.d)==0)
+end
+s.d.iq=C.maxIQ
+local _,_,maxCost=C.iqLevel(s.d)
+assert(maxCost==0 and not run("Rebirth") and not C.rebirthLevel(s.d.r))
+s=new()
+s.d.iq=4.75
+run("Study")
+assert(C.iqLevel(s.d)==1)
+s.d.iq=29.75
+E.train(s,1,0)
+E.train(s,1,1)
+local level,extra=C.iqLevel(s.d)
+assert(level==2 and extra==.25)
+s=new()
+assert(not E.train(s,1,0))
+assert(not E.train(s,1,.9))
+assert(E.train(s,1,1)=="Study" and s.d.iq==.5)
+run("Study",0,0,1)
+assert(s.d.iq==1)
+assert(not E.train(s,2,3) and not E.train(s,4,4))
+assert(not E.train(s,1,5) and not E.train(s,nil,6))
+assert(not E.train(s,1,7))
+s.b={}
+assert(not E.train(s,1,8))
+s.b=nil
+assert(not E.train(s,1,9))
+assert(not run("AutoStudy"))
+local freeMax,paid,count=0,0,0
+for _,row in C.zones do if not row[6] then freeMax=math.max(freeMax,row[3]) end end
+for i,row in C.zones do
+	if row[6] then
+		count+=1
+		assert(row[3]>freeMax and row[3]>paid and C.passes[row[6]]~=nil)
+		paid=row[3]
+		s.d.access={[row[6]]=true}
+		assert(not E.train(s,i,i*10))
+		local event,amount=E.train(s,i,i*10+1)
+		assert(event=="Study" and amount==row[3]*.25)
+	end
+end
+assert(count==3)
+print("IQ progression, migration, rebirth, auto study, bonus clicks and pass order passed")
+
+-- One player can travel without changing anyone else's economy.
+s=new()
+local other=new()
+s.d.wins=500
+run("Skin",2)
+local initialGain=C.gain(s.d)
+assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2])
+assert(C.gain(other.d)==.25 and C.gain(s.d,1)==2)
+assert(run("Skin",3)=="Notice")
+assert(run("Skin",2)=="Outfit" and s.d.wins==485)
+assert(run("Hatch",1)=="Hatched" and s.d.wins==453)
+local uniPet=s.d.pets[1].kind
+assert(E.travel(s) and not s.d.university and #s.d.pets==0 and s.d.skin==2)
+assert(C.gain(s.d)==initialGain)
+s.d=P.read(s.d)
+assert(E.travel(s) and s.d.pets[1].kind==uniPet)
+s.d.iq=40000
+for i=1,15 do
+	assert(run("Start",i)=="Start" and not E.travel(s))
+	assert(run("Answer",s.b.id,s.key)=="Victory")
+	assert(not E.travel(s))
+end
+local px,pz=C.pad(15)
+assert(E.step(s,px,3,pz,true)=="Final")
+assert(s.d.best==15 and E.travel(s) and s.d.best==0 and #s.d.pets==0)
+assert(E.travel(s) and s.d.best==15)
+print("Both inventories, separate courses, 15 university victories and return passed")

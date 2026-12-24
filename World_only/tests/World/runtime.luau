@@ -284,15 +284,18 @@ for i,v in C.zones do
 	original[i] = {mat.Color,mat.Size,map["Zone"..i].Color}
 end
 local update = lua.load(client.Training.Source,{environment=envTraining,injectGlobals=true})()(map,C)
-for _,level in {0,1,2,3,5,7,10,15,0} do
-	update(level)
+for _,level in {0,3,6,10,15,16,0} do
+	local d={r=level,access=if level==16 then {Computer=true,Library=true,Archive=true} else {}}
+	update(d)
 	for i,v in C.zones do
 		local mat,pad = map["TrainingMat"..i],map["Zone"..i]
-		local locked = level < v[2]
+		local locked = not C.canTrain(d,i)
 		assert(map["Target"..i].Highlight.Enabled == locked)
 		local sign=map["Study courts"][string.format("Bay %02d",i)].Station.SurfaceGui
-		assert(sign.Enabled and sign.TextLabel.Text==pad.BillboardGui.TextLabel.Text)
-		assert((pad.BillboardGui.TextLabel.Text:find("LOCKED") ~= nil) == locked)
+		assert(sign.Enabled~=locked and pad.BillboardGui.Enabled==locked)
+		assert(pad.BillboardGui.TextLabel.Text==(if v[6] then "" else tostring(v[2])))
+		local source=rs.Library["Source"..i]
+		assert(source.PrimaryPart and source:FindFirstChild(if i==8 then "Key" elseif i==6 then "Selector" else "Leaf"))
 		if locked then
 			assert(mat.Color.R < 0.04 and pad.Color.R == 1 and pad.Size.Y - mat.Size.Y < 0.25)
 		else

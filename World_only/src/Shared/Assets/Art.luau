@@ -69,8 +69,16 @@ function A.book(parent, cf, col)
 	end
 	m:Destroy()
 end
-function A.pet(parent, id)
-	return A.copy("Pet" .. id, parent)
+function A.pet(parent, id, university)
+	local pet = A.copy("Pet" .. id, parent)
+	if university == nil then university = A.university end
+	if university then
+		local tint = rgb(({"18C9BA","6C72EB","FFB336","0D96C4","B877FA"})[(id-1)%5+1])
+		for _,piece in pet:GetDescendants() do
+			if piece:IsA("BasePart") then piece.Color = piece.Color:Lerp(tint,.42) end
+		end
+	end
+	return pet
 end
 function A.teacher(parent, cf)
 	local m = A.copy("MsGreen")
@@ -197,15 +205,18 @@ function A.makeFace(head,stage)
 	end
 	return face
 end
-function A.outfit(char,id)
+function A.outfit(char,id,university)
 	local old=char:FindFirstChild("ScholarAccessory")
 	if old then old:Destroy() end
 	char:SetAttribute("Scholar",id)
 	updateTool(char)
-	if id==1 then return end
+	if id==1 and not university then return end
 	local body=char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
 	if not body then return end
-	local model=A.copy("Relic"..id)
+	local model=A.copy("Relic"..math.max(id,2))
+	if university then
+		for _,part in model:GetChildren() do part.Color = part.Color:Lerp(rgb("FFBF43"),.42) end
+	end
 	model.Name="ScholarAccessory"
 	model:SetAttribute("Pattern",id)
 	local head=char:FindFirstChild("Head")
@@ -220,6 +231,19 @@ function A.outfit(char,id)
 		joint.Part0,joint.Part1=body,piece
 		joint.Parent=piece
 		piece.Anchored=false
+	end
+	if university and head then
+		local function cap(name,size,offset,color)
+			local p = A.part(model,name,size,head.CFrame*offset,color)
+			p.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0,weld.Part1,weld.Parent = head,p,p
+			p.Anchored = false
+		end
+		local h = head.Size.Y*.5+.42
+		cap("Mortarboard",V(2.1,.14,2.1),F(0,h,0),"172343")
+		cap("Ribbon",V(1.6,.25,1.6),F(0,h-.18,0),A.colors[(id-1)%#A.colors+1])
+		cap("Tassel",V(.11,.82,.11),F(.97,h-.35,-.81),"FFC75A")
 	end
 	model.Parent=char
 end

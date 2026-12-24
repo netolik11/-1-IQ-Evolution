@@ -1,56 +1,110 @@
--- Local appearance only. The server computes the actual gain from the player's position.
-return function(map, C)
-	local zones = {}
-	local black = Color3.fromRGB(6, 6, 9)
-	local slate = Color3.fromRGB(33, 48, 78)
-	local white = Color3.fromRGB(255, 255, 255)
-	for i, v in C.zones do
-		local pad = map:WaitForChild("Zone" .. i)
-		local target = map:WaitForChild("Target" .. i)
-		local bay = map:WaitForChild("Study courts"):WaitForChild(string.format("Bay %02d", i))
-		local mat = map:WaitForChild("TrainingMat" .. i)
-		local parts, labels = {}, {}
-		for _, model in {target, bay} do
-			for _, p in model:GetDescendants() do
-				if p:IsA("BasePart") then
-					parts[p] = {p.Color, p.Material}
-				elseif p:IsA("LayerCollector") then
-					labels[p] = p.Enabled
+-- Camera-facing lock indicator. The two arrows are drawn without an external asset ID.
+local function lockBadge(gui, paid)
+	gui.Size=UDim2.fromOffset(if paid then 48 else 98,46)
+	gui.StudsOffsetWorldSpace=Vector3.new(0,7.9,0)
+	gui.MaxDistance=44
+	gui.AlwaysOnTop=true
+	local icon=Instance.new("Frame")
+	icon.Name="AccessIcon"
+	icon.Size=UDim2.fromOffset(44,44)
+	icon.Position=UDim2.fromOffset(2,1)
+	icon.BackgroundTransparency=1
+	icon.Parent=gui
+	local function segment(x,y,w,h,angle,hex)
+		local f=Instance.new("Frame")
+		f.AnchorPoint=Vector2.new(.5,.5)
+		f.Position=UDim2.fromOffset(x,y)
+		f.Size=UDim2.fromOffset(w,h)
+		f.Rotation=angle
+		f.BackgroundColor3=Color3.fromHex(hex)
+		f.BorderSizePixel=0
+		f.Parent=icon
+	end
+	if paid then
+		segment(22,22,34,34,15,"121B32")
+		segment(22,22,29,29,15,"FCFDFE")
+		segment(22,22,12,12,15,"121B32")
+	else
+		for _,border in {true,false} do
+			for side=0,1 do
+				local color=if border then "11182A" elseif side==0 then "C447FF" else "25CAFF"
+				local w=if border then 11 else 7
+				for j=0,12 do
+					local angle=205+11*j+180*side
+					local a=math.rad(angle)
+					segment(22+14*math.cos(a),22+14*math.sin(a),w,if border then 6 else 4,angle,color)
+				end
+				local s=1-2*side
+				for j=0,6 do
+					segment(22+13*s,22+(j-8)*s,2*(8-j)+(if border then 4 else 0),if border then 5 else 2,0,color)
 				end
 			end
 		end
-		local outline = Instance.new("Highlight")
-		outline.Adornee = target
-		outline.FillTransparency = 1
-		outline.OutlineColor = white
-		outline.DepthMode = Enum.HighlightDepthMode.Occluded
-		outline.Enabled = false
-		outline.Parent = target
-		local caption = pad:WaitForChild("BillboardGui"):WaitForChild("TextLabel")
-		local sign = bay:WaitForChild("Station"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
-		local color, material, center, size = pad.Color, pad.Material, mat.Color, mat.Size
-		local wasLocked
-		zones[i] = function(rebirths)
-			local locked = rebirths < v[2]
-			if locked == wasLocked then return end
-			wasLocked = locked
-			pad.Color = if locked then white else color
-			pad.Material = if locked then Enum.Material.SmoothPlastic else material
-			mat.Color = if locked then black else center
-			mat.Size = if locked then Vector3.new(size.X, pad.Size.Y - 0.24, pad.Size.Z - 0.24) else size
-			outline.Enabled = locked
-			for part, original in parts do
-				part.Color = if locked then slate:Lerp(original[1], if part.Name=="Cap" then .64 else .29) else original[1]
-				part.Material = if locked then Enum.Material.SmoothPlastic else original[2]
+	end
+	local caption=gui.TextLabel
+	caption.Position=UDim2.fromOffset(46,0)
+	caption.Size=UDim2.fromOffset(50,44)
+	caption.TextStrokeTransparency=0
+end
+
+return function(map,C)
+	local zones={}
+	local black=Color3.fromRGB(3,3,5)
+	for i,v in C.zones do
+		local pad=map:WaitForChild("Zone"..i)
+		local target=map:WaitForChild("Target"..i)
+		local bay=map:WaitForChild("Study courts"):WaitForChild(string.format("Bay %02d",i))
+		local mat=map:WaitForChild("TrainingMat"..i)
+		local parts,labels={},{}
+		for _,model in {target,bay} do
+			for _,p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					parts[p]={p.Color,p.Material,p.MaterialVariant}
+				elseif p:IsA("LayerCollector") or p:IsA("Light") or p:IsA("ParticleEmitter") then
+					labels[p]=p.Enabled
+				end
 			end
-			for gui, enabled in labels do gui.Enabled = enabled and not locked end
-			local status = if locked then "LOCKED • " .. v[2] .. (if v[2] == 1 then " Rebirth" else " Rebirths") else "Study here!"
-			caption.Text = v[1] .. "  ×" .. v[3] .. "\n" .. status
-			sign.Text = caption.Text
-			sign.Parent.Enabled=true
+		end
+		local outline=Instance.new("Highlight")
+		outline.Adornee=target
+		outline.FillTransparency=1
+		outline.OutlineColor=Color3.fromRGB(255,255,255)
+		outline.DepthMode=Enum.HighlightDepthMode.Occluded
+		outline.Parent=target
+		local badge=pad:WaitForChild("BillboardGui")
+		badge:WaitForChild("TextLabel")
+		lockBadge(badge,v[6]~=nil)
+		badge.TextLabel.Text=if v[6] then "" else tostring(v[2])
+		local sign=bay:WaitForChild("Station"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
+		sign.Text=v[1].."  ×"..v[3]
+		local color,material,center,size=pad.Color,pad.Material,mat.Color,mat.Size
+		local matVariant,padVariant,matMaterial=mat.MaterialVariant,pad.MaterialVariant,mat.Material
+		local wasLocked
+		zones[i]=function(d)
+			local locked=not C.canTrain(d,i)
+			local prompt=pad:FindFirstChild("Unlock")
+			if prompt then prompt.Enabled=locked end
+			if locked==wasLocked then return end
+			wasLocked=locked
+			pad.Color=if locked then Color3.fromRGB(255,255,255) else color
+			pad.Material=if locked then Enum.Material.SmoothPlastic else material
+			pad.MaterialVariant=if locked then "" else padVariant
+			mat.Color=if locked then black else center
+			mat.Material=if locked then Enum.Material.SmoothPlastic else matMaterial
+			mat.MaterialVariant=if locked then "" else matVariant
+			mat.Size=if locked then Vector3.new(size.X,pad.Size.Y-.24,pad.Size.Z-.24) else size
+			outline.Enabled=locked
+			for p,original in parts do
+				p.Color=if locked then black else original[1]
+				p.Material=if locked then Enum.Material.SmoothPlastic else original[2]
+				p.MaterialVariant=if locked then "" else original[3]
+			end
+			for gui,enabled in labels do gui.Enabled=enabled and not locked end
+			badge.Enabled=locked
+			sign.Parent.Enabled=not locked
 		end
 	end
-	return function(rebirths)
-		for _, update in zones do update(rebirths) end
+	return function(d)
+		for _,update in zones do update(d) end
 	end
 end

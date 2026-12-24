@@ -1591,7 +1591,6 @@ local panelTween, scaleTween, shadowScaleTween, shadowFadeTween
 local ACCENT = {
 	Shop = "F59E0B",
 	Pets = "F59E0B",
-	Skins = U.pink,
 	Eggs = U.blue,
 	Rebirth = U.purple,
 	Rewards = U.green,
@@ -1878,7 +1877,7 @@ function U.toast(t, c)
 end
 
 local pool = {}
-function U.float(t, c)
+function U.float(t, c, point)
 	if #pool > 24 then
 		pool[1]:Destroy()
 		table.remove(pool, 1)
@@ -1899,10 +1898,12 @@ function U.float(t, c)
 	l.TextColor3 = col(c)
 	l.AnchorPoint = Vector2.new(0.5, 0.5)
 	local x = math.random(39, 61) / 100
-	l.Position = UDim2.fromScale(x, 0.57)
+	local p = point and (point - overlayRoot.AbsolutePosition)
+	l.Position = if p then D(p.X, p.Y) else UDim2.fromScale(x, 0.57)
 	l.TextTransparency = 0
 	l.Visible = true
-	U.tween(l, 0.56, { Position = UDim2.fromScale(x + (math.random(-5, 5) / 100), 0.32), TextTransparency = 0.1 })
+	local dest = if p then D(p.X, p.Y + (if p.Y < 90 then 68 else -68)) else UDim2.fromScale(x + math.random(-5, 5)/100, 0.32)
+	U.tween(l, 0.56, { Position = dest, TextTransparency = 0.1 })
 	task.delay(0.6, function()
 		if l.Parent then
 			l.Visible = false

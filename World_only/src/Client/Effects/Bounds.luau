@@ -48,9 +48,11 @@ end
 function Bounds.bind(player,map,C,U)
 	local run=game:GetService("RunService")
 	local zones=Bounds.volumes(C)
+	local offset = V(C.universityX,0,0)
+	for i=1,#zones-1 do table.insert(zones,{zones[i][1]+offset,zones[i][2]+offset}) end
 	local params=RaycastParams.new()
 	params.FilterType=Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances={map}
+	params.FilterDescendantsInstances={map,workspace:WaitForChild("University")}
 	params.RespectCanCollide=true
 	local lastRoot,lastPosition,previous
 	local faded={}

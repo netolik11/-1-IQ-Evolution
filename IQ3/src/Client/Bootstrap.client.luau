@@ -13,7 +13,9 @@ local Art = require(RS.Shared.Assets.Art)
 local X = require(script.Parent.Effects.Effects)
 local M = require(script.Parent.UI.Menus)
 local Intro = require(script.Parent.Effects.Intro)
-local map = workspace:WaitForChild("Map")
+local school = workspace:WaitForChild("Map")
+local university = workspace:WaitForChild("University")
+local map = school
 
 local col = Color3.fromHex
 local L, B, F = U.label, U.button, U.frame
@@ -196,6 +198,7 @@ tipWrap.BackgroundTransparency = 1
 local tipPill = U.pill(tipWrap, 0, 0, 102, 26, U.navy, U.ink)
 tipPill.Visible = U.usesGamepad()
 L(tipPill, "Y  ·  Menu", 8, 2, 86, 22, 13, U.ink)
+local showLevel, resizeLevel = require(script.Parent.UI.LevelBar)(hud, U, C)
 
 local function updateInputMode()
 	local isTouch = U.isCompactTouch()
@@ -203,6 +206,7 @@ local function updateInputMode()
 	tipPill.Visible = isPad
 
 	local s = U.screenScale(U.gui, 0.30, 2.4)
+	resizeLevel(s, isTouch)
 	for _, sc in hudScales do
 		sc.Scale = s
 	end
@@ -259,7 +263,7 @@ local buttons = {}
 local dockSpecs = {
 	{ name = "Rewards", label = "Rewards", icon = "gift", color = U.green, skinKey = "rewards" },
 	{ name = "Rebirth", label = "Rebirth", icon = "sparkles", color = U.purple, skinKey = "rebirth" },
-	{ name = "Skins", label = "Skins", icon = "shirt", color = U.pink, skinKey = "skins" },
+	{ name = "VIP", label = "×3 Wins", icon = "trophy", color = U.purple, textSize = 17 },
 	{ name = "Pets", label = "Pets", icon = "paw", color = U.gold, skinKey = "pets" },
 	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 66 },
 	{ name = "Honors", label = "Badges", icon = "trophy", color = U.blue, skinKey = "eggs", textSize = 18 },
@@ -438,6 +442,13 @@ local function timeout(hp)
 	end, { font = U.fonts.display, textSize = 21 })
 end
 
+-- An accepted manual click echoes its serial. Discard stale positions if throttled.
+local positions, serial = {}, 0
+local function tap(position)
+	serial = serial % 1000000 + 1
+	positions[serial % 64] = if position then {serial, Vector2.new(position.X, position.Y)} else nil
+	send("Study", serial)
+end
 local function context()
 	if starting or not d or U.mode or stop then
 		return
@@ -445,13 +456,13 @@ local function context()
 	if near then
 		ready()
 	else
-		send("Study")
+		tap()
 	end
 end
 
-local function study()
+local function study(position)
 	if d and not starting and not stop and not U.mode then
-		send("Study")
+		tap(position)
 	end
 end
 
@@ -500,7 +511,7 @@ local function refresh()
 		end
 		return
 	end
-	local pos = r.Position
+	local pos = r.Position - Vector3.new(C.offset(d),0,0)
 	zone = C.zone(pos.X, pos.Y, pos.Z)
 	near = C.near(d.index, pos.X, pos.Y, pos.Z)
 	if not starting and not stop and not b and not U.mode then
@@ -533,16 +544,6 @@ local function refresh()
 		target = map:FindFirstChild("Look" .. nextSk) or map:FindFirstChild("Wardrobe")
 	end
 
-	local guideIdx = P:GetAttribute("GuideStand")
-	if type(guideIdx) == "number" then
-		local gStand = map:FindFirstChild("Look" .. guideIdx)
-		if not gStand or d.skin == guideIdx or C.atStand((pos - gStand.Position).Magnitude) then
-			P:SetAttribute("GuideStand", nil)
-			guideIdx = nil
-		elseif d.pending == 0 then
-			target = gStand
-		end
-	end
 
 	if starting or stop or U.mode or pos.X>1900 then
 		target = nil
@@ -563,9 +564,9 @@ local function refresh()
 	end
 
 	iq.Text = f(d.iq) .. " IQ"
-	gain.Text = "+" .. f(C.gain(d, zone)) .. "/tap"
+	gain.Text = "+" .. f(C.gain(d, zone)) .. (if zone and C.canTrain(d, zone) then " / tap + auto" else "/tap")
 	wins.Text = f(d.wins) .. " Wins"
-	totalMult.Text = "×" .. f(C.gain(d, nil) / 0.25) .. " Total"
+	totalMult.Text = "×" .. f(C.gain(d, zone) / 0.25) .. " Total"
 	reb.Text = d.r .. " Reb (×" .. (d.r + 1) .. ")"
 
 	if not U.isReduced() then
@@ -600,8 +601,8 @@ local function refresh()
 	end
 
 	local alerts = {}
-	alerts.Rebirth = C.needs[d.r + 1] ~= nil and d.iq >= C.needs[d.r + 1]
-	alerts.Skins = skinReady
+	local _, rebNeed, ratio, eligible = C.rebirthProgress(d)
+	alerts.Rebirth = eligible and d.pending == 0
 	alerts.Pets = bestBonus > eqBonus
 	alerts.Rewards = d.day ~= d.date
 	if not alerts.Rewards then
@@ -612,8 +613,7 @@ local function refresh()
 			end
 		end
 	end
-	local rebNeed = C.needs[d.r + 1]
-	local rebPct = if rebNeed then math.clamp(math.floor(d.iq / math.max(1, rebNeed) * 100), 0, 100) else nil
+	local rebPct = if rebNeed then math.floor(ratio * 100) else nil
 	for _, btn in buttons do
 		local badgeFrame = btn:FindFirstChild("Badge")
 		local showAlert = alerts[btn.Name] == true
@@ -640,7 +640,7 @@ local function refresh()
 	end
 	lastDistrict = districtIdx
 	if updateEggBoards then
-		updateEggBoards(d, pos, starting or stop or U.inCinema or U.mode ~= nil)
+		updateEggBoards(d, r.Position, starting or stop or U.inCinema or U.mode ~= nil)
 	end
 end
 
@@ -768,8 +768,94 @@ local function updateStands()
 			else "Locked • Get #" .. nextSkin .. " first"
 	end
 end
-local updateTraining = require(script.Parent.Effects.Training)(map, C)
-RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
+local bindTraining = require(script.Parent.Effects.Training)
+local bindings = {}
+local updateTraining, mountCampus
+local function station(anchorName, name, selection, title, range)
+	local campus = map
+	task.spawn(function()
+		local part = campus:WaitForChild(anchorName)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = title or name
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = range or 9
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1
+		if name == "VIP" then
+			prompt.Enabled = d ~= nil and d.index == selection + 1 and d.pending > 0 and not C.has(d, "VIP")
+		end
+		prompt.Parent = part
+		prompt.Triggered:Connect(function()
+			if not U.mode then
+				menu(name, selection)
+			end
+		end)
+	end)
+end
+
+mountCampus = function()
+	updateEggBoards = M.mountEggBillboards(map)
+	if bindings[map] then
+		stands, updateTraining = table.unpack(bindings[map])
+		return
+	end
+	stands = {}
+	updateTraining = bindTraining(map,C)
+	bindings[map] = {stands,updateTraining}
+	for i, v in C.zones do
+		if v[6] then
+			local pad = map:WaitForChild("Zone" .. i)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "Unlock"
+			prompt.ObjectText = v[1] .. "  ×" .. v[3]
+			prompt.ActionText = "Unlock • Robux"
+			prompt.RequiresLineOfSight = false
+			prompt.KeyboardKeyCode = Enum.KeyCode.F
+			prompt.MaxActivationDistance = 8
+			prompt.Enabled = d ~= nil and not C.canTrain(d, i)
+			prompt.Parent = pad
+			prompt.Triggered:Connect(function()
+				if d and not U.mode and not C.canTrain(d, i) then menu("Training", i) end
+			end)
+		end
+	end
+	for _, name in { "Pets", "Rewards" } do
+		station(name, name)
+	end
+	for i in C.boards do
+		station("VIPCash" .. i, "VIP", i, "Get VIP", 7)
+	end
+	for i, egg in C.passEggs do
+		station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8)
+	end
+	station("Mail", "Rewards", nil, "Quests")
+	for i, egg in C.eggs do
+		station("Egg" .. i, "Eggs", i, egg[1] .. " Egg")
+	end
+	for i, skin in C.skins do
+		local stand = map:WaitForChild("Look" .. i)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.RequiresLineOfSight = false
+		prompt.MaxActivationDistance = C.standRange
+		prompt.KeyboardKeyCode = Enum.KeyCode.F
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1
+		prompt.ObjectText = skin[1] .. "  ·  ×" .. skin[3] .. " IQ"
+		prompt.Enabled = false
+		prompt.Parent = stand
+		stands[i] = prompt
+		prompt.Triggered:Connect(function()
+			if not d or starting or stop or U.mode or b then return end
+			if d.skin == i then return end
+			if not d.owned[i] and C.nextSkin(d) ~= i then
+				U.toast("Unlock " .. C.skins[C.nextSkin(d)][1] .. " first", U.red)
+				return
+			end
+			send("Skin", i)
+		end)
+	end
+end
+
+RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earnedZone)
 	if event == "Spark" then
 		X.spark(value, data)
 		return
@@ -779,23 +865,41 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 			d.iq = data
 			showIQFace(d.iq)
 			d.step = fight
-			X.study(zone, value)
+			showLevel(d)
+			if U.mode == "Rebirth" then M.refreshRebirth(d) end
+			local entry = clickId and positions[clickId % 64]
+			local point = if entry and entry[1] == clickId then entry[2] else nil
+			X.study(earnedZone, value, clickId)
 			iq.Text = f(data) .. " IQ"
 			if not U.isReduced() then
 				iqPop.Scale = 1.11
 				U.tween(iqPop, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
 			end
 			if value and value > 0 then
-				local zoneHex = ({ "FF8352", "FFBA30", "FFB228", "24B6EE", "24D4B6", "428BFF", "D27DFF", "8559FF" })[zone] or U.blue
-				U.float("+" .. f(value) .. " IQ", zoneHex)
+				local zoneHex = Art.colors[earnedZone] or U.blue
+				U.float("+" .. f(value) .. " IQ", zoneHex, point)
 			end
 		end
 		return
 	end
 	local prev = b
 	d = data
+	local destination = if d.university then university else school
+	if destination ~= map or not updateTraining then
+		map = destination
+		C.displayCampus(d)
+		Art.university = d.university
+		lastRoute, lastBoard, notifiedSkin = nil,nil,nil
+		if event == "Campus" then
+			U.close()
+			U.toast(if d.university then "Welcome to University!" else "Welcome back to School!", U.gold)
+		end
+		mountCampus()
+	end
 	b = fight
 	U.settings = d.settings
+	showLevel(d)
+	if U.mode == "Rebirth" then M.refreshRebirth(d) end
 	showIQFace(d.iq)
 	route()
 	if not first then
@@ -818,11 +922,11 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 			hud.Visible = true
 		end
 	end
-	updateTraining(d.r)
+	updateTraining(d)
 	updateStands()
 	refresh()
 	if event == "Access" then
-		if U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Pets" or U.mode == "Shop" then
+		if U.mode == "Training" or U.mode == "Eggs" or U.mode == "VIP" or U.mode == "Pets" or U.mode == "Shop" then
 			M.show(U.mode, d, send, replay, true)
 		end
 		if C.has(d, value) then
@@ -900,12 +1004,12 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 		U.burst(24)
 		U.cue(if event == "Final" then "graduation" else "cash")
 		if event == "Final" then
-			local panel = U.open("Diploma", "★ ELEMENTARY SCHOOL ★")
+			local panel = U.open("Diploma", if d.university then "★ UNIVERSITY ★" else "★ ELEMENTARY SCHOOL ★")
 			local teacher = Art.teacher(nil, CFrame.Angles(0, math.pi, 0))
 			U.viewport(panel, teacher, 16, 76, 190, 238, U.gold)
 			local hero = U.card(panel, 220, 76, 396, 238, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
 			L(hero, "A+", 16, 8, 364, 84, 72, "059669").Font = U.fonts.display
-			L(hero, "Ms. Green: You passed every exam.", 16, 102, 364, 56, 19, U.ink)
+			L(hero, if d.university then "Degree awarded! You passed every course." else "Ms. Green: You passed every exam.", 16, 102, 364, 56, 19, U.ink)
 			local bonusPill = U.pill(hero, 20, 174, 356, 36, "FEF3C7", U.borderGold)
 			L(bonusPill, "+" .. value .. " Wins  ·  Honors unlocked", 10, 4, 336, 28, 15, "92400E")
 			U.focus(B(panel, "Back to Campus", 136, 344, 360, 60, U.green, U.close, {
@@ -940,9 +1044,6 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 	elseif event == "Outfit" then
 		U.cue("cash")
 		U.toast(C.skins[d.skin][1] .. " equipped  ·  ×" .. C.skins[d.skin][3] .. " IQ", U.green)
-		if U.mode == "Skins" then
-			M.show("Skins", d, send, replay, true)
-		end
 	elseif event == "Settings" or event == "Pets" or event == "Award" then
 		if event == "Award" then U.burst(14) end
 		local name = if event == "Settings" then "Settings"
@@ -957,7 +1058,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight)
 end)
 
 local numbers = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
-local touchDownAt, touchDownPos
+local touches = {}
 UIS.InputBegan:Connect(function(input, processed)
 	if stop and input.KeyCode == Enum.KeyCode.ButtonB then
 		stop()
@@ -967,8 +1068,7 @@ UIS.InputBegan:Connect(function(input, processed)
 		return
 	end
 	if input.UserInputType == Enum.UserInputType.Touch then
-		touchDownAt = os.clock()
-		touchDownPos = input.Position
+		touches[input] = {os.clock(), input.Position}
 		return
 	end
 	local k = input.KeyCode
@@ -984,83 +1084,18 @@ UIS.InputBegan:Connect(function(input, processed)
 	elseif k == Enum.KeyCode.E or k == Enum.KeyCode.ButtonX then
 		context()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or k == Enum.KeyCode.ButtonR2 then
-		study()
+		study(if input.UserInputType == Enum.UserInputType.MouseButton1 then input.Position else nil)
 	end
 end)
 
-UIS.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.Touch and touchDownAt and touchDownPos then
-		local dt = os.clock() - touchDownAt
-		local dist = (input.Position - touchDownPos).Magnitude
-		touchDownAt = nil
-		touchDownPos = nil
-		if dt < 0.28 and dist < 18 then
-			study()
-		end
+UIS.InputEnded:Connect(function(input, processed)
+	local entry = touches[input]
+	touches[input] = nil
+	if entry and not processed and os.clock() - entry[1] < 0.28 and (input.Position - entry[2]).Magnitude < 18 then
+		study(input.Position)
 	end
 end)
 
-local function station(anchorName, name, selection, title, range)
-	task.spawn(function()
-		local part = map:WaitForChild(anchorName)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = title or name
-		prompt.RequiresLineOfSight = false
-		prompt.MaxActivationDistance = range or 9
-		prompt.KeyboardKeyCode = Enum.KeyCode.F
-		prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1
-		if name == "VIP" then
-			prompt.Enabled = d ~= nil and d.index == selection + 1 and d.pending > 0 and not C.has(d, "VIP")
-		end
-		prompt.Parent = part
-		prompt.Triggered:Connect(function()
-			if not U.mode then
-				menu(name, selection)
-			end
-		end)
-	end)
-end
-
-for _, name in { "Pets", "Rewards" } do
-	station(name, name)
-end
-for i in C.boards do
-	station("VIPCash" .. i, "VIP", i, "Get VIP", 7)
-end
-for i, egg in C.passEggs do
-	station(egg.key, "Eggs", #C.eggs + i, egg.name .. " Egg  ·  Robux", 8)
-end
-station("Mail", "Rewards", nil, "Quests")
-for i, egg in C.eggs do
-	station("Egg" .. i, "Eggs", i, egg[1] .. " Egg")
-end
-updateEggBoards = M.mountEggBillboards(map)
-if d then
-	local hrp = P.Character and P.Character:FindFirstChild("HumanoidRootPart")
-	updateEggBoards(d, hrp and hrp.Position, starting or stop or U.inCinema or U.mode ~= nil)
-end
-for i, skin in C.skins do
-	local stand = map:WaitForChild("Look" .. i)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.RequiresLineOfSight = false
-	prompt.MaxActivationDistance = C.standRange
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonL1
-	prompt.ObjectText = skin[1] .. "  ·  ×" .. skin[3] .. " IQ"
-	prompt.Enabled = false
-	prompt.Parent = stand
-	stands[i] = prompt
-	prompt.Triggered:Connect(function()
-		if not d or starting or stop or U.mode or b then return end
-		if d.skin == i then return end
-		if not d.owned[i] and C.nextSkin(d) ~= i then
-			U.toast("Unlock " .. C.skins[C.nextSkin(d)][1] .. " first", U.red)
-			return
-		end
-		send("Skin", i)
-	end)
-end
-if d then updateStands() end
 
 task.spawn(function()
 	repeat

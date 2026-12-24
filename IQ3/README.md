@@ -1,5 +1,7 @@
 # IQ Escape Simulator
 
+[Training stations, level progress and access](TRAINING.md) · [Pass setup](ROBLOX-PASSES.md)
+
 **Studio playtest build · Phase 7 verification in progress**
 
 Open **IQ-Escape-Campus.rbxl** with Roblox Studio using **File → Open from File**, then press **Play** (F5). Use Play so Studio creates your avatar and runs LocalScripts. The school and road are already in Workspace. No plugin, package, paid model, external HTTP service, audio upload or API access is needed for this first test.
@@ -7,10 +9,10 @@ Open **IQ-Escape-Campus.rbxl** with Roblox Studio using **File → Open from Fil
 ## First lap
 
 1. Watch the classroom scene or press Skip. The player starts with 0 IQ, 0 Wins and no pets. IQ is fictional game currency.
-2. Click anywhere outside menus while walking, or tap Study. **5 IQ** takes twenty accepted clicks on the plaza or ten on the blue book mat to the left. The left hand carries an open book. Unavailable zones pay the normal base rate. Only accepted clicks count, up to eight per second with two tokens for bursts.
+2. Click anywhere outside menus while walking, or tap Study. **5 IQ** takes twenty accepted clicks on the plaza or ten on the Kids Magazine mat to the left. The left hand carries an open book. Unavailable zones pay the normal base rate. Automatic study earns IQ once per second inside unlocked zones. Manual and automatic IQ both advance levels. Manual input accepts up to eight clicks per second with two tokens for bursts.
 3. Walk down the center path to Board 1. Walk close to the board to open the exam preview automatically. Review the required hits and press Start exam. The entire board shares a single 15-second deadline. Select answers with 1–4 or the on-screen choices. Four correct answers at 5 IQ break it. A wrong answer shows the solution and costs time.
 4. After a win, walk straight through your open gate to continue. To return to spawn with your earnings, stand on the gold platform on the right. Its +Wins total is personal. A timeout keeps the platform active. The final platform is at the school entrance. Bank before rebirthing.
-5. Hold F at the School Nerd stand for 5 Wins. Hatch a School Egg for 16 Wins, then select Pets → Equip best 3. Rebirth at 1,000 IQ. Bank at a gold pad first. Rebirth resets IQ and the road and keeps upgrades.
+5. Hold F at the School Nerd stand for 5 Wins. Hatch a School Egg for 16 Wins, then select Pets → Equip best 3. Reach level 5 (180 IQ) for the first rebirth. Each rebirth resets the level and raises the target by 10 levels. See TRAINING.md for costs. Bank at a gold pad first. Rebirth resets IQ and the road and keeps upgrades.
 6. After clearing Board 15, select Try Honors on Board 1 for an optional harder run. Signs show normal values. Exam and preview panels use your personal difficulty.
 
 Use F or L1 at a display. Hold to buy the next skin. For gamepad, use R2 to study, X for the contextual action and Y to focus the menu. Navigate with the directional pad, select with A and close dialogs with B or the close button. Touch players can use the HUD and the 2×2 answer grid. The Settings menu controls audio, effects, camera shake, other players' pets and intro replay.

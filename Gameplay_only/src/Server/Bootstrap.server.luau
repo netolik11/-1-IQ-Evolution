@@ -8,6 +8,10 @@ local store = require(script.Parent.Economy.Store)
 local map = require(script.Parent.World.World)()
 local sessions, loading = {}, {}
 local shutting = false
+local university
+local function relative(r,d)
+	return r.Position - Vector3.new(C.offset(d),0,0)
+end
 -- One collision group per wall and per stage. Players at different stages
 -- can share the same space without opening the road for each other.
 local function stage(i)
@@ -61,7 +65,7 @@ end
 local function dress(p, s)
 	if p.Character then
 		A.expression(p.Character, s.d.iq, true)
-		A.outfit(p.Character, s.d.skin)
+		A.outfit(p.Character, s.d.skin, s.d.university)
 	end
 end
 local function updateAvatar(p, d)
@@ -81,7 +85,7 @@ local function updateAvatar(p, d)
 	end
 	p:SetAttribute("Rank", (if C.has(d, "VIP") then "VIP • " else "") .. C.titles[count])
 end
-local function send(p, s, event, value)
+local function send(p, s, event, value, clickId, zone)
 	if not event then
 		return
 	end
@@ -91,14 +95,14 @@ local function send(p, s, event, value)
 	if event == "Return" or event == "Collected" or event == "Final" or event == "Born" then
 		local c = p.Character
 		if c and root(p) then
-			c:PivotTo(CFrame.new(0, 4, 4))
+			c:PivotTo(CFrame.new(C.offset(d), 4, 4))
 		end
 	end
 	if event == "Outfit" then
 		dress(p, s)
 	end
 	if event == "Study" then
-		RS.Feed:FireClient(p, event, value, d.iq, d.step)
+		RS.Feed:FireClient(p, event, value, d.iq, d.step, clickId, zone)
 		return
 	end
 	updateAvatar(p, d)
@@ -132,6 +136,7 @@ local function character(p, c)
 		end)
 	end
 	if sessions[p] then
+		if sessions[p].d.university then c:PivotTo(CFrame.new(C.universityX,4,4)) end
 		dress(p, sessions[p])
 	end
 end
@@ -163,6 +168,8 @@ local function join(p)
 		return
 	end
 	sessions[p] = s
+	p:SetAttribute("University",s.d.university==true)
+	if s.d.university and root(p) then p.Character:PivotTo(CFrame.new(C.universityX,4,4)) end
 	passes.start(p, s)
 	loading[p] = nil
 	E.tick(s, now(), day())
@@ -228,15 +235,18 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 		return
 	end
 	if a == "Preview" then
-		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar" else ""
+		local key = if x == 1 then "VIP" elseif x == 2 then "EggSolar" elseif x == 3 then "EggLunar"
+			elseif C.zones[x] then C.zones[x][6] else nil
+		if not key then return end
 		passes.preview(p, s, key)
 		return
 	end
 	local r = root(p)
-	local pos = if r then r.Position else Vector3.new(0, -100, 0)
+	local pos = if r then relative(r,s.d) else Vector3.new(0, -100, 0)
 	if a == "Skin" then
-		local stand = C.skins[x] and map:FindFirstChild("Look" .. x)
-		if not r or not stand or not C.atStand((pos - stand.Position).Magnitude) then
+		local campus = if s.d.university then university else map
+		local stand = campus and C.skins[x] and campus:FindFirstChild("Look" .. x)
+		if not r or not stand or not C.atStand((r.Position - stand.Position).Magnitude) then
 			send(p, s, "Notice", "Move closer to this scientist stand.")
 			return
 		end
@@ -250,7 +260,7 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 		return
 	end
 	local event, value = E.run(s, a, x, y, t, day(), z, near)
-	send(p, s, event, value)
+	send(p, s, event, value, x, z)
 end)
 task.spawn(function()
 	while task.wait(0.1) do
@@ -262,12 +272,12 @@ task.spawn(function()
 				end
 				local r = root(p)
 				if r then
-					local pos = r.Position
+					local pos = relative(r,s.d)
 					if not C.allowed(s.d.index, pos.X, pos.Y, pos.Z) then
 						local i = math.min(s.d.index, #C.boards)
 						r.AssemblyLinearVelocity = Vector3.zero
 						p.Character:PivotTo(
-							CFrame.new(0, 4, if s.d.index > #C.boards then C.boardZ(i) - 6 else C.boardZ(i) + 8)
+							CFrame.new(C.offset(s.d), 4, if s.d.index > #C.boards then C.boardZ(i) - 6 else C.boardZ(i) + 8)
 						)
 					elseif s.d.pending > 0 and not s.b then
 						local h = p.Character:FindFirstChildOfClass("Humanoid")
@@ -279,6 +289,14 @@ task.spawn(function()
 				end
 				local event, value = E.tick(s, now(), day())
 				send(p, s, event, value)
+				local zone
+				if r and s.d.intro then
+					local pos = relative(r,s.d)
+					zone = C.zone(pos.X, pos.Y, pos.Z)
+				end
+				local tickEvent, amount = E.train(s, zone, now())
+				if p:GetAttribute("StudyZone") ~= s.training then p:SetAttribute("StudyZone", s.training) end
+				if tickEvent then send(p, s, tickEvent, amount, nil, zone) end
 			end
 		end
 	end
@@ -392,6 +410,7 @@ for k, meta in BOARD_META do
 		row.BorderSizePixel = 0
 		Instance.new("UICorner", row).CornerRadius = UDim.new(0, 11)
 		makeStroke(row, if medal then medal.stroke else "2F4888", if medal then 2.5 else 1.5)
+		row.Name = "Rank"..i
 		row.Parent = root
 
 		local rankPill = Instance.new("Frame")
@@ -433,6 +452,7 @@ for k, meta in BOARD_META do
 			Enum.TextXAlignment.Right,
 			Enum.Font.FredokaOne
 		)
+		nameLbl.Name, valLbl.Name = "PlayerName", "Score"
 		rows[i] = {
 			frame = row,
 			name = nameLbl,
@@ -825,6 +845,39 @@ for i, row in C.boards do
 	end
 end
 
+university = require(script.Parent.World.University)(map,C,A)
+local function bindPortal(campus, returning)
+	local door = campus.Dimension.Portal
+	local function travel(player,walk)
+		local s = sessions[player]
+		local r = root(player)
+		if not s or s.leaving or not r or (s.d.university==true) ~= returning then return end
+		if now() < (s.portalTime or 0) or now() > s.expires-10 then return end
+		local delta = door.CFrame:PointToObjectSpace(r.Position)
+		if delta.Magnitude > 10 or (walk and (math.abs(delta.X)>5 or math.abs(delta.Z)>2.2)) then return end
+		s.portalTime = now()+1.5
+		if not E.travel(s) then
+			send(player,s,"Notice","Finish the quiz and collect your Wins before travelling.")
+			return
+		end
+		player:SetAttribute("University",s.d.university)
+		player:SetAttribute("StudyZone",nil)
+		r.AssemblyLinearVelocity = Vector3.zero
+		player.Character:PivotTo(CFrame.new(C.offset(s.d)+21,4,-16))
+		dress(player,s)
+		send(player,s,"Campus")
+	end
+	door.ProximityPrompt.Triggered:Connect(function(p) travel(p,false) end)
+	door.CanTouch = true
+	door.CanCollide = false
+	door.Touched:Connect(function(hit)
+		local p = hit.Parent and players:GetPlayerFromCharacter(hit.Parent)
+		if p then travel(p,true) end
+	end)
+end
+bindPortal(map,false)
+bindPortal(university,true)
+
 local function refreshBoards()
 	local list = {}
 	for p, s in sessions do
@@ -861,6 +914,17 @@ local function refreshBoards()
 				end
 				row.name.Text = "—"
 				row.val.Text = ""
+			end
+			local mirror = row.mirror or university[k].SurfaceGui:FindFirstChild(row.frame.Name,true)
+			row.mirror = mirror
+			if mirror then
+				mirror.BackgroundTransparency = row.frame.BackgroundTransparency
+				for _,label in {row.name,row.val} do
+					local clone = mirror[label.Name]
+					clone.Text,clone.TextTransparency = label.Text,label.TextTransparency
+					local stroke = clone:FindFirstChildOfClass("UIStroke")
+					if stroke then stroke.Transparency = if entry then 0 else .75 end
+				end
 			end
 		end
 	end

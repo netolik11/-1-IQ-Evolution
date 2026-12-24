@@ -119,8 +119,14 @@ return function(U, A, C)
 			table.insert(eggs,{center,pieces})
 		end
 		local hatchery = map:WaitForChild("Hatchery")
-		for _,v in C.eggs do addEgg(hatchery:WaitForChild(v[1])) end
-		for _,v in C.passEggs do addEgg(hatchery:WaitForChild(v.name)) end
+		for _,v in C.school.eggs do addEgg(hatchery:WaitForChild(v[1])) end
+		for _,v in C.school.passEggs do addEgg(hatchery:WaitForChild(v.name)) end
+		local uni = workspace:WaitForChild("University")
+		local hall = uni:WaitForChild("Hatchery")
+		for _,v in C.university.eggs do addEgg(hall:WaitForChild(v[1])) end
+		for _,v in C.university.passEggs do addEgg(hall:WaitForChild(v.name)) end
+		local exit = uni:WaitForChild("Dimension"):WaitForChild("Portal")
+		emitters[exit] = dust(exit,"59FFE1",true)
 		local portal = map:WaitForChild("Dimension"):WaitForChild("Portal")
 		emitters[portal] = dust(portal,"DE89FF",true)
 		for i in C.boards do
@@ -175,7 +181,7 @@ return function(U, A, C)
 			local on = index>0 and index<=#C.boards and math.abs(travel+C.boardZ(index))<52
 			if on and oldIndex~=index then
 				for _, item in arrows do
-					item[1].CFrame = F(0,0,C.boardZ(index))*item[2]
+					item[1].CFrame = F(if inNexus then C.universityX else 0,0,C.boardZ(index))*item[2]
 					item[1].Color = rgb(tints[math.ceil(index/3)])
 				end
 				oldIndex=index

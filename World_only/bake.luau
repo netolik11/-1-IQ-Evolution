@@ -74,6 +74,7 @@ for i in C.zones do
 end
 require("./blender/clear")(map,lib,art,rb)
 require("./blender/exhibits")(map,lib,C,art,rb)
+require("./blender/studySources")(map,lib,C,art,rb)
 for _, l in map:GetDescendants() do
 	if l:IsA("TextLabel") then
 		l.FontFace = rb.Font.new("rbxasset://fonts/families/FredokaOne.json")

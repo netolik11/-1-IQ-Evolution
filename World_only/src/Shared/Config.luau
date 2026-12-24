@@ -78,16 +78,18 @@ local C = {
 		"Galaxy Brain Pet",
 	},
 	bonus = { 25, 40, 65, 100, 200, 100, 150, 225, 350, 600, 400, 600, 900, 1400, 2500 },
-	needs = { 1000, 5000, 25000, 100000, 500000, 2000000, 1e7, 5e7, 25e7, 1e9, 2e9, 4e9, 8e9, 16e9, 32e9 },
+	maxRebirths = 15,
+	maxIQ = 8e10,
 	zones = {
-		{ "Basic Book", 0, 2, -19, 20 },
-		{ "Large Textbook", 1, 3, -19, -12 },
-		{ "Golden Calculator", 2, 4, -43, 20 },
-		{ "School Computer", 3, 8, -43, -12 },
-		{ "Science Lab", 5, 15, -67, 20 },
-		{ "Supercomputer", 7, 30, -67, -12 },
-		{ "Quantum Brain", 10, 60, -91, 20 },
-		{ "Cosmic Knowledge", 15, 120, -91, -12 },
+		-- Title, rebirths, IQ multiplier, X, Z, optional permanent pass.
+		{ "Kids Magazine", 0, 2, -19, 20 },
+		{ "Math Book", 3, 4, -19, -12 },
+		{ "World Atlas", 6, 8, -43, 20 },
+		{ "Science Archive", 0, 60, -43, -12, "Archive" },
+		{ "Encyclopedia", 10, 16, -67, 20 },
+		{ "Digital Library", 0, 100, -67, -12, "Library" },
+		{ "Research Journal", 15, 32, -91, 20 },
+		{ "Quantum Computer", 0, 160, -91, -12, "Computer" },
 	},
 	days = { 1, 2, 3, 5, 8, 10, 20 },
 	quests = {
@@ -120,6 +122,8 @@ local C = {
 -- Game Pass IDs from this experience. Zero disables live checkout.
 C.passes = {
 	VIP = 0, EggSolar = 0, EggLunar = 0,
+	-- Configure increasing prices in Creator Dashboard (e.g. 99 < 199 < 349 Robux).
+	Archive = 0, Library = 0, Computer = 0,
 }
 C.passEggs = {
 	{ key = "EggSolar", name = "Solar", kind = 16, color = "FF9238", x = -43 },
@@ -127,6 +131,46 @@ C.passEggs = {
 }
 C.pets[16], C.bonus[16] = "Solar Owl", 1800
 C.pets[17], C.bonus[17] = "Lunar Cat", 3000
+-- Each campus has its own inventory. Pass ownership, IQ, rebirths and Wins travel.
+C.universityX = 4000
+C.school = {}
+for _, key in {"skins","zones","pets","bonus","eggs","passEggs","subjects"} do C.school[key] = C[key] end
+local faculty = {
+	"Freshman", "Campus Guide", "Lab Assistant", "Field Researcher", "Archivist",
+	"Statistician", "Marine Biologist", "Geologist", "Data Scientist", "Astronomer",
+	"Visiting Fellow", "Senior Lecturer", "Professor", "Dean", "Chancellor",
+}
+local tools = {"Course Reader","Calculus Notes","Geology Atlas","Rare Manuscripts",
+	"Medical Handbook","Thesis Database","Peer Review","Research Cluster"}
+local uni = {
+	skins = {}, zones = {}, bonus = {}, passEggs = {},
+	eggs = {{"Seminar",32},{"Faculty",200},{"Doctoral",2000}},
+	pets = {"Quill Scout","Chalk Puff","Thesis Tome","Graph Bot","Laurel Codex",
+		"Library Owl","Tiny Dean","Pond Scholar","Lab Droid","Sapphire Mind",
+		"Campus Lynx","Alumni Hound","Ion Sprite","Photon Bot","Cosmic Mind","Aurora Owl","Eclipse Lynx"},
+}
+for i,row in C.skins do uni.skins[i] = {faculty[i],row[2]*2, row[3]*2} end
+for i,row in C.zones do
+	uni.zones[i] = {tools[i],row[2],row[3]*2,row[4],row[5],row[6]}
+end
+for i,v in C.bonus do uni.bonus[i] = v*2 end
+for i,v in C.passEggs do
+	uni.passEggs[i] = table.clone(v)
+	uni.passEggs[i].name = if i==1 then "Aurora" else "Eclipse"
+end
+uni.subjects = table.clone(C.subjects)
+uni.subjects[1],uni.subjects[6],uni.subjects[15] = "Orientation","Quantitative Lab","Degree Exam"
+C.university = uni
+function C.catalog(d)
+	return if d.university then uni else C.school
+end
+function C.offset(d)
+	return if d.university then C.universityX else 0
+end
+-- Client only. Server calculations always resolve the player's own catalog.
+function C.displayCampus(d)
+	for key,rows in C.catalog(d) do C[key] = rows end
+end
 function C.nextSkin(d)
 	for i = 2, #C.skins do
 		if not d.owned[i] then return i end
@@ -206,21 +250,73 @@ function C.zone(x, y, z)
 	end
 	return nil
 end
+function C.canTrain(d, i)
+	local v = C.zones[i]
+	if not v then return false end
+	if v[6] then return C.has(d, v[6]) end
+	return d.r >= v[2]
+end
 function C.multiplier(d, i)
-	local target = i and C.zones[i]
-	return if target and d.r >= target[2] then target[3] else 1
+	return if i and C.canTrain(d, i) then C.catalog(d).zones[i][3] else 1
+end
+-- IQ is the single source of truth, including any overflow from a large study reward.
+local totals = { [0] = 0 }
+local costs = { 5, 25, 25, 50, 75 }
+while totals[#totals] < C.maxIQ do
+	local i = #totals + 1
+	local cost = costs[i] or (if i <= 10 then 75 + 25 * (i - 5) else math.round(200 * 1.1 ^ (i - 10)))
+	totals[i] = totals[i - 1] + cost
+end
+
+function C.levelCostScale(r)
+	return if r == 0 then 1 else r + 1.5
+end
+
+function C.rebirthLevel(r)
+	return if r < C.maxRebirths then 5 + 10 * r else nil
+end
+
+function C.iqForLevel(level, r)
+	return totals[level] * C.levelCostScale(r)
+end
+
+function C.iqLevel(d)
+	local scale = C.levelCostScale(d.r)
+	local lo, hi = 0, #totals
+	while lo < hi do
+		local mid = math.ceil((lo + hi) / 2)
+		if totals[mid] * scale <= d.iq then lo = mid else hi = mid - 1 end
+	end
+	if d.iq >= C.maxIQ then return lo, 0, 0 end
+	local start = totals[lo] * scale
+	return lo, d.iq - start, math.min(C.maxIQ, totals[lo + 1] * scale) - start
+end
+
+function C.rebirthProgress(d)
+	local target = C.rebirthLevel(d.r)
+	local level, earned, cost = C.iqLevel(d)
+	if not target then return level, nil, 1, false end
+	if level >= target then return level, target, 1, true end
+	local progress = (level + earned / cost) / target
+	return level, target, progress, false
+end
+
+function C.canRebirth(d)
+	local target = C.rebirthLevel(d.r)
+	return target ~= nil and C.iqLevel(d) >= target
 end
 function C.gain(d, i)
+	local catalog = C.catalog(d)
 	local bonus = 100
-	for _, egg in C.passEggs do
-		if C.has(d, egg.key) then bonus += C.bonus[egg.kind] end
+	for _, egg in catalog.passEggs do
+		if C.has(d, egg.key) then bonus += catalog.bonus[egg.kind] end
 	end
 	for _, p in d.pets do
 		if p.on then
-			bonus += C.bonus[p.kind] or 0
+			bonus += catalog.bonus[p.kind] or 0
 		end
 	end
-	local skin = C.skins[d.skin] or C.skins[1]
+	local skin = catalog.skins[d.skin] or catalog.skins[1]
 	return 0.25 * skin[3] * bonus / 100 * (1 + d.r) * C.multiplier(d, i)
 end
 function C.f(n: number): string

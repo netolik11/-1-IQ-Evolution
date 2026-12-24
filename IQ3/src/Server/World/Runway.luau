@@ -27,7 +27,7 @@ function Runway.start(C)
 				local root = char and char:FindFirstChild("HumanoidRootPart")
 				local row = boosted[player]
 				if not root or not body or body.Health <= 0 or (row and row.body ~= body)
-					or not Runway.active(C, root.CollisionGroup, root.Position, root.AssemblyLinearVelocity) then
+					or not Runway.active(C, root.CollisionGroup, root.Position - Vector3.new(if player:GetAttribute("University") then C.universityX else 0,0,0), root.AssemblyLinearVelocity) then
 					release(player)
 				elseif not row and body.WalkSpeed == 22 then
 					boosted[player] = {body = body, base = body.WalkSpeed, speed = 30}

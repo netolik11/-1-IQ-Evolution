@@ -73,6 +73,7 @@ a.challenge = {
 a.d.badges["1"] = true
 a.d.owned = { true, false, true }
 a.d.skin = 3
+a.d.clicks = 91 -- Legacy data must not determine the IQ level.
 assert(S.save(a, false))
 local before = records.student_52
 db.offline = true
@@ -82,6 +83,7 @@ assert(records.student_52 == before)
 db.offline = false
 assert(S.save(a, true))
 local b = S.load(user)
+assert(C.iqLevel(b.d) == 1)
 assert(b.challenge.key == 1 and b.challenge.options[1] == "Sun")
 assert(b.d.iq == 5.25 and b.d.pending == 3 and b.d.index == 3 and b.d.skin == 3 and b.d.intro and b.d.badges["1"])
 local row = serde.decode("json", records.student_52)
