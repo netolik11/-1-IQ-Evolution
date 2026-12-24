@@ -114,12 +114,21 @@ return function(U, A, C)
 		local function addEgg(group)
 			local center = group:WaitForChild("Band").CFrame.Position
 			local pieces = {}
-			for _, p in group:GetChildren() do
-				if p:IsA("BasePart") and (p.Name=="Crown" or p.Name=="Base" or p.Name=="Shell" or p.Name=="Band") then
-					pieces[p] = F(-center) * p.CFrame
+			local showcase = group:FindFirstChild("ShowcasePet")
+			if showcase then
+				for _, p in showcase:GetDescendants() do
+					if p:IsA("BasePart") then
+						pieces[p] = F(-center) * p.CFrame
+					end
+				end
+			else
+				for _, p in group:GetChildren() do
+					if p:IsA("BasePart") and (p.Name=="Crown" or p.Name=="Base" or p.Name=="Shell" or p.Name=="Band") then
+						pieces[p] = F(-center) * p.CFrame
+					end
 				end
 			end
-			table.insert(eggs,{center,pieces})
+			table.insert(eggs,{center,pieces,showcase~=nil})
 		end
 		local hatchery = map:WaitForChild("Hatchery")
 		for _,v in C.school.eggs do addEgg(hatchery:WaitForChild(v[1])) end
@@ -181,7 +190,9 @@ return function(U, A, C)
 			end
 			for i, row in eggs do
 				if (pos-row[1]).Magnitude>86 then continue end
-				local spin = if quiet then F() else F(0,.15*math.sin(1.75*t+i),0)*R(0,t*.57+i,0)
+				local speed = if row[3] then 1.05 else .57
+				local bob = if row[3] then .18*math.sin(1.9*t+i) else .15*math.sin(1.75*t+i)
+				local spin = if quiet then F() else F(0,bob,0)*R(0,t*speed+i,0)
 				for p,cf in row[2] do p.CFrame = F(row[1])*spin*cf end
 			end
 			local grade = root and tonumber(root.CollisionGroup:match("^Grade(%d+)$"))

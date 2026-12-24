@@ -75,6 +75,7 @@ local U = {
 		hudExtra = "rbxassetid://103197646683599",
 		cardPanel = "rbxassetid://90707604893272",
 		studUI = "rbxassetid://117370776208417",
+		levelBanner = "rbxassetid://79951524681138",
 	},
 	iconAssets = {
 		brain = "",
@@ -189,6 +190,7 @@ local WINDOW_RECTS = {
 	egg_header = { "hudExtra", 20, 486, 984, 137 },
 	reb_hud = { "hudExtra", 202, 633, 620, 141 },
 	tab_inactive = { "hudExtra", 242, 784, 540, 154 },
+	level_banner = { "levelBanner", 0, 0, 1024, 256 },
 }
 
 local function formatAssetId(raw)

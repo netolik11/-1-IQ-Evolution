@@ -238,7 +238,7 @@ local function isGameplayNonSolid(part, rootMap)
 	local cur = part
 	while cur and cur ~= rootMap do
 		local cn = cur.Name
-		if cn == "MapBounds" or cn=="Discovery" or cn=="ExhibitBays" or cn=="Campus workshops" or cn=="CampusEnclosure" or part.Name:match("^Final_") or part.Name=="Frame" then
+		if cn == "MapBounds" or cn=="Discovery" or cn=="ExhibitBays" or cn=="Campus workshops" or cn=="CampusEnclosure" or cn == "ShowcasePet" or part.Name:match("^Final_") or part.Name=="Frame" then
 			return true
 		end
 		if cn:match("^Board%d+$") or cn:match("^Target%d+$") or cn:match("^TrainingMat%d+$") or cn:match("^Zone%d+$") or cn:match("^Symbol%d+$") or cn:match("^Gate%d+$") or cn:match("^Cash%d+$") or cn:match("^VIPCash%d+$") or cn:match("^SideWall") or cn == "VIP trim" then
@@ -946,7 +946,9 @@ local function applyMapStuds(placeData, rootMap, library)
 		Teeth = true,
 		Drip = true,
 		Blush = true,
+		Catchlight = true,
 		Cheek = true,
+		Smile = true,
 		Smirk = true,
 		Nose = true,
 		Eyebrow = true,
@@ -970,6 +972,7 @@ local function applyMapStuds(placeData, rootMap, library)
 
 	local function isSmallModelName(name)
 		return name:match("^Pet%d+$") ~= nil
+			or name == "ShowcasePet"
 			or name:match("^Egg%d+$") ~= nil
 			or name:match("^Capsule%d+$") ~= nil
 			or name:match("^Relic%d+$") ~= nil
