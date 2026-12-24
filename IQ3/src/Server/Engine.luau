@@ -268,6 +268,15 @@ return function(C, question)
 		end
 		return nil
 	end
+	-- The adapter supplies the real position and distance to Ms Green.
+	function E.report(s, position, distance, grounded, useVIP)
+		local d=s.d
+		if s.b or not grounded or not C.canGraduate(d) then return end
+		local vip=C.has(d,"VIP") and C.onPad(d,position.X,position.Y,position.Z,true,true)
+		if (useVIP and not vip) or (not vip and distance>10) then return end
+		s.challenge=nil
+		return "Ceremony",collect(d,if vip then 3 else 1)
+	end
 	-- Only called by the server position sampler. No public collect action.
 	function E.step(s, x, y, z, grounded)
 		local d = s.d

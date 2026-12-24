@@ -210,6 +210,11 @@ function C.boardZ(i)
 	return -56 - 32 * (i - 1)
 end
 C.schoolZ = C.boardZ(#C.boards) - 42
+-- One eighth of the last exam HP is the first IQ breakpoint in C.level.
+function C.canGraduate(d)
+	return not d.university and d.index == #C.boards + 1 and d.best >= #C.boards
+		and d.pending > 0 and d.iq >= C.board(d)[1] / 8
+end
 function C.flightHeight(t, landingY)
 	return 4.2 + (landingY - 4.2) * t + 360 * t * (1 - t)
 end

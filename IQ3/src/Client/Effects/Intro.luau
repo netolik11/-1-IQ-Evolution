@@ -7,7 +7,7 @@ local Flight = require(script.Parent.Flight)
 local Launcher = require(script.Parent.Launcher)
 local ClassReaction = require(script.Parent.ClassReaction)
 local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
-return function(done)
+return function(done,finale)
 	local char = P.Character
 	local cam = workspace.CurrentCamera
 	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
@@ -70,6 +70,7 @@ return function(done)
 	local live = true
 	local hide = {}
 	local old, oldType, oldSubject = cam.FieldOfView, cam.CameraType, cam.CameraSubject
+	local disabled={}
 	local died, removed
 	local function stop()
 		if not live then
@@ -88,6 +89,9 @@ return function(done)
 			end
 		end
 
+		for object,enabled in disabled do
+			if object.Parent then object.Enabled=enabled end
+		end
 		U.cinemaActor=nil
 		U.cinemaMouth=nil
 		U.cinemaPOV=false
@@ -160,23 +164,6 @@ return function(done)
 		local function box(parent, x, y, z, w, h, d, c)
 			return A.part(parent, "Prop", V(w, h, d), F(pos(x, y, z)), c)
 		end
-		local fill = box(room, 1, 8.6, -3, 0.1, 0.1, 0.1, "FFFFFF")
-		fill.Transparency = 1
-		local light = Instance.new("PointLight", fill)
-		light.Color = Color3.fromHex("FFE2B6")
-		light.Range = 19
-		light.Brightness = 0.64
-		local classroom = A.copy("Classroom", room)
-		local writers={}
-		for _, o in classroom:GetDescendants() do
-			if o:IsA("BasePart") then
-				o.CFrame = F(0, 0, base) * o.CFrame
-				if o.Parent.Name:match("^Faculty%d+$") and (o.Name == "Arm" or o.Name == "Writing" or o.Name == "Pencil" or o.Name == "Eraser") then
-					writers[o]={tonumber(o.Parent.Name:sub(-1)),o.CFrame}
-				end
-			end
-		end
-		local teacher = A.teacher(room, F(pos(-.72, 0, -9.45)))
 		-- The avatar clone remains local to this camera.
 		local arch = char.Archivable
 		char.Archivable = true
@@ -184,7 +171,7 @@ return function(done)
 		char.Archivable = arch
 		if not cloned or not actor then return end
 		local relic=actor:FindFirstChild("ScholarAccessory")
-		if relic then relic:Destroy() end
+		if relic and not finale then relic:Destroy() end
 		if actor:FindFirstChild("StudyBook") then
 			actor.StudyBook:Destroy()
 		end
@@ -211,7 +198,7 @@ return function(done)
 					or o.Name:find("Ankle") or o.Name:find("Elbow") or o.Name=="Neck" or o.Name=="Waist" then
 					joints[o]=baseFrame
 				end
-				if o.Name:find("Hip") then
+				if o.Name:find("Hip") and not finale then
 					Flight.setJoint(o,baseFrame,R(1.37,0,0))
 				elseif o.Name == "Neck" then
 					neck, neutralNeck = o, baseFrame
@@ -228,9 +215,48 @@ return function(done)
 				part.LocalTransparencyModifier = 1
 			end
 		end
-		actor:PivotTo(F(pos(0, 3.3, 0)))
+		if not finale then actor:PivotTo(F(pos(0, 3.3, 0))) end
 		-- During a first-person insert, keep hats and hair out of the camera.
 		U.cinemaActor=actor
+		-- Only the classroom bed and the continuous flight wind span cuts.
+		local carry={}
+		local animateMouth
+		local function animate(seconds, fn)
+			local t = os.clock()
+			while live do
+				local u = math.min(1, (os.clock() - t) / seconds)
+				fn(u)
+				U.mixShot(cinema,seconds*(1-u),carry)
+				if animateMouth then animateMouth() end
+				if u >= 1 then
+					break
+				end
+				game:GetService("RunService").RenderStepped:Wait()
+			end
+			return live
+		end
+		if finale then
+			focus.Enabled=false
+			finale(room,actor,joints,cinema,caption,animate,carry,reduced,hide,disabled)
+			return
+		end
+		local fill = box(room, 1, 8.6, -3, 0.1, 0.1, 0.1, "FFFFFF")
+		fill.Transparency = 1
+		local light = Instance.new("PointLight", fill)
+		light.Color = Color3.fromHex("FFE2B6")
+		light.Range = 19
+		light.Brightness = 0.64
+		local classroom = A.copy("Classroom", room)
+		local writers={}
+		for _, o in classroom:GetDescendants() do
+			if o:IsA("BasePart") then
+				o.CFrame = F(0, 0, base) * o.CFrame
+				if o.Parent.Name:match("^Faculty%d+$") and (o.Name == "Arm" or o.Name == "Writing" or o.Name == "Pencil" or o.Name == "Eraser") then
+					writers[o]={tonumber(o.Parent.Name:sub(-1)),o.CFrame}
+				end
+			end
+		end
+		local teacher = A.teacher(room, F(pos(-.72, 0, -9.45)))
 		local function firstPerson(active)
 			U.cinemaPOV=active
 			if active and U.releaseFace then U.releaseFace(actor) end
@@ -279,23 +305,6 @@ return function(done)
 		end
 		local function waitFor(n)
 			task.wait(n)
-			return live
-		end
-		-- Only the classroom bed and the continuous flight wind span cuts.
-		local carry={}
-		local animateMouth
-		local function animate(seconds, fn)
-			local t = os.clock()
-			while live do
-				local u = math.min(1, (os.clock() - t) / seconds)
-				fn(u)
-				U.mixShot(cinema,seconds*(1-u),carry)
-				if animateMouth then animateMouth() end
-				if u >= 1 then
-					break
-				end
-				game:GetService("RunService").RenderStepped:Wait()
-			end
 			return live
 		end
 		-- The front of the desk is at -3.30. Her nearest foot stays behind -4.

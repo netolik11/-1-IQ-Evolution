@@ -3,6 +3,7 @@ local V, F, R = Vector3.new, CFrame.new, CFrame.Angles
 local lighting = game.Lighting
 local rgb = Color3.fromHex
 local tints={"FFAC53","FFCF64","56D7BC","72CAFF","D7A2FF"}
+local facultyColors={"FFCD79","73E7CF","ACBFFF"}
 local neon = Enum.Material.Neon
 local function clamp(n)
 	n = math.clamp(n, 0, 1)
@@ -64,7 +65,8 @@ return function(U, A, C)
 		game.Debris:AddItem(burst, 1.4)
 		local z = C.boardZ(index)
 		local zone=math.ceil(index/3)
-		local tint=tints[zone]
+		local campusX=if face.CFrame.X>1900 then C.universityX else 0
+		local tint=if campusX==0 then tints[zone] else facultyColors[math.ceil(index/5)]
 		local fragments = {}
 		for x = -2, 2 do
 			for y = -1, 1 do
@@ -77,6 +79,7 @@ return function(U, A, C)
 		for _, side in {-1,1} do
 			for j = 1,2 do
 				local cf = if j==1 then F(side*24.7,9,z+1.55) else F(side*13,17.53,z+1.33)
+				cf+=V(campusX,0,0)
 				local bar = piece(burst,"Pulse",cf,if j==1 then V(1,17,.27) else V(26,1,.27),tint,neon)
 				U.tween(bar,.57,{Transparency=1, CFrame=cf+V(0,1.6,0)})
 			end
@@ -147,17 +150,22 @@ return function(U, A, C)
 			local t = os.clock()
 			if root and (root.Position.X>1900)~=inNexus then
 				inNexus=root.Position.X>1900
-				if not U.schoolAudio("rift") then U.cue("lift") end
+				oldIndex=nil
+				if not U.inCinema and not U.schoolAudio("rift") then U.cue("lift") end
 			end
 			local travel = if U.inCinema or not root then 0 else -root.Position.Z
 			local goal=0
-			for j=1,4 do goal+=clamp((travel-96*j-20)/40) end
+			if inNexus then
+				goal=2*clamp((travel-190)/37)+2*clamp((travel-350)/37)
+			else
+				for j=1,4 do goal+=clamp((travel-96*j-20)/40) end
+			end
 			phase+=(goal-phase)*(1-math.exp(-3*math.min(dt,.1)))
 			local k=math.min(4,1+math.floor(phase))
 			local a=phase-k+1
 			local function grade(list) return rgb(list[k]):Lerp(rgb(list[k+1]),a) end
-			tone.TintColor=grade({"FFFCF6","FFEFD8","E1FAFB","E4F0FF","F7E9FF"})
-			local times={14.5,16.15,13.15,16.4,17.85}
+			tone.TintColor=grade(if inNexus then {"FFF3DD","FFF7EB","E9FFFA","E7F1FF","EBE6FF"} else {"FFFCF6","FFEFD8","E1FAFB","E4F0FF","F7E9FF"})
+			local times=if inNexus then {15.6,15.1,14.3,16.6,17.7} else {14.5,16.15,13.15,16.4,17.85}
 			lighting.ClockTime=times[k]+a*(times[k+1]-times[k])
 			lighting.OutdoorAmbient=grade({"A4C4E2","C6B7A4","91BFCB","99B6D8","A399D6"})
 			if sky then
@@ -178,11 +186,11 @@ return function(U, A, C)
 			end
 			local grade = root and tonumber(root.CollisionGroup:match("^Grade(%d+)$"))
 			local index = if grade then grade-1 else 0
-			local on = index>0 and index<=#C.boards and math.abs(travel+C.boardZ(index))<52
+			local on = not U.inCinema and index>0 and index<=#C.boards and math.abs(travel+C.boardZ(index))<52
 			if on and oldIndex~=index then
 				for _, item in arrows do
 					item[1].CFrame = F(if inNexus then C.universityX else 0,0,C.boardZ(index))*item[2]
-					item[1].Color = rgb(tints[math.ceil(index/3)])
+					item[1].Color = rgb(if inNexus then facultyColors[math.ceil(index/5)] else tints[math.ceil(index/3)])
 				end
 				oldIndex=index
 			end

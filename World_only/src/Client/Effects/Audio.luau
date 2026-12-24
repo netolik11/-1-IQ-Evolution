@@ -39,7 +39,9 @@ return function(U)
 	-- Published builds use approved audio IDs set on this module.
 	local custom={}
 	local studio=game:GetService("RunService")
-	for key,ext in {clockApproach="wav",armConsole="wav",roomTone="wav",floorStep="wav",scribble="wav",skyRush="wav",classLaugh="wav",buttonBlast="wav",launchCry="wav",tick="wav",what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
+	for key,ext in {
+		four="wav",bonusLine="wav",amazed="wav",admit="wav",theirIQ="wav",quantum="wav",bus="wav",promise="wav",awake="wav",overload="wav",scuff="wav",pulse="wav",honor="wav",sealRush="wav",arrival="wav",
+		proof="wav",sum="wav",credit="wav",chargeIQ="wav",auraWave="wav",portalHum="wav",clockApproach="wav",armConsole="wav",roomTone="wav",floorStep="wav",scribble="wav",skyRush="wav",classLaugh="wav",buttonBlast="wav",launchCry="wav",tick="wav",what="mp3",crash="mp3",mock="mp3",eject="mp3",yell="mp3",rush="mp3",hall="mp3",school="wav",study="wav",rift="wav",math="mp3",pencil="mp3",wrong="mp3",gates="mp3"} do
 		local id=script and tonumber(script:GetAttribute(key))
 		if id or (studio.IsStudio and studio:IsStudio()) then
 			local clip=Instance.new("Sound")
@@ -50,9 +52,9 @@ return function(U)
 			custom[key]=clip
 		end
 	end
-	local gains={clockApproach=.42,armConsole=.47,roomTone=.145,floorStep=.18,scribble=.12,skyRush=.31,classLaugh=.45,buttonBlast=.58,launchCry=.45,tick=.26,study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.39,yell=.41,rush=.45}
+	local gains={overload=.43,scuff=.33,pulse=.34,honor=.34,sealRush=.39,arrival=.38,proof=.78,sum=.68,credit=.66,chargeIQ=.35,auraWave=.52,portalHum=.25,clockApproach=.42,armConsole=.47,roomTone=.145,floorStep=.18,scribble=.12,skyRush=.31,classLaugh=.45,buttonBlast=.58,launchCry=.45,tick=.26,study=.18,school=.31,rift=.31,mock=.9,hall=.115,eject=.39,yell=.41,rush=.45}
 	-- Grace periods for delayed loading. Shot boundaries always take priority.
-	local lifetime={clockApproach=3.7,skyRush=7.65,classLaugh=3.6,rush=6.15}
+	local lifetime={four=5,bonusLine=4,admit=5,promise=6,overload=5,sealRush=4,arrival=5,proof=4.5,portalHum=6,chargeIQ=3.6,clockApproach=3.7,skyRush=7.65,classLaugh=3.6,rush=6.15}
 	local function level(key)
 		return (gains[key] or .63)*U.settings.Sound/4
 	end

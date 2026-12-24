@@ -98,6 +98,12 @@ local function send(p, s, event, value, clickId, zone)
 			c:PivotTo(CFrame.new(C.offset(d), 4, 4))
 		end
 	end
+	if event == "Ceremony" then
+		local r=root(p)
+		r.AssemblyLinearVelocity=Vector3.zero
+		local door=map.Dimension.Portal.Position
+		p.Character:PivotTo(CFrame.new(door.X,4,door.Z+3.4))
+	end
 	if event == "Outfit" then
 		dress(p, s)
 	end
@@ -246,6 +252,18 @@ RS.Action.OnServerEvent:Connect(function(p, a, x, y)
 	end
 	local r = root(p)
 	local pos = if r then relative(r,s.d) else Vector3.new(0, -100, 0)
+	if a == "Report" then
+		local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+		if not r or not h or h.Health<=0 then return end
+		local distance=(r.Position-map.MsGreen.Jacket.Position).Magnitude
+		local event,amount=E.report(s,pos,distance,h.FloorMaterial~=Enum.Material.Air,x==1)
+		if event then
+			send(p,s,event,amount)
+		elseif C.canGraduate(s.d) then
+			send(p,s,"Notice","Stand beside Ms. Green or on your VIP pad and try again.")
+		end
+		return
+	end
 	if a == "Skin" then
 		local campus = if s.d.university then university else map
 		local stand = campus and C.skins[x] and campus:FindFirstChild("Look" .. x)
@@ -282,7 +300,7 @@ task.spawn(function()
 						p.Character:PivotTo(
 							CFrame.new(C.offset(s.d), 4, if s.d.index > #C.boards then C.boardZ(i) - 6 else C.boardZ(i) + 8)
 						)
-					elseif s.d.pending > 0 and not s.b then
+					elseif s.d.pending > 0 and not s.b and not C.canGraduate(s.d) then
 						local h = p.Character:FindFirstChildOfClass("Humanoid")
 						local paid, n = E.step(s, pos.X, pos.Y, pos.Z, h and h.FloorMaterial ~= Enum.Material.Air)
 						if paid then
@@ -866,11 +884,16 @@ local function bindPortal(campus, returning)
 		player:SetAttribute("University",s.d.university)
 		player:SetAttribute("StudyZone",nil)
 		r.AssemblyLinearVelocity = Vector3.zero
-		player.Character:PivotTo(CFrame.new(C.offset(s.d)+21,4,-16))
+		player.Character:PivotTo(if s.d.university then CFrame.new(C.universityX,4,-14) else CFrame.new(21,4,-16))
 		dress(player,s)
 		send(player,s,"Campus")
 	end
 	door.ProximityPrompt.Triggered:Connect(function(p) travel(p,false) end)
+	-- The school exit always waits for the player's explicit Enter prompt.
+	if not returning then
+		door.CanTouch=false
+		return
+	end
 	door.CanTouch = true
 	door.CanCollide = false
 	door.Touched:Connect(function(hit)
