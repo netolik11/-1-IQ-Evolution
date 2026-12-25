@@ -218,6 +218,7 @@ return function(done,finale)
 		if not finale then actor:PivotTo(F(pos(0, 3.3, 0))) end
 		-- During a first-person insert, keep hats and hair out of the camera.
 		U.cinemaActor=actor
+		if U.syncCinemaFace then U.syncCinemaFace() end
 		-- Only the classroom bed and the continuous flight wind span cuts.
 		local carry={}
 		local animateMouth
@@ -228,6 +229,7 @@ return function(done,finale)
 				fn(u)
 				U.mixShot(cinema,seconds*(1-u),carry)
 				if animateMouth then animateMouth() end
+				if U.syncCinemaFace then U.syncCinemaFace() end
 				if u >= 1 then
 					break
 				end

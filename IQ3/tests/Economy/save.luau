@@ -119,4 +119,32 @@ for _,university in {false,true} do
 	assert(d.pets[1].on and d.pets[2].on and d.pets[121].on and not d.pets[122].on)
 	assert(d.pets[1].lock and not d.pets[121].lock and d.pets[1].id~=d.pets[121].id)
 end
-print("Both legacy inventory directions, ID collisions, 240 pets and repeat JSON rejoin passed")
+
+-- Verify Phase 5 v2 migration (auto-populating discovered from pets) and rejection of invalid discovered/autoDelete keys.
+local legacyV2 = profile(C).new()
+legacyV2.discovered, legacyV2.autoDelete = nil, nil
+legacyV2.pets = { { kind = 2, university = false, id = 1, on = false, lock = false }, { kind = 5, university = true, id = 2, on = false, lock = false } }
+legacyV2.serial = 2
+local migrated = profile(C).read(legacyV2)
+assert(migrated.version == 2 and migrated.discovered.S2 == true and migrated.discovered.U5 == true and type(migrated.autoDelete) == "table")
+migrated.autoDelete["1"] = true
+migrated.autoDelete["6"] = true
+local roundDisc = profile(C).read(serde.decode("json", serde.encode("json", migrated)))
+assert(roundDisc.discovered.S2 == true and roundDisc.discovered.U5 == true and roundDisc.autoDelete["1"] == true and roundDisc.autoDelete["6"] == true)
+
+for _, badCode in { "X99", "S15", "S0", "U15" } do
+	local bad = profile(C).new()
+	bad.discovered[badCode] = true
+	assert(not pcall(profile(C).read, bad), "Expected failure on code: " .. badCode)
+end
+local badVal = profile(C).new()
+badVal.discovered.S1 = "yes"
+assert(not pcall(profile(C).read, badVal))
+local badFilt = profile(C).new()
+badFilt.autoDelete["7"] = true
+assert(not pcall(profile(C).read, badFilt))
+local badFiltFloat = profile(C).new()
+badFiltFloat.autoDelete["1.0"] = true
+assert(not pcall(profile(C).read, badFiltFloat))
+
+print("Both legacy inventory directions, ID collisions, 240 pets, Pet Index migration and repeat JSON rejoin passed")

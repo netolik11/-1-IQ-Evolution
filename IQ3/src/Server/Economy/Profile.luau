@@ -11,6 +11,8 @@ return function(C)
 			skin = 1,
 			owned = { true },
 			pets = {},
+			discovered = {},
+			autoDelete = {},
 			serial = 0,
 			best = 0,
 			correct = 0,
@@ -69,6 +71,23 @@ return function(C)
 			end
 			P.read(other)
 		end
+		if d.discovered == nil then d.discovered = {} end
+		assert(type(d.discovered) == "table")
+		local cleanDisc = {}
+		for code, val in d.discovered do
+			assert(C.validPetCode(code) and type(val) == "boolean")
+			if val then cleanDisc[code] = true end
+		end
+		d.discovered = cleanDisc
+		if d.autoDelete == nil then d.autoDelete = {} end
+		assert(type(d.autoDelete) == "table")
+		local cleanFilter = {}
+		for k, val in d.autoDelete do
+			local rIdx = tonumber(k)
+			assert(type(k) == "string" and rIdx ~= nil and C.rarity[rIdx] ~= nil and tostring(rIdx) == k and type(val) == "boolean")
+			if val then cleanFilter[k] = true end
+		end
+		d.autoDelete = cleanFilter
 		for k, v in P.new() do
 			assert(type(d[k]) == type(v), k)
 		end
@@ -128,6 +147,9 @@ return function(C)
 				table.insert(d.pets,pet)
 			end
 			inactive.pets,inactive.serial = nil,nil
+		end
+		for _, pet in d.pets do
+			d.discovered[C.petCode(pet)] = true
 		end
 		for k, v in P.new().settings do
 			assert(type(d.settings[k]) == type(v))

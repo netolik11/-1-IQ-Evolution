@@ -875,12 +875,23 @@ local function bindPortal(campus, returning)
 		if not s or s.leaving or not r or (s.d.university==true) ~= returning then return end
 		if now() < (s.portalTime or 0) or now() > s.expires-10 then return end
 		local delta = door.CFrame:PointToObjectSpace(r.Position)
-		if delta.Magnitude > 10 or (walk and (math.abs(delta.X)>5 or math.abs(delta.Z)>2.2)) then return end
-		s.portalTime = now()+1.5
-		if not E.travel(s) then
-			send(player,s,"Notice","Finish the quiz and collect your Wins before travelling.")
+		if delta.Magnitude > 18 or (walk and (math.abs(delta.X)>5 or math.abs(delta.Z)>2.2)) then return end
+		if not returning and not C.canEnterUniversity(s.d) then
+			if now() >= (s.portalNoticeAt or 0) then
+				s.portalNoticeAt = now() + 1.5
+				send(player,s,"Notice",string.format("Beat all exams first (%d / %d)!", s.d.best or 0, #C.boards))
+			end
 			return
 		end
+		local ok, reason = E.travel(s)
+		if not ok then
+			if reason and now() >= (s.portalNoticeAt or 0) then
+				s.portalNoticeAt = now() + 1.5
+				send(player,s,"Notice",reason)
+			end
+			return
+		end
+		s.portalTime = now()+1.5
 		player:SetAttribute("University",s.d.university)
 		player:SetAttribute("StudyZone",nil)
 		r.AssemblyLinearVelocity = Vector3.zero

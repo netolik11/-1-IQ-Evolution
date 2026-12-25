@@ -8,20 +8,40 @@ return function(hud, U, C)
 	root.BackgroundTransparency = 1
 	local scale = Instance.new("UIScale", root)
 
-	local function resize(s, touch)
-		local view = U.gui.AbsoluteSize
-		local portrait = view.Y > view.X
-		local share = if touch then (if portrait then 0.87 else 0.57) else 0.52
-		local preferred = if touch then math.max(0.72, s * 1.12) else math.max(0.65, s)
-		scale.Scale = math.min(preferred, math.max(1, view.X) * share / width)
-		root.Position = UDim2.new(0.5, 0, 1, -math.max(9, math.round(15 * scale.Scale)))
+	local function resize(s, touch, layout)
+		if not layout then
+			local view = U.gui.AbsoluteSize
+			local portrait = view.Y > view.X
+			local share = if touch then (if portrait then 0.87 else 0.57) else 0.52
+			local preferred = if touch then math.max(0.72, s * 1.12) else math.max(0.65, s)
+			scale.Scale = math.min(preferred, math.max(1, view.X) * share / width)
+			root.AnchorPoint = Vector2.new(0.5, 1)
+			root.Position = UDim2.new(0.5, 0, 1, -math.max(9, math.round(15 * scale.Scale)))
+			return
+		end
+		root.AnchorPoint = Vector2.new(0.5, 0)
+		local targetScale
+		local offsetX = layout.levelOffsetX or 0
+		if layout.portrait then
+			targetScale = math.clamp(layout.availW / width, 0.58, 0.96)
+		elseif layout.landscapeTouch then
+			local corridor = math.max(160, layout.corridorW or layout.availW)
+			targetScale = math.clamp(math.min(layout.h / 680, corridor / width), 0.36, 0.82)
+		else
+			local corridor = math.max(220, layout.corridorW or layout.availW)
+			targetScale = math.clamp(math.min(s * 0.95, corridor / width), 0.58, 1.12)
+		end
+		scale.Scale = targetScale
+		root.Position = UDim2.new(0.5, offsetX, 0, layout.safeTop)
 	end
 
 	local function title(parent, name, x, y, w, h, size, color, align, z)
 		local t = L(parent, "", x, y, w, h, size, color, align)
 		t.Name = name
 		t.Font = U.fonts.display
-		t.TextWrapped = false
+		t.TextSize = size or 20
+		t.TextScaled = true
+		t.TextWrapped = true
 		t.ZIndex = z or 5
 		return t
 	end
@@ -146,10 +166,10 @@ return function(hud, U, C)
 			radius = 36,
 		})
 	end
-	local caption = title(center, "Caption", 5, 7, 62, 16, 12, "FFE18A", nil, 5)
+	local caption = title(center, "Caption", 6, 5, 60, 15, 11, "FFE18A", nil, 5)
 	caption.Text = "LEVEL"
-	local rank = title(center, "Rank", 3, 21, 66, 44, 42, "FFFFFF", nil, 5)
-	U.outline(rank, 2, "140D48")
+	local rank = title(center, "Rank", 4, 18, 64, 48, 48, "FFFFFF", nil, 5)
+	U.outline(rank, 2.4, "140D48")
 	for i = -1, 1 do
 		local size = if i == 0 then 10 else 6
 		local gem = F(medal, 42 + i * 14, 80 - math.abs(i) * 3, size, size, "FFFFFF", 1)

@@ -11,6 +11,10 @@ local playerGui = P:WaitForChild("PlayerGui")
 local col = Color3.fromHex
 local D = UDim2.fromOffset
 
+pcall(function()
+	GuiService.AutoSelectGuiEnabled = false
+end)
+
 local U = {
 	-- Sunny Sky Academy palette: Porcelain paper + Deep Varsity Ink + Jewel Accents
 	navy = "F8FAFF", -- bright porcelain surface for panels & HUD pills
@@ -266,6 +270,78 @@ function U.isCompactTouch()
 	return false
 end
 
+function U.safeRect(gui)
+	local g = gui or hudGui
+	local v = g.AbsoluteSize
+	if v.X <= 0 or v.Y <= 0 then
+		local cam = workspace.CurrentCamera
+		v = if cam and cam.ViewportSize.X > 0 then cam.ViewportSize else Vector2.new(1280, 720)
+	end
+	local w, h = math.max(1, v.X), math.max(1, v.Y)
+	local topMaxY = 0
+	pcall(function()
+		local topbar = GuiService.TopbarInset
+		if topbar and typeof(topbar) == "Rect" then
+			topMaxY = math.max(topMaxY, topbar.Max.Y)
+		end
+	end)
+	if topMaxY <= 0 then
+		pcall(function()
+			local insetTL = GuiService:GetGuiInset()
+			if insetTL and typeof(insetTL) == "Vector2" then
+				topMaxY = math.max(topMaxY, insetTL.Y)
+			end
+		end)
+	end
+	local absPosY = 0
+	pcall(function()
+		absPosY = g.AbsolutePosition.Y
+	end)
+	local remTop = math.max(0, topMaxY - math.max(0, absPosY))
+	local safeTop = math.max(remTop + 6, math.round(h * 0.018), 10)
+	local safeSide = math.max(8, math.round(w * 0.014))
+	local safeBot = math.max(10, math.round(h * 0.02))
+	return {
+		w = w,
+		h = h,
+		safeTop = safeTop,
+		safeSide = safeSide,
+		safeBot = safeBot,
+		availW = math.max(1, w - 2 * safeSide),
+		availH = math.max(1, h - safeTop - safeBot),
+	}
+end
+
+function U.computeLayout(gui)
+	local rect = U.safeRect(gui)
+	local w, h = rect.w, rect.h
+	local touch = U.usesTouch()
+	if not touch and UserInputService.TouchEnabled and h > 0 and h < 540 then
+		touch = true
+	end
+	local portrait = touch and h > w * 1.05
+	local landscapeTouch = touch and not portrait
+	local mode = if portrait then "PortraitTouch" elseif landscapeTouch then "LandscapeTouch" else "Desktop"
+	local modalScale = math.clamp(math.min(rect.availW / 648, rect.availH / 464), 0.46, 1.45)
+	local billboardScale = math.clamp(math.min(w, h) / 720, 0.65, 1.15)
+	return {
+		mode = mode,
+		touch = touch,
+		portrait = portrait,
+		landscapeTouch = landscapeTouch,
+		desktop = not touch,
+		w = w,
+		h = h,
+		safeTop = rect.safeTop,
+		safeSide = rect.safeSide,
+		safeBot = rect.safeBot,
+		availW = rect.availW,
+		availH = rect.availH,
+		modalScale = modalScale,
+		billboardScale = billboardScale,
+	}
+end
+
 function U.screenScale(gui, minS, maxS)
 	local g = gui or hudGui
 	local v = g.AbsoluteSize
@@ -466,6 +542,7 @@ function U.label(parent, t, x, y, w, h, size, c, alignX)
 	o.TextColor3 = col(c or U.textPrimary)
 	o.Text = t or ""
 	o.Font = U.fonts.body
+	o.TextSize = size or 20
 	o.TextScaled = true
 	o.TextWrapped = true
 	if alignX then
@@ -1368,12 +1445,12 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 
 	local iconSz = o.iconSize or math.floor(h * 0.72)
 	local iconX = o.iconX or (if horizontal then 16 else math.floor((w - iconSz) / 2))
-	local iconY = if horizontal then math.floor((h - iconSz) / 2) else math.floor((h - iconSz) * 0.22)
+	local iconY = o.iconY or (if horizontal then math.floor((h - iconSz) / 2) else math.floor((h - iconSz) * 0.14))
 	local icon
 	if kind == "sparkles" then
-		-- Offset optical center of asymmetric bolt so it sits dead-center between status readout and caption
-		local sparkSz = iconSz - 6
-		icon = U.icon(face, kind, math.floor(w * 0.45), math.floor(h * 0.48), sparkSz, sparkSz, math.floor(sparkSz * 0.76), "FFFFFF")
+		-- Offset optical center of asymmetric bolt so it sits cleanly between status readout and caption
+		local sparkSz = math.max(36, iconSz - 20)
+		icon = U.icon(face, kind, math.floor(w * 0.47), math.floor(h * 0.49), sparkSz, sparkSz, math.floor(sparkSz * 0.76), "FFFFFF")
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Rotation = -4
 	else
@@ -1383,22 +1460,26 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 
 	-- Crisp large outlined title
 	if horizontal then
-		local lbl = U.label(face, labelText, iconX + iconSz + 8, 0, w - iconX - iconSz - 16, h, o.textSize or 22, "FFFFFF", Enum.TextXAlignment.Left)
+		local lbl = U.label(face, labelText, iconX + iconSz + 2, 2, w - iconX - iconSz - 8, h - 4, o.textSize or 42, "FFFFFF", Enum.TextXAlignment.Center)
 		lbl.Name = "Caption"
-		lbl.TextWrapped = false
+		lbl.TextSize = o.textSize or 42
+		lbl.TextScaled = true
+		lbl.TextWrapped = true
 		local minCap = lbl:FindFirstChildOfClass("UITextSizeConstraint")
 		if minCap then
 			minCap.MinTextSize = 10
 		end
 		lbl.Font = U.fonts.display
 		lbl.ZIndex = 7
-		local capOutline = U.outline(lbl, 2.8, "090E1A")
+		local capOutline = U.outline(lbl, 3, "090E1A")
 		capOutline.Transparency = 0
 	elseif multiLine then
 		local split = string.split(labelText, "\n")
 		local line1 = U.label(b, split[1] or "", -6, h - 40, w + 12, 18, o.textSize or 14, "FFFFFF")
 		line1.Name = "Caption"
-		line1.TextWrapped = false
+		line1.TextSize = o.textSize or 14
+		line1.TextScaled = true
+		line1.TextWrapped = true
 		local c1 = line1:FindFirstChildOfClass("UITextSizeConstraint")
 		if c1 then c1.MinTextSize = 6 end
 		line1.Font = U.fonts.display
@@ -1407,16 +1488,20 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 
 		local line2 = U.label(b, split[2] or "", -6, h - 24, w + 12, 22, (o.textSize or 14) + 2, "FFFFFF")
 		line2.Name = "Caption2"
-		line2.TextWrapped = false
+		line2.TextSize = (o.textSize or 14) + 2
+		line2.TextScaled = true
+		line2.TextWrapped = true
 		local c2 = line2:FindFirstChildOfClass("UITextSizeConstraint")
 		if c2 then c2.MinTextSize = 6 end
 		line2.Font = U.fonts.display
 		line2.ZIndex = 7
 		U.outline(line2, 2.5, "090E1A").Transparency = 0
 	else
-		local lbl = U.label(b, labelText, -6, h - 24, w + 12, 25, o.textSize or 18, "FFFFFF")
+		local lbl = U.label(b, labelText, -2, h - 27, w + 4, 29, o.textSize or 23, "FFFFFF")
 		lbl.Name = "Caption"
-		lbl.TextWrapped = false
+		lbl.TextSize = o.textSize or 23
+		lbl.TextScaled = true
+		lbl.TextWrapped = true
 		local minCap = lbl:FindFirstChildOfClass("UITextSizeConstraint")
 		if minCap then
 			minCap.MinTextSize = o.minTextSize or 8
@@ -1440,9 +1525,11 @@ function U.studTile(parent, name, kind, tileHex, fn, size, opts)
 	exOut.Transparency = 0
 
 	-- Optional top status / percent readout (e.g. "100%" on Rebirth)
-	local stLbl = U.label(b, "", -4, -7, w + 8, 22, 16, "4ADE80")
+	local stLbl = U.label(b, "", 6, 4, w - 12, 15, 14, "4ADE80")
 	stLbl.Name = "Status"
-	stLbl.TextWrapped = false
+	stLbl.TextSize = 14
+	stLbl.TextScaled = true
+	stLbl.TextWrapped = true
 	local stMin = stLbl:FindFirstChildOfClass("UITextSizeConstraint")
 	if stMin then
 		stMin.MinTextSize = 8
@@ -1610,21 +1697,10 @@ local ACCENT = {
 
 local modalTweenSize = Vector2.zero
 function U.fit()
-	local v = modalGui.AbsoluteSize
-	if v.X <= 0 or v.Y <= 0 then
-		v = hudGui.AbsoluteSize
-	end
-	if v.X <= 0 or v.Y <= 0 then
-		local cam = workspace.CurrentCamera
-		v = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-	end
-	modalTweenSize = v
-	local compact = U.isCompactTouch()
-	local maxW = if compact then 0.90 else 0.72
-	local maxH = if compact then 0.84 else 0.76
-	local target = math.clamp(math.min((v.X * maxW) / MODAL_W, (v.Y * maxH) / MODAL_H), 0.28, 2.4)
-	modalScale.Scale = target
-	return target
+	local lay = U.computeLayout(modalGui)
+	modalTweenSize = Vector2.new(lay.w, lay.h)
+	modalScale.Scale = lay.modalScale
+	return lay.modalScale
 end
 
 modalGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(U.fit)

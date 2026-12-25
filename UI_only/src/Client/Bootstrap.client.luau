@@ -1,4 +1,6 @@
+local GuiService = game:GetService("GuiService")
 local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local P = game.Players.LocalPlayer
 local shared = RS:WaitForChild("Shared")
@@ -15,6 +17,10 @@ local M = require(script.Parent.UI.Menus)
 local Intro = require(script.Parent.Effects.Intro)
 local Arrival = require(script.Parent.Effects.Arrival)
 local Graduation = require(script.Parent.Effects.Graduation)
+local Bounds = require(script.Parent.Effects.Bounds)
+local Navigator = require(script.Parent.Effects.Navigator)
+local FocusCamera = require(script.Parent.Effects.FocusCamera)
+local WorldLOD = require(script.Parent.Effects.WorldLOD)
 local school = workspace:WaitForChild("Map")
 local university = workspace:WaitForChild("University")
 local map = school
@@ -25,6 +31,12 @@ local D = UDim2.fromOffset
 local f = C.f
 local d, b, zone, near, stop, first, menu
 local starting = true
+local nav = Navigator.new(U, C)
+local focusCam = FocusCamera.new(U, C, Bounds, nav.getNavHost())
+local worldLod = WorldLOD.new()
+worldLod.mountCampus(school)
+worldLod.mountCampus(university)
+M.setHatchCameraHook(focusCam.setHatchTarget)
 
 local function send(a, x, y)
 	RS.Action:FireServer(a, x or 0, y or 0)
@@ -41,9 +53,8 @@ hud.Name = "HUD"
 hud.BackgroundTransparency = 1
 hud.Size = UDim2.fromScale(1, 1)
 hud.Visible = false
-local hudScales = {}
 
-local function anchor(x, y, ax, ay, w, h, bg, noAutoScale)
+local function anchor(x, y, ax, ay, w, h, bg)
 	local pin = Instance.new("Frame")
 	pin.BackgroundTransparency = 1
 	pin.BorderSizePixel = 0
@@ -53,16 +64,13 @@ local function anchor(x, y, ax, ay, w, h, bg, noAutoScale)
 	local o = F(pin, 0, 0, w, h, bg or U.navy)
 	o.Position = D(0, 0)
 	o.AnchorPoint = Vector2.new(ax, ay)
-	if not noAutoScale then
-		table.insert(hudScales, Instance.new("UIScale", o))
-	end
 	return o
 end
 
-local function pinPos(o, x, y, ax, ay)
+local function pinOffset(o, px, py, ax, ay)
 	local pin = o.Parent
 	if pin then
-		pin.Position = UDim2.fromScale(x, y)
+		pin.Position = D(px, py)
 	end
 	o.AnchorPoint = Vector2.new(ax, ay)
 end
@@ -155,13 +163,14 @@ local TILE_GAP = 8
 local DOCK_W = TILE_SZ * 2 + TILE_GAP
 local SHOP_H = 46
 local SHOP_LIP = 4
-local dockWrap = anchor(0.015, 0.41, 0, 0.5, DOCK_W, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 3 + TILE_GAP * 2, U.navy, true)
+local dockWrap = anchor(0.015, 0.41, 0, 0.5, DOCK_W, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 3 + TILE_GAP * 2, U.navy)
 dockWrap.Name = "LeftDock"
 dockWrap.BackgroundTransparency = 1
 dockWrap.ClipsDescendants = false
 local dockScale = Instance.new("UIScale", dockWrap)
 local dockWrapLayout = Instance.new("UIListLayout")
 dockWrapLayout.FillDirection = Enum.FillDirection.Vertical
+dockWrapLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 dockWrapLayout.Padding = UDim.new(0, TILE_GAP)
 dockWrapLayout.SortOrder = Enum.SortOrder.LayoutOrder
 dockWrapLayout.Parent = dockWrap
@@ -201,38 +210,111 @@ dockGrid.FillDirection = Enum.FillDirection.Horizontal
 dockGrid.SortOrder = Enum.SortOrder.LayoutOrder
 dockGrid.Parent = hudDock
 
-local tipWrap = anchor(0.015, 0.022, 0, 0, 102, 26)
+local tipWrap = anchor(0.015, 0.022, 0, 0, 102, 26, U.navy)
 tipWrap.BackgroundTransparency = 1
+local tipScale = Instance.new("UIScale", tipWrap)
 local tipPill = U.pill(tipWrap, 0, 0, 102, 26, U.navy, U.ink)
 tipPill.Visible = U.usesGamepad()
 L(tipPill, "Y  ·  Menu", 8, 2, 86, 22, 13, U.ink)
+local walletScale = Instance.new("UIScale", wallet)
+local bankScale = Instance.new("UIScale", bank)
 local showLevel, resizeLevel = require(script.Parent.UI.LevelBar)(hud, U, C)
+local buttons = {}
+local lastDockBtn = nil
+
+local function wireHudFocus(cols)
+	local rebTap = rebBody:FindFirstChild("TapShortcut")
+	if #buttons == 0 then
+		return
+	end
+	shopTile.NextSelectionDown = buttons[1]
+	shopTile.NextSelectionLeft = rebTap
+	shopTile.NextSelectionUp = rebTap
+	for idx, btn in buttons do
+		local row = math.floor((idx - 1) / cols)
+		local colIdx = (idx - 1) % cols
+		btn.NextSelectionLeft = if colIdx > 0 then buttons[idx - 1] else rebTap
+		btn.NextSelectionRight = if colIdx < cols - 1 then buttons[idx + 1] else nil
+		btn.NextSelectionUp = if row == 0 then shopTile else buttons[idx - cols]
+		btn.NextSelectionDown = buttons[idx + cols] or rebTap
+	end
+	if rebTap then
+		rebTap.NextSelectionRight = buttons[1]
+		rebTap.NextSelectionUp = shopTile
+		rebTap.NextSelectionDown = buttons[#buttons]
+	end
+end
 
 local function updateInputMode()
-	local isTouch = U.isCompactTouch()
+	local lay = U.computeLayout(U.gui)
 	local isPad = U.usesGamepad()
-	tipPill.Visible = isPad
-
-	local s = U.screenScale(U.gui, 0.30, 2.4)
-	resizeLevel(s, isTouch)
-	for _, sc in hudScales do
-		sc.Scale = s
+	tipPill.Visible = isPad and not lay.touch
+	if nav then
+		nav.setBillboardScale(lay.billboardScale)
 	end
 
-	if isTouch then
-		dockScale.Scale = math.min(s * 1.35, math.max(s, 44 / TILE_SZ))
-		pinPos(wallet, 0.015, 0.022, 0, 0)
-		pinPos(bank, 0.985, 0.022, 1, 0)
-		pinPos(dockWrap, 0.015, 0.225, 0, 0)
+	local w, h = lay.w, lay.h
+	local safeTop, safeSide, safeBot = lay.safeTop, lay.safeSide, lay.safeBot
+	local availW, availH = lay.availW, lay.availH
+
+	if lay.portrait then
+		resizeLevel(1, true, lay)
+		local lvlBar = hud:FindFirstChild("LevelBar")
+		local lvlH = if lvlBar then math.round(88 * lvlBar.UIScale.Scale) else 64
+		local y2 = safeTop + lvlH + 6
+		local sWallet = math.clamp(availW / 540, 0.48, 0.85)
+		local sDock = math.clamp((availW - 268 * sWallet - 10) / 292, 0.46, 0.82)
+		walletScale.Scale = sWallet
+		bankScale.Scale = sWallet
+		dockScale.Scale = sDock
+		tipScale.Scale = sWallet
+		pinOffset(wallet, safeSide, y2, 0, 0)
+		pinOffset(bank, safeSide, y2 + math.round(130 * sWallet) + 6, 0, 0)
+		pinOffset(dockWrap, w - safeSide, y2, 1, 0)
 		dockWrap.Size = D(TILE_SZ * 3 + TILE_GAP * 2, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 2 + TILE_GAP)
 		hudDock.Size = D(TILE_SZ * 3 + TILE_GAP * 2, (TILE_SZ + 6) * 2 + TILE_GAP)
+		wireHudFocus(3)
+	elseif lay.landscapeTouch then
+		local sWallet = math.clamp(math.min(availW / 980, (0.48 * h - 6) / 166), 0.38, 0.82)
+		local sDock = math.clamp(math.min((0.54 * availH) / 262, availW / 1060), 0.38, 0.78)
+		local leftColW = 268 * sWallet
+		local rightColW = 292 * sDock
+		lay.corridorW = availW - leftColW - rightColW - 16
+		lay.levelOffsetX = math.round((leftColW - rightColW) * 0.5)
+		resizeLevel(sWallet, true, lay)
+		walletScale.Scale = sWallet
+		bankScale.Scale = sWallet
+		dockScale.Scale = sDock
+		tipScale.Scale = sWallet
+		pinOffset(wallet, safeSide, safeTop, 0, 0)
+		pinOffset(bank, safeSide, safeTop + math.round(130 * sWallet) + 6, 0, 0)
+		pinOffset(dockWrap, w - safeSide, safeTop, 1, 0)
+		dockWrap.Size = D(TILE_SZ * 3 + TILE_GAP * 2, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 2 + TILE_GAP)
+		hudDock.Size = D(TILE_SZ * 3 + TILE_GAP * 2, (TILE_SZ + 6) * 2 + TILE_GAP)
+		wireHudFocus(3)
 	else
-		dockScale.Scale = s
-		pinPos(wallet, 0.015, 0.978, 0, 1)
-		pinPos(bank, 0.015, 0.785, 0, 1)
-		pinPos(dockWrap, 0.015, 0.41, 0, 0.5)
+		local s = math.clamp(math.min(w / 1366, h / 768), 0.62, 1.38)
+		local sLeft = math.min(s, availH / 610)
+		local tipH = if isPad then math.round(26 * sLeft) + 8 else 0
+		local topLimit = safeTop + tipH
+		local botLimit = h - safeBot - math.round(174 * sLeft)
+		local freeH = math.max(120, botLimit - topLimit - 8)
+		local sDock = math.min(sLeft, freeH / 368)
+		local leftColW = math.max(268 * sLeft, DOCK_W * sDock)
+		lay.corridorW = w - 2 * (safeSide + leftColW + 16)
+		lay.levelOffsetX = 0
+		resizeLevel(s, false, lay)
+		walletScale.Scale = sLeft
+		bankScale.Scale = sLeft
+		tipScale.Scale = sLeft
+		dockScale.Scale = sDock
+		pinOffset(tipWrap, safeSide, safeTop, 0, 0)
+		pinOffset(wallet, safeSide, h - safeBot, 0, 1)
+		pinOffset(bank, safeSide, h - safeBot - math.round(130 * sLeft) - 8, 0, 1)
+		pinOffset(dockWrap, safeSide, math.round((topLimit + botLimit) * 0.5), 0, 0.5)
 		dockWrap.Size = D(DOCK_W, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 3 + TILE_GAP * 2)
 		hudDock.Size = D(DOCK_W, (TILE_SZ + 6) * 3 + TILE_GAP * 2)
+		wireHudFocus(2)
 	end
 end
 
@@ -243,6 +325,7 @@ updateInputMode()
 task.defer(updateInputMode)
 
 local function replay()
+	M.stopAutoHatch(true)
 	U.close()
 	hud.Visible = false
 	stop = Intro(function()
@@ -254,6 +337,7 @@ local function replay()
 end
 
 local function graduation(reward)
+	M.stopAutoHatch(true)
 	U.close()
 	hud.Visible=false
 	stop=Intro(function()
@@ -266,6 +350,7 @@ local function graduation(reward)
 end
 
 local function arrival()
+	M.stopAutoHatch(true)
 	U.close()
 	hud.Visible=false
 	stop=Intro(function()
@@ -288,7 +373,6 @@ end)
 iqCard.Active = true
 winCard.Active = true
 
-local buttons = {}
 local dockSpecs = {
 	{ name = "Rewards", label = "Rewards", icon = "gift", color = U.green, skinKey = "rewards" },
 	{ name = "Rebirth", label = "Rebirth", icon = "sparkles", color = U.purple, skinKey = "rebirth" },
@@ -297,6 +381,15 @@ local dockSpecs = {
 	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 66 },
 	{ name = "Honors", label = "Badges", icon = "trophy", color = U.blue, skinKey = "eggs", textSize = 18 },
 }
+shopTile.SelectionGained:Connect(function()
+	lastDockBtn = shopTile
+end)
+local rebTapBtn = rebBody:FindFirstChild("TapShortcut")
+if rebTapBtn and rebTapBtn:IsA("GuiButton") then
+	rebTapBtn.SelectionGained:Connect(function()
+		lastDockBtn = rebTapBtn
+	end)
+end
 for i, spec in dockSpecs do
 	local btn = U.studTile(hudDock, spec.name, spec.icon, spec.color, function()
 		menu(spec.name)
@@ -307,8 +400,12 @@ for i, spec in dockSpecs do
 		textSize = spec.textSize or 18,
 	})
 	btn.LayoutOrder = i
+	btn.SelectionGained:Connect(function()
+		lastDockBtn = btn
+	end)
 	table.insert(buttons, btn)
 end
+updateInputMode()
 
 local lastBoard
 local function ready()
@@ -392,12 +489,72 @@ local function ready()
 end
 
 local lastRoute = ""
+local portalAlertAt = 0
+local function updatePortalVisual(campus)
+	local door = campus and campus:FindFirstChild("Portal", true)
+	if not door then
+		return
+	end
+	local prompt = door:FindFirstChildOfClass("ProximityPrompt")
+	local done, total = C.portalProgress(d)
+	local unlocked = C.canEnterUniversity(d)
+	if prompt then
+		if d.university then
+			prompt.ObjectText = "School"
+			prompt.ActionText = if d.pending > 0 then "Collect Wins first" else "Return to School"
+		elseif not unlocked then
+			prompt.ObjectText = "University"
+			prompt.ActionText = string.format("Locked (%d / %d)", done, total)
+		elseif d.pending > 0 then
+			prompt.ObjectText = "University"
+			prompt.ActionText = "Collect Wins first"
+		else
+			prompt.ObjectText = "University"
+			prompt.ActionText = "Enter University"
+		end
+		if not prompt:GetAttribute("PortalToastHooked") then
+			prompt:SetAttribute("PortalToastHooked", true)
+			prompt.Triggered:Connect(function()
+				if d and not d.university and not C.canEnterUniversity(d) and os.clock() >= portalAlertAt then
+					portalAlertAt = os.clock() + 1.5
+					local pDone, pTotal = C.portalProgress(d)
+					U.toast(string.format("Pass all %d exams first (%d / %d)!", pTotal, pDone, pTotal), U.red)
+				end
+			end)
+		end
+	end
+	local lockBb = door:FindFirstChild("PortalLockBoard")
+	if not lockBb then
+		local lbl = Art.text(door, "", 250, 48, 6.2)
+		lockBb = lbl.Parent
+		lockBb.Name = "PortalLockBoard"
+		lockBb.MaxDistance = 75
+	end
+	local textLbl = lockBb:FindFirstChildOfClass("TextLabel")
+	if textLbl then
+		if d.university then
+			textLbl.Text = "🏫 RETURN TO SCHOOL"
+			textLbl.TextColor3 = col("99F6E4")
+		elseif not unlocked then
+			textLbl.Text = string.format("🔒 UNIVERSITY  ·  %d / %d", done, total)
+			textLbl.TextColor3 = col("FCA5A5")
+		elseif d.pending > 0 then
+			textLbl.Text = "💵 COLLECT +" .. f(d.pending) .. " WINS FIRST"
+			textLbl.TextColor3 = col("FDE68A")
+		else
+			textLbl.Text = string.format("🎓 UNIVERSITY  ·  %d / %d", total, total)
+			textLbl.TextColor3 = col("A7F3D0")
+		end
+	end
+end
+
 local function route()
-	local key = d.index .. "/" .. d.pending .. "/" .. tostring(C.has(d, "VIP"))
+	local key = d.index .. "/" .. d.pending .. "/" .. (d.best or 0) .. "/" .. tostring(d.university == true) .. "/" .. tostring(C.has(d, "VIP"))
 	if key == lastRoute then
 		return
 	end
 	lastRoute = key
+	updatePortalVisual(map)
 	for i in C.boards do
 		local passed = i < d.index
 		local board = map:WaitForChild("Board" .. i)
@@ -495,28 +652,6 @@ local function study(position)
 	end
 end
 
-local guided = Instance.new("Highlight")
-guided.FillTransparency = 0.66
-guided.FillColor = col("FFF484")
-guided.OutlineColor = col("FFFFFF")
-guided.Parent = workspace
-
-local arrow = Instance.new("BillboardGui")
-arrow.Size = D(60, 55)
-arrow.AlwaysOnTop = true
-arrow.Parent = U.gui
-L(arrow, "▼", 0, 0, 60, 55, 48, "FFD044").TextStrokeTransparency = 0.05
-
-local beam = Instance.new("Beam")
-beam.FaceCamera = true
-beam.Width0 = 0.24
-beam.Width1 = 0.58
-beam.Color = ColorSequence.new(col("FFFF76"))
-beam.Parent = workspace
-local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-beam.Attachment0 = a0
-beam.Attachment1 = a1
-
 
 local lastWins, lastReb, lastDistrict, notifiedSkin
 local FACULTIES = {{"Archives","CC8941"},{"Engineering","197973"},{"Astronomy","7469BE"}}
@@ -536,6 +671,8 @@ local function refresh()
 	local c = P.Character
 	local r = c and c:FindFirstChild("HumanoidRootPart")
 	if not r then
+		nav.update(nil, map, nil, nil, true)
+		worldLod.update(map, nil, U.isReduced(), true)
 		if updateEggBoards then
 			updateEggBoards(d, nil, true)
 		end
@@ -560,39 +697,9 @@ local function refresh()
 		notifiedSkin = nil
 	end
 
-	local target
-	if d.pending > 0 then
-		local vip = C.has(d, "VIP")
-		target = map:FindFirstChild((if vip then "VIPCash" else "Cash") .. (d.index - 1))
-	elseif d.step <= 2 and d.iq < 5 then
-		target = map:FindFirstChild("Zone1")
-	elseif d.step < 5 then
-		target = map:FindFirstChild("Board1")
-	elseif d.step == 6 then
-		target = map:FindFirstChild("Look2")
-	elseif skinReady then
-		target = map:FindFirstChild("Look" .. nextSk) or map:FindFirstChild("Wardrobe")
-	end
-
-
 	updateMeet(C.canGraduate(d) and not starting and not stop and not U.mode and not b, C.has(d,"VIP"))
-	if starting or stop or U.mode or pos.X>1900 then
-		target = nil
-	end
-	guided.Adornee = target
-	guided.Enabled = target ~= nil
-	local part = target and (if target:IsA("Model") then target:FindFirstChild("Face") else target)
-	arrow.Enabled = part ~= nil
-	beam.Enabled = part ~= nil
-	if part then
-		arrow.Adornee = part
-		arrow.StudsOffsetWorldSpace = Vector3.new(0, 8 + math.sin(os.clock() * 4) * 0.55, 0)
-		if a0.Parent ~= r then
-			a0 = Instance.new("Attachment", r)
-			beam.Attachment0 = a0
-		end
-		a1.Parent = part
-	end
+	nav.update(d, map, r, zone, starting or stop ~= nil or b ~= nil or U.inCinema or U.mode ~= nil)
+	worldLod.update(map, r.Position, U.isReduced())
 
 	iq.Text = f(d.iq) .. " IQ"
 	gain.Text = "+" .. f(C.gain(d, zone)) .. (if zone and C.canTrain(d, zone) then " / tap + auto" else "/tap")
@@ -829,6 +936,7 @@ end
 
 mountCampus = function()
 	updateEggBoards = M.mountEggBillboards(map,d)
+	nav.mountCampus(map)
 	if bindings[map] then
 		stands, updateTraining = table.unpack(bindings[map])
 		return
@@ -926,6 +1034,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 		Art.university = d.university
 		lastRoute, lastBoard, notifiedSkin, lastDistrict = nil,nil,nil,nil
 		if event == "Campus" then
+			M.stopAutoHatch(true)
 			U.close()
 			if not d.university then U.toast("Welcome back to School!",U.gold) end
 		end
@@ -972,6 +1081,7 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 	elseif event == "Difficulty" then
 		ready()
 	elseif event == "Start" then
+		M.stopAutoHatch(true)
 		U.cue("start")
 		exam()
 	elseif event == "Hit" or event == "Miss" then
@@ -1034,8 +1144,25 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 		U.cue("fail")
 		timeout(value)
 	elseif event == "Hatched" then
-		M.hatch(value, d, send, replay)
-		refresh()
+		local autoDeleted = (#d.pets == 0 or d.pets[#d.pets].id ~= d.serial)
+		if M.isAutoHatching() and U.mode == "Eggs" then
+			local petName = C.pets[value] or "Pet"
+			local rIdx = C.petRarity(value)
+			local rName = C.rarity[rIdx] or "Common"
+			if autoDeleted then
+				U.cue("tap")
+				U.toast("Auto-deleted (" .. rName .. "): " .. petName, U.slate)
+			else
+				U.cue("open")
+				U.toast("Hatched " .. petName .. " (" .. rName .. ")!", U.rarity[rIdx] or U.green)
+			end
+			M.show("Eggs", d, send, replay, true)
+			refresh()
+		else
+			M.stopAutoHatch(true)
+			M.hatch(value, d, send, replay)
+			refresh()
+		end
 	elseif event == "Ceremony" then
 		graduation(value)
 	elseif event == "Collected" or event == "Final" or event == "Born" then
@@ -1079,10 +1206,15 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 			U.green
 		)
 	elseif event == "Notice" then
+		M.stopAutoHatch()
 		U.toast(value, U.red)
 	elseif event == "Outfit" then
 		U.cue("cash")
 		U.toast(C.skins[d.skin][1] .. " equipped  ·  ×" .. C.skins[d.skin][3] .. " IQ", U.green)
+	elseif event == "Filter" then
+		if U.mode == "Eggs" or U.mode == "Pets" then
+			M.show(U.mode, d, send, replay, true)
+		end
 	elseif event == "Settings" or event == "Pets" or event == "Award" then
 		if event == "Award" then U.burst(14) end
 		local name = if event == "Settings" then "Settings"
@@ -1118,12 +1250,21 @@ UIS.InputBegan:Connect(function(input, processed)
 	elseif table.find(numbers, k) then
 		answer(table.find(numbers, k))
 	elseif k == Enum.KeyCode.ButtonB and U.mode then
+		M.stopAutoHatch()
 		if b then
 			send("Exit")
 		end
 		U.close()
+	elseif k == Enum.KeyCode.ButtonB and not U.mode then
+		if GuiService.SelectedObject and hud:IsAncestorOf(GuiService.SelectedObject) then
+			GuiService.SelectedObject = nil
+		end
 	elseif k == Enum.KeyCode.ButtonY and not U.mode then
-		U.focus(buttons[1])
+		if GuiService.SelectedObject and hud:IsAncestorOf(GuiService.SelectedObject) then
+			GuiService.SelectedObject = nil
+		else
+			U.focus(lastDockBtn or shopTile)
+		end
 	elseif k == Enum.KeyCode.E or k == Enum.KeyCode.ButtonX then
 		context()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or k == Enum.KeyCode.ButtonR2 then
@@ -1139,6 +1280,11 @@ UIS.InputEnded:Connect(function(input, processed)
 	end
 end)
 
+
+RunService.RenderStepped:Connect(function(dt)
+	if nav.step then nav.step() end
+	focusCam.step(dt, { d = d, map = map, starting = starting, stop = stop })
+end)
 
 task.spawn(function()
 	repeat

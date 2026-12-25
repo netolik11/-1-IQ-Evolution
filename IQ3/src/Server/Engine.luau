@@ -197,15 +197,26 @@ return function(C, question)
 			for i, w in C.odds do
 				roll -= w
 				if roll <= 1e-6 then
-					s.hatch = t + 2
+					s.hatch = t + C.hatchCooldown
 					d.serial += 1
 					d.wins -= cost
 					d.progress[4] += 1
 					local kind = (x - 1) * #C.odds + i
-					table.insert(d.pets, { kind = kind, university = d.university == true, id = d.serial, on = false, lock = false })
+					local petObj = { kind = kind, university = d.university == true, id = d.serial, on = false, lock = false }
+					d.discovered = d.discovered or {}
+					d.discovered[C.petCode(petObj)] = true
+					local filtered = d.autoDelete ~= nil and d.autoDelete[tostring(i)] == true
+					if not filtered then
+						table.insert(d.pets, petObj)
+					end
 					return "Hatched", kind
 				end
 			end
+		elseif a == "AutoDelete" and type(x) == "number" and math.floor(x) == x and C.rarity[x] then
+			local key = tostring(x)
+			d.autoDelete = d.autoDelete or {}
+			d.autoDelete[key] = if d.autoDelete[key] then nil else true
+			return "Filter", x
 		elseif a == "Best" then
 			table.sort(d.pets, function(p, q)
 				return C.petBonus(p) > C.petBonus(q)
@@ -308,7 +319,12 @@ return function(C, question)
 	-- Only outfits and course progress change at a portal.
 	function E.travel(s)
 		local d = s.d
-		if s.b or d.pending > 0 then return false end
+		if s.b or d.pending > 0 then
+			return false, if d.pending > 0 then "Step on the gold platform first!" else nil
+		end
+		if not C.canEnterUniversity(d) then
+			return false, string.format("Beat all exams first (%d / %d)!", d.best or 0, #C.boards)
+		end
 		local nextCampus = d.otherCampus or {skin=1,owned={true},best=0,index=1,scale=1}
 		local previous = {}
 		for _,key in {"skin","owned","best","index","scale"} do

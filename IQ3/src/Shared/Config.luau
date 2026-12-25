@@ -187,6 +187,33 @@ end
 function C.petCode(pet)
 	return (if pet.university then "U" else "S") .. pet.kind
 end
+C.hatchCooldown = 2
+function C.petRarity(kind)
+	if kind > #C.odds * 2 then
+		return #C.rarity
+	end
+	return (kind - 1) % #C.odds + 1
+end
+function C.petEggIndex(kind)
+	if kind >= 1 and kind <= #C.odds then return 1 end
+	if kind > #C.odds and kind <= #C.odds * 2 then return 2 end
+	return nil
+end
+function C.validPetCode(code)
+	if type(code) ~= "string" then return false end
+	local prefix, numStr = string.match(code, "^([SU])(%d+)$")
+	local n = tonumber(numStr)
+	return prefix ~= nil and n ~= nil and n >= 1 and n <= #C.school.pets and math.floor(n) == n
+end
+function C.indexCounts(d)
+	local disc = d.discovered or {}
+	local sCount, uCount = 0, 0
+	for k = 1, #C.school.pets do
+		if disc["S" .. k] or (k > 12 and C.has(d, C.school.passEggs[k - 12].key)) then sCount += 1 end
+		if disc["U" .. k] or (k > 12 and C.has(d, C.university.passEggs[k - 12].key)) then uCount += 1 end
+	end
+	return sCount, uCount, sCount + uCount, #C.school.pets + #C.university.pets
+end
 function C.passPet(_, egg)
 	local key = if type(egg) == "string" then egg else egg and egg.key
 	return C.passEggByKey[key] or error("Unknown companion pass")
@@ -206,6 +233,13 @@ function C.nextSkin(d)
 end
 function C.has(d, key)
 	return d.access ~= nil and d.access[key] == true
+end
+function C.canEnterUniversity(d)
+	return d.university == true or (d.best or 0) >= #C.boards
+end
+function C.portalProgress(d)
+	local done = if d.university then #C.boards else math.clamp(d.best or 0, 0, #C.boards)
+	return done, #C.boards
 end
 function C.board(d)
 	local base = C.boards[math.clamp(d.index, 1, #C.boards)]
@@ -290,6 +324,26 @@ function C.canTrain(d, i)
 end
 function C.multiplier(d, i)
 	return if i and C.canTrain(d, i) then C.catalog(d).zones[i][3] else 1
+end
+function C.recommendedIQ(d)
+	if d.index <= 1 then return 5 end
+	return C.board(d)[1] / 8
+end
+function C.bestZone(d, localX, localZ)
+	local catalog = C.catalog(d)
+	local bestIdx, bestMult, bestDist2 = 1, -1, math.huge
+	for i = 1, #C.zones do
+		if C.canTrain(d, i) then
+			local mult = catalog.zones[i][3]
+			local dist2 = if localX ~= nil and localZ ~= nil
+				then (localX - C.zones[i][4]) ^ 2 + (localZ - C.zones[i][5]) ^ 2
+				else i
+			if mult > bestMult or (mult == bestMult and dist2 < bestDist2) then
+				bestIdx, bestMult, bestDist2 = i, mult, dist2
+			end
+		end
+	end
+	return bestIdx
 end
 -- IQ is the single source of truth, including any overflow from a large study reward.
 -- Eased progression, especially across the first 5 rebirths (r = 0..4).

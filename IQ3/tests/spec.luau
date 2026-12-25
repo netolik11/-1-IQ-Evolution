@@ -398,7 +398,12 @@ local other=new()
 s.d.wins=500
 run("Skin",2)
 local initialGain=C.gain(s.d)
-assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2])
+local okLock, reasonLock = E.travel(s)
+assert(not okLock and reasonLock and reasonLock:find("0 / 15", 1, true))
+s.d.best = #C.boards - 1
+assert(not E.travel(s))
+s.d.best = #C.boards
+assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2] and s.d.best==0)
 assert(C.gain(other.d)==.5 and C.gain(s.d,1)==2)
 assert(run("Skin",3)=="Notice")
 assert(run("Skin",2)=="Outfit" and s.d.wins==497)
@@ -416,7 +421,7 @@ for i=1,15 do
 end
 local px,pz=C.pad(15)
 assert(E.step(s,px,3,pz,true)=="Final")
-assert(s.d.best==15 and E.travel(s) and s.d.best==0 and #s.d.pets==1)
+assert(s.d.best==15 and E.travel(s) and s.d.best==15 and #s.d.pets==1)
 assert(E.travel(s) and s.d.best==15)
 print("Shared pets, separate courses, 15 university victories and return passed")
 
@@ -428,6 +433,8 @@ local pet=s.d.pets[1]
 local schoolName,schoolBonus=C.petName(pet),C.petBonus(pet)
 assert(run("Toggle",pet.id)=="Pets" and pet.on)
 run("Lock",pet.id)
+assert(not E.travel(s))
+s.d.best=#C.boards
 assert(E.travel(s) and #s.d.pets==1 and pet.on and pet.lock)
 C.displayCampus(s.d)
 assert(C.petName(pet)==schoolName and C.petBonus(pet)==schoolBonus)
@@ -466,4 +473,40 @@ for lvl, raw in expectedBase19 do
 	accR3 = math.round((accR3 + raw * 1.05 * 0.25) * 1e5) / 1e5
 	assert(C.iqForLevel(lvl, 3) == accR3, "R3 level " .. lvl)
 end
-print("6-rarity odds, Egg 1/2 multipliers and eased R0-R5 tables verified")
+
+-- Phase 5: AutoDelete, hatch cooldown spam guard, discovered tracking and 240 capacity ceiling.
+s = new()
+s.d.wins = 1000
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == true)
+for rar = 2, #C.rarity do
+	assert(run("AutoDelete", rar) == "Filter" and s.d.autoDelete[tostring(rar)] == true)
+end
+assert(run("Hatch", 1) == "Hatched")
+assert(s.d.wins == 1000 - C.eggs[1][2] and s.d.serial == 1 and #s.d.pets == 0)
+local sCnt, uCnt, totCnt, maxCnt = C.indexCounts(s.d)
+assert(sCnt == 1 and uCnt == 0 and totCnt == 1 and maxCnt == 28)
+assert(run("Hatch", 1) == nil and s.d.serial == 1) -- Cooldown block (t < s.hatch)
+t += C.hatchCooldown
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == nil)
+for rar = 2, #C.rarity do
+	run("AutoDelete", rar)
+end
+for k = 1, C.capacity do
+	table.insert(s.d.pets, { kind = 1, university = false, id = k + 10, on = false, lock = false })
+end
+s.d.serial = C.capacity + 10
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == true)
+local beforeWins = s.d.wins
+local ev, msg = E.run(s, "Hatch", 1, 0, t, 0)
+assert(ev == "Notice" and msg == "Pet inventory full" and #s.d.pets == C.capacity and s.d.wins == beforeWins)
+
+-- Navigator bestZone tie-breaker: preserve index order without coords, pick nearest when coords are given.
+s = new()
+s.d.iq = 0.5
+assert(C.bestZone(s.d) == 1 and C.bestZone(s.d, 0, 0) == 1)
+s.d.r = 7
+s.d.access = { Archive = true }
+assert(C.bestZone(s.d) == 4)
+assert(C.bestZone(s.d, -90, 20) == 7 and C.bestZone(s.d, -42, -12) == 4)
+
+print("6-rarity odds, Egg 1/2 multipliers, eased R0-R5 tables and Phase 5 AutoDelete/capacity verified")

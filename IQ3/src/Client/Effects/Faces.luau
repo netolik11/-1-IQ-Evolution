@@ -83,11 +83,14 @@ function Faces.bind(players, A, U)
 			warn("IQ face restored to avatar", err)
 		end
 	end
+	U.syncCinemaFace = function()
+		if U.inCinema and not U.cinemaPOV then render(U.cinemaActor, true) end
+	end
 	game:GetService("RunService"):BindToRenderStep("IQExpressions", Enum.RenderPriority.Last.Value-1, function()
 		for _, player in players:GetPlayers() do
 			if player ~= players.LocalPlayer or not U.inCinema then render(player.Character, false) end
 		end
-		if U.inCinema and not U.cinemaPOV then render(U.cinemaActor, true) end
+		U.syncCinemaFace()
 		sweep()
 	end)
 end

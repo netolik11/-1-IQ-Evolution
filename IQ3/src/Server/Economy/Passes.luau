@@ -20,6 +20,10 @@ return function(C, market, studio, sessions, notify)
 			return
 		end
 		local active = owned == true
+		if active and C.passEggByKey[key] then
+			s.d.discovered = s.d.discovered or {}
+			s.d.discovered[C.petCode(C.passEggByKey[key])] = true
+		end
 		if C.has(s.d, key) ~= active then
 			s.d.access[key] = active or nil
 			notify(p, s, "Access", key)
@@ -45,7 +49,12 @@ return function(C, market, studio, sessions, notify)
 	end
 	function api.preview(p, s, key)
 		if studio and C.studioMemory and C.passes[key] == 0 and s.checks then
-			s.d.access[key] = not s.d.access[key] or nil
+			local active = not s.d.access[key]
+			s.d.access[key] = active or nil
+			if active and C.passEggByKey[key] then
+				s.d.discovered = s.d.discovered or {}
+				s.d.discovered[C.petCode(C.passEggByKey[key])] = true
+			end
 			notify(p, s, "Access", key)
 		end
 	end

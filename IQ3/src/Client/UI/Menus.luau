@@ -18,6 +18,29 @@ local TIER_CORE = { "F8FAFC", "86EFAC", "7DD3FC", "E9D5FF", "FEF08A", "FDA4AF" }
 
 local M = {}
 local page = 1
+local petsView = "Inventory"
+local indexWorldFilter = "All"
+local autoHatchToken = 0
+local autoHatchEgg = nil
+local autoBtnRef = nil
+local mythConfirmUntil = 0
+local mythConfirmEgg = nil
+local latestD = nil
+
+function M.isAutoHatching()
+	return autoHatchEgg ~= nil
+end
+
+function M.stopAutoHatch(silent)
+	if autoHatchEgg ~= nil then
+		autoHatchToken += 1
+		autoHatchEgg = nil
+		if not silent and autoBtnRef and autoBtnRef.Parent then
+			U.setCaption(autoBtnRef, "Auto-Hatch")
+			U.setButtonColor(autoBtnRef, U.blue)
+		end
+	end
+end
 
 local function resolvePassState(d, key)
 	local id = C.passes[key]
@@ -295,12 +318,31 @@ end
 
 function M.show(name, d, send, replay, keep, selection)
 	refreshRebirth = nil
+	latestD = d
 	if not keep then
+		petsView = if name == "Index" then "Index" else "Inventory"
+		indexWorldFilter = "All"
 		if selection ~= nil then
 			page = selection
 		else
 			page = 1
 		end
+	end
+	if name == "Index" then
+		name = "Pets"
+	end
+	if name ~= "Eggs" or (not keep and autoHatchEgg ~= nil and selection ~= nil and autoHatchEgg ~= selection) then
+		M.stopAutoHatch(true)
+	end
+
+	local prevSelKey = nil
+	if keep then
+		pcall(function()
+			local sel = GuiService and GuiService.SelectedObject
+			if sel and U.modalGui and U.modalGui:IsAncestorOf(sel) then
+				prevSelKey = sel:GetAttribute("FocusKey") or sel.Name
+			end
+		end)
 	end
 
 	local showWins = name == "Eggs" or name == "Pets" or name == "Shop"
@@ -333,6 +375,7 @@ function M.show(name, d, send, replay, keep, selection)
 		end, { textSize = 24, font = U.fonts.display, quiet = true })
 	end
 
+	local function renderContent()
 	if name == "VIP" then
 		local card = U.card(p, 16, yTop, 588, 300, { bg = U.cardBg, stroke = U.purple, radius = 16 })
 		U.icon(card, "vip", 46, 50, 120, 120, 82, U.purple)
@@ -409,12 +452,12 @@ function M.show(name, d, send, replay, keep, selection)
 		costLbl.ZIndex = 4
 
 		-- Light-Gray Stud-Grid Showcase Inside Crisp White Academy Modal (locked to this stand's egg)
-		local gridBox = U.frame(root, 18, 96, 596, 252, "E2E8F0", 14)
+		local gridBox = U.frame(root, 18, 88, 596, 224, "E2E8F0", 14)
 		gridBox.BackgroundTransparency = 0
 		gridBox.ClipsDescendants = true
 		gridBox.ZIndex = 2
 		U.stroke(gridBox, "94A3B8", 2.2, 0)
-		local innerRim = U.frame(gridBox, 2, 2, 592, 248, "FFFFFF", 12)
+		local innerRim = U.frame(gridBox, 2, 2, 592, 220, "FFFFFF", 12)
 		innerRim.BackgroundTransparency = 1
 		innerRim.ZIndex = 3
 		U.stroke(innerRim, "FFFFFF", 1.2, 0.35)
@@ -465,7 +508,7 @@ function M.show(name, d, send, replay, keep, selection)
 			if tx + 164 > 616 then
 				tx = cardX - 170
 			end
-			local ty = math.clamp(cardY + 4, 96, 344 - 116)
+			local ty = math.clamp(cardY + 4, 88, 312 - 116)
 			local wasVisible = tip.Visible
 			tip.Position = D(tx, ty)
 			tip.Visible = true
@@ -530,38 +573,38 @@ function M.show(name, d, send, replay, keep, selection)
 		if isPass then
 			local tile = Instance.new("Frame")
 			tile.BackgroundTransparency = 1
-			tile.Position = D(22, 12)
-			tile.Size = D(232, 228)
+			tile.Position = D(22, 8)
+			tile.Size = D(232, 208)
 			tile.ZIndex = 4
 			tile.Parent = gridBox
 
 			raritySplatter(tile, egg.color, "FFFFFF", 3, true)
-			softLabel(tile, "EXCLUSIVE PASS", 6, 4, 210, 22, 15, egg.color, Enum.TextXAlignment.Left, 6)
+			softLabel(tile, "EXCLUSIVE PASS", 6, 4, 210, 20, 14, egg.color, Enum.TextXAlignment.Left, 6)
 
 			softGroundShadow(tile, 0.50, 0.78, 0.46, 0.12, 4)
-			local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, egg.kind, egg.university), 24, 22, 184, 174, 5, { shadow = false })
+			local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, egg.kind, egg.university), 24, 18, 174, 160, 5, { shadow = false })
 			passSpinner = { setAng = setAng, baseAng = baseAng, spin = 0 }
 
-			softLabel(tile, "100%", 118, 194, 102, 30, 24, "FFFFFF", Enum.TextXAlignment.Right, 6)
+			softLabel(tile, "100%", 118, 176, 102, 28, 22, "FFFFFF", Enum.TextXAlignment.Right, 6)
 
-			local infoBox = U.card(gridBox, 274, 16, 300, 220, { bg = "FFFFFF", stroke = egg.color, strokeWidth = 2.2, radius = 14 })
+			local infoBox = U.card(gridBox, 274, 12, 300, 200, { bg = "FFFFFF", stroke = egg.color, strokeWidth = 2.2, radius = 14 })
 			infoBox.BackgroundTransparency = 0.04
 			infoBox.ZIndex = 4
-			rarityPill(infoBox, 16, 16, "PASS BONUS SLOT", egg.color, 268)
-			local pName = L(infoBox, C.petName(egg), 16, 54, 268, 36, 24, U.ink, Enum.TextXAlignment.Left)
+			rarityPill(infoBox, 16, 12, "PASS BONUS SLOT", egg.color, 268)
+			local pName = L(infoBox, C.petName(egg), 16, 48, 268, 34, 22, U.ink, Enum.TextXAlignment.Left)
 			pName.Font = U.fonts.display
 			pName.ZIndex = 5
-			local pMult = L(infoBox, "+" .. C.petBonus(egg) .. "% IQ  ·  Always On", 16, 94, 268, 26, 16, "D97706", Enum.TextXAlignment.Left)
+			local pMult = L(infoBox, "+" .. C.petBonus(egg) .. "% IQ  ·  Always On", 16, 86, 268, 24, 15, "D97706", Enum.TextXAlignment.Left)
 			pMult.Font = U.fonts.display
 			pMult.ZIndex = 5
 			local pDesc = L(
 				infoBox,
 				"Guaranteed companion. Equipped permanently in its own bonus slot while you own this pass.",
 				16,
-				126,
+				116,
 				268,
-				78,
-				14,
+				74,
+				13,
 				U.textSecondary,
 				Enum.TextXAlignment.Left
 			)
@@ -569,12 +612,12 @@ function M.show(name, d, send, replay, keep, selection)
 		else
 			-- 3 x 2 Grid of Pet Tiles with Paint-Splatter Aura & Drop Chances
 			local coords = {
-				{ 18, 8 },
-				{ 211, 8 },
-				{ 404, 8 },
-				{ 18, 128 },
-				{ 211, 128 },
-				{ 404, 128 },
+				{ 18, 6 },
+				{ 211, 6 },
+				{ 404, 6 },
+				{ 18, 114 },
+				{ 211, 114 },
+				{ 404, 114 },
 			}
 			for i, w in C.odds do
 				local id = (page - 1) * #C.odds + i
@@ -583,7 +626,7 @@ function M.show(name, d, send, replay, keep, selection)
 				tile.Name = "PetTile" .. i
 				tile.BackgroundTransparency = 1
 				tile.Position = D(xy[1], xy[2])
-				tile.Size = D(174, 114)
+				tile.Size = D(174, 102)
 				tile.ZIndex = 4
 				tile.Parent = gridBox
 
@@ -598,10 +641,10 @@ function M.show(name, d, send, replay, keep, selection)
 				softGroundShadow(bgLayer, 0.50, 0.78, 0.44, 0.13, 4)
 
 				-- Fixed-size ViewportFrame avoids GPU buffer reallocation on 60 FPS hover!
-				local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, id), 32, 10, 110, 92, 5, { shadow = false })
+				local _, setAng, baseAng = makeStaticViewport(tile, A.pet(nil, id), 32, 8, 110, 82, 5, { shadow = false })
 
-				softLabel(tile, C.rarity[i], 6, 0, 140, 22, 14, TIER_GLOW[i], Enum.TextXAlignment.Left, 6)
-				softLabel(tile, w .. "%", 76, 82, 92, 28, 22, "FFFFFF", Enum.TextXAlignment.Right, 6)
+				softLabel(tile, C.rarity[i], 6, 0, 140, 20, 13, TIER_GLOW[i], Enum.TextXAlignment.Left, 6)
+				softLabel(tile, w .. "%", 76, 74, 92, 26, 20, "FFFFFF", Enum.TextXAlignment.Right, 6)
 
 				table.insert(hoverStates, {
 					idx = i,
@@ -620,7 +663,7 @@ function M.show(name, d, send, replay, keep, selection)
 				hit.ZIndex = 9
 				hit.Parent = tile
 
-				local absX, absY = 18 + xy[1], 96 + xy[2]
+				local absX, absY = 18 + xy[1], 88 + xy[2]
 				hit.MouseEnter:Connect(function()
 					hoveredIdx = i
 					showPetTip(absX, absY, id, C.rarity[i], TIER_GLOW[i], w .. "%")
@@ -650,7 +693,7 @@ function M.show(name, d, send, replay, keep, selection)
 			end
 		end
 
-		-- Bottom Arcade Stud Keycap Action Bar (single-egg only: [E] Hatch / Buy)
+		-- Bottom Arcade Stud Keycap Action Bar + Auto-Delete Rarity Filter
 		local isPad = U.usesGamepad()
 		local primaryBtn, triggerPrimary
 		if isPass then
@@ -658,37 +701,127 @@ function M.show(name, d, send, replay, keep, selection)
 			primaryBtn = arcadeKeyButton(
 				root,
 				156,
-				356,
+				358,
 				320,
-				64,
+				58,
 				pHex,
 				if isPad then "X" else "E",
 				pCap,
 				nil,
 				{ textSize = 17, quiet = pHex == "64748B" }
 			)
+			primaryBtn:SetAttribute("FocusKey", "HatchPrimary")
 			triggerPrimary = wirePassButton(primaryBtn, d, egg.key, page - #C.eggs + 1, send, U.gold, function(robux)
 				return "Buy · " .. robux .. " R$"
 			end)
 			if owned then
 				U.setPulse(primaryBtn, false)
 			end
+			U.focus(primaryBtn)
 		else
+			local delLbl = L(root, "Auto-Del:", 18, 322, 72, 24, 13, U.textSecondary, Enum.TextXAlignment.Left)
+			delLbl.Font = U.fonts.display
+			delLbl.ZIndex = 4
+			local shortRarity = { "Com", "Unc", "Rare", "Epic", "Leg", "Mythic" }
+			for rIdx = 1, #C.rarity do
+				local activeDel = d.autoDelete ~= nil and d.autoDelete[tostring(rIdx)] == true
+				local isConfirm = rIdx == 6 and not activeDel and mythConfirmEgg == page and os.clock() < mythConfirmUntil
+				local cap = if isConfirm then "Confirm?" elseif activeDel then ("✕ " .. shortRarity[rIdx]) else shortRarity[rIdx]
+				local pillColor = if isConfirm then U.red elseif activeDel then (colors[rIdx] or U.red) else U.cardAlt
+				local fBtn = B(root, cap, 94 + (rIdx - 1) * 87, 318, 83, 30, pillColor, function()
+					if rIdx == 6 and not activeDel and not (mythConfirmEgg == page and os.clock() < mythConfirmUntil) then
+						mythConfirmEgg = page
+						mythConfirmUntil = os.clock() + 3.5
+						U.toast("Tap Mythic again to confirm Auto-Delete", U.red)
+						redraw()
+						return
+					end
+					mythConfirmEgg = nil
+					mythConfirmUntil = 0
+					send("AutoDelete", rIdx)
+				end, {
+					font = U.fonts.display,
+					textSize = 11,
+					radius = 9,
+					lip = 3,
+					quiet = not activeDel and not isConfirm,
+				})
+				fBtn.Name = "AutoDelete_" .. rIdx
+				fBtn:SetAttribute("FocusKey", "AutoDelete_" .. rIdx)
+				fBtn.ZIndex = 4
+			end
+
 			local readyCount = math.floor(d.wins / math.max(1, stdEgg[2]))
 			local hatchHex = if readyCount > 0 then "22C55E" else "64748B"
 			local hatchText = if readyCount > 0 then "Hatch  ·  " .. C.f(stdEgg[2]) else "Need " .. C.f(stdEgg[2]) .. " Wins"
 			triggerPrimary = function()
 				send("Hatch", page)
 			end
-			primaryBtn = arcadeKeyButton(root, 156, 356, 320, 64, hatchHex, if isPad then "X" else "E", hatchText, triggerPrimary, {
+			primaryBtn = arcadeKeyButton(root, 18, 358, 320, 58, hatchHex, if isPad then "X" else "E", hatchText, triggerPrimary, {
 				textSize = 17,
 				quiet = readyCount == 0,
 			})
-			if readyCount > 0 then
+			primaryBtn:SetAttribute("FocusKey", "HatchPrimary")
+			if readyCount > 0 and autoHatchEgg ~= page then
 				U.setPulse(primaryBtn, true)
 			end
+
+			local isAuto = autoHatchEgg == page
+			local autoBtn = B(
+				root,
+				if isAuto then "Stop Auto" else "Auto-Hatch",
+				350,
+				358,
+				264,
+				58,
+				if isAuto then U.red else U.blue,
+				function()
+					if autoHatchEgg == page then
+						M.stopAutoHatch()
+						return
+					end
+					if #(d.pets or {}) >= C.capacity then
+						U.toast("Pet inventory full", U.red)
+						return
+					end
+					if (d.wins or 0) < stdEgg[2] then
+						U.toast("Need " .. C.f(stdEgg[2]) .. " Wins", U.red)
+						return
+					end
+					autoHatchToken += 1
+					local token = autoHatchToken
+					local targetEgg = page
+					autoHatchEgg = targetEgg
+					U.setCaption(autoBtnRef, "Stop Auto")
+					U.setButtonColor(autoBtnRef, U.red)
+					task.spawn(function()
+						while autoHatchToken == token and autoHatchEgg == targetEgg do
+							local curD = latestD
+							local curSpec = curD and C.eggs[targetEgg]
+							if not curD or not curSpec or curD.wins < curSpec[2] or #(curD.pets or {}) >= C.capacity or U.mode ~= "Eggs" then
+								M.stopAutoHatch()
+								break
+							end
+							send("Hatch", targetEgg)
+							task.wait(C.hatchCooldown + 0.08)
+						end
+					end)
+				end,
+				{
+					font = U.fonts.display,
+					textSize = 17,
+					radius = 12,
+					lip = 6,
+				}
+			)
+			autoBtn.Name = "AutoHatchBtn"
+			autoBtn:SetAttribute("FocusKey", "AutoHatchBtn")
+			autoBtn.ZIndex = 4
+			autoBtnRef = autoBtn
+			primaryBtn.NextSelectionRight = autoBtn
+			autoBtn.NextSelectionLeft = primaryBtn
+			U.focus(if isAuto then autoBtn else primaryBtn)
 		end
-		U.focus(primaryBtn)
 
 		local keyConn = UserInputService.InputBegan:Connect(function(input, processed)
 			if processed or U.mode ~= "Eggs" then
@@ -705,6 +838,142 @@ function M.show(name, d, send, replay, keep, selection)
 			spinConn:Disconnect()
 		end)
 	elseif name == "Pets" then
+		local sDisc, uDisc, totalDisc, maxDisc = C.indexCounts(d)
+		local invBtn = B(
+			p,
+			"Inventory (" .. #(d.pets or {}) .. " / " .. C.capacity .. ")",
+			16,
+			64,
+			296,
+			30,
+			if petsView == "Inventory" then U.blue else (U.cardAlt or "EAF1FF"),
+			function()
+				if petsView ~= "Inventory" then
+					petsView = "Inventory"
+					redraw()
+				end
+			end,
+			{ font = U.fonts.display, textSize = 13, quiet = petsView ~= "Inventory", lip = 3, radius = 9 }
+		)
+		invBtn:SetAttribute("FocusKey", "PetsTab_Inventory")
+		local idxBtn = B(
+			p,
+			"Index (" .. totalDisc .. " / " .. maxDisc .. ")",
+			320,
+			64,
+			296,
+			30,
+			if petsView == "Index" then U.purple else (U.cardAlt or "EAF1FF"),
+			function()
+				if petsView ~= "Index" then
+					petsView = "Index"
+					redraw()
+				end
+			end,
+			{ font = U.fonts.display, textSize = 13, quiet = petsView ~= "Index", lip = 3, radius = 9 }
+		)
+		idxBtn:SetAttribute("FocusKey", "PetsTab_Index")
+
+		if petsView == "Index" then
+			local filters = {
+				{ id = "All", text = "All (" .. totalDisc .. "/" .. maxDisc .. ")", x = 16, w = 188, colHex = U.blue },
+				{ id = "School", text = "School (" .. sDisc .. "/" .. #C.school.pets .. ")", x = 212, w = 196, colHex = U.green },
+				{ id = "University", text = "University (" .. uDisc .. "/" .. #C.university.pets .. ")", x = 416, w = 200, colHex = U.purple },
+			}
+			for _, fSpec in filters do
+				local selF = indexWorldFilter == fSpec.id
+				local fb = B(
+					p,
+					fSpec.text,
+					fSpec.x,
+					100,
+					fSpec.w,
+					26,
+					if selF then fSpec.colHex else (U.cardAlt or "EAF1FF"),
+					function()
+						if indexWorldFilter ~= fSpec.id then
+							indexWorldFilter = fSpec.id
+							redraw()
+						end
+					end,
+					{ font = U.fonts.display, textSize = 12, quiet = not selF, lip = 3, radius = 8 }
+				)
+				fb:SetAttribute("FocusKey", "IndexWorld_" .. fSpec.id)
+			end
+
+			local scroll = Instance.new("ScrollingFrame")
+			scroll.Name = "IndexGrid"
+			scroll.BackgroundTransparency = 1
+			scroll.BorderSizePixel = 0
+			scroll.Position = D(16, 132)
+			scroll.Size = D(600, 290)
+			scroll.CanvasSize = D(0, 0)
+			scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+			scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+			scroll.ScrollBarThickness = 6
+			scroll.ZIndex = 2
+			scroll.Parent = p
+
+			local grid = Instance.new("UIGridLayout")
+			grid.CellSize = D(143, 132)
+			grid.CellPadding = D(8, 8)
+			grid.SortOrder = Enum.SortOrder.LayoutOrder
+			grid.Parent = scroll
+
+			local worlds = {}
+			if indexWorldFilter ~= "University" then
+				table.insert(worlds, { uni = false, tag = "S", prefix = "S", catalog = C.school, tagHex = U.blue })
+			end
+			if indexWorldFilter ~= "School" then
+				table.insert(worlds, { uni = true, tag = "U", prefix = "U", catalog = C.university, tagHex = U.purple })
+			end
+
+			local order = 0
+			for _, ws in worlds do
+				for k = 1, #ws.catalog.pets do
+					order += 1
+					local code = ws.prefix .. k
+					local passEntry = if k > 12 then ws.catalog.passEggs[k - 12] else nil
+					local disc = (d.discovered ~= nil and d.discovered[code] == true)
+						or (passEntry ~= nil and C.has(d, passEntry.key))
+					local rIdx = C.petRarity(k)
+					local rarColor = colors[rIdx] or "64748B"
+					local eggIdx = C.petEggIndex(k)
+					local srcLabel = if k > 12 then "Pass" else ("Egg " .. (eggIdx or 1))
+					local card = U.card(scroll, 0, 0, 143, 132, {
+						bg = if disc then (U.cardBg or "FFFFFF") else (U.cardAlt or "EAF1FF"),
+						stroke = if disc then rarColor else (U.borderSubtle or "CBD8EE"),
+						strokeWidth = if disc then 2 else 1.4,
+						radius = 12,
+					})
+					card.LayoutOrder = order
+					local rPill = U.pill(card, 6, 6, 84, 20, if disc then rarColor else "94A3B8")
+					L(rPill, C.rarity[rIdx] or "Pet", 4, 1, 76, 18, 10, "FFFFFF").Font = U.fonts.display
+					local wPill = U.pill(card, 108, 6, 28, 20, ws.tagHex)
+					L(wPill, ws.tag, 2, 1, 24, 18, 10, "FFFFFF").Font = U.fonts.display
+
+					if disc then
+						makeStaticViewport(card, A.pet(nil, k, ws.uni), 35, 24, 72, 62, 4, { shadow = false })
+					else
+						local sil = U.card(card, 35, 27, 72, 56, {
+							bg = "0F172A",
+							stroke = "334155",
+							strokeWidth = 1.4,
+							radius = 10,
+						})
+						L(sil, "???", 4, 8, 64, 40, 22, "94A3B8").Font = U.fonts.display
+					end
+
+					local petNameTxt = if disc then ws.catalog.pets[k] else "???"
+					local pBonusTxt = if disc then ("+" .. C.f(ws.catalog.bonus[k] or 0) .. "%") else "???"
+					L(card, petNameTxt, 6, 88, 131, 20, 12, if disc then U.ink else "64748B").Font = U.fonts.display
+					L(card, srcLabel .. " · " .. pBonusTxt, 6, 108, 131, 18, 11, if disc then rarColor else "64748B").Font = U.fonts.body
+				end
+			end
+			return
+		end
+
+		local yInv = 102
 		local companions = {}
 		for _, egg in C.allPassEggs do
 			if C.has(d, egg.key) then
@@ -712,7 +981,7 @@ function M.show(name, d, send, replay, keep, selection)
 			end
 		end
 		if #d.pets + #companions == 0 then
-			local empty = U.card(p, 16, yTop + 10, 600, 260, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 16, cardArt = true })
+			local empty = U.card(p, 16, yInv + 6, 600, 260, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 16, cardArt = true })
 			U.iconChip(empty, "egg", U.blue, 58).Position = D(271, 24)
 			L(empty, "No pets yet!", 30, 96, 540, 36, 24, U.ink).Font = U.fonts.display
 			L(empty, "Win a Race for Wins 🏆, then hatch an Egg in the Yard!", 40, 138, 520, 44, 15, U.textSecondary)
@@ -745,14 +1014,14 @@ function M.show(name, d, send, replay, keep, selection)
 
 		local companion = companions[page - #d.pets]
 		if companion then
-			local cStage = U.viewport(p, A.pet(nil, companion.kind, companion.university), 16, yTop, 236, 246, companion.color)
-			local cOrigin = U.pill(cStage, 10, 210, 120, 26, if companion.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
+			local cStage = U.viewport(p, A.pet(nil, companion.kind, companion.university), 16, yInv, 236, 244, companion.color)
+			local cOrigin = U.pill(cStage, 10, 208, 120, 26, if companion.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
 			cOrigin.ZIndex = 3
 			L(cOrigin, if companion.university then "UNIVERSITY" else "SCHOOL", 4, 1, 112, 24, 13, U.ink).Font = U.fonts.display
 			local cBadge = U.pill(cStage, 10, 10, 96, 24, "D1FAE5", "047857")
 			cBadge.ZIndex = 3
 			L(cBadge, "BONUS ON", 6, 1, 84, 22, 11, "047857").Font = U.fonts.display
-			local card = U.card(p, 266, yTop, 350, 304, {
+			local card = U.card(p, 266, yInv, 350, 304, {
 				bg = U.cardBg,
 				stroke = companion.color,
 				strokeWidth = 2,
@@ -786,8 +1055,8 @@ function M.show(name, d, send, replay, keep, selection)
 		local v = d.pets[page]
 		local tier = (v.kind - 1) % #C.odds + 1
 		local tierHex = colors[tier] or colors[1]
-		local petStage = U.viewport(p, A.pet(nil, v.kind, v.university), 16, yTop, 236, 246, tierHex)
-		local origin = U.pill(petStage, 10, 210, 120, 26, if v.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
+		local petStage = U.viewport(p, A.pet(nil, v.kind, v.university), 16, yInv, 236, 244, tierHex)
+		local origin = U.pill(petStage, 10, 208, 120, 26, if v.university then "EDE9FE" else "DBEAFE", U.borderSubtle)
 		origin.ZIndex = 3
 		L(origin, if v.university then "UNIVERSITY" else "SCHOOL", 4, 1, 112, 24, 13, U.ink).Font = U.fonts.display
 		if v.on then
@@ -817,25 +1086,29 @@ function M.show(name, d, send, replay, keep, selection)
 			L(lChip, "LOCKED", 6, 1, 64, 22, 11, "B45309").Font = U.fonts.display
 		end
 
-		local card = U.card(p, 266, yTop, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
+		local card = U.card(p, 266, yInv, 350, 304, { bg = U.cardBg, stroke = U.borderSubtle, strokeWidth = 1.6, radius = 14, cardArt = true })
 		rarityPill(card, 18, 14, string.upper(C.rarity[tier]) .. "  ·  +" .. C.petBonus(v) .. "% IQ", tierHex, 212)
 		local eqPill = U.pill(card, 224, 14, 110, 28, U.cardAlt, U.borderSubtle)
 		L(eqPill, equippedCount .. "/" .. C.slots .. " Pets · +" .. equippedBonus .. "%", 4, 2, 102, 24, 11, U.ink).Font = U.fonts.display
 		L(card, C.petName(v) .. "  #" .. v.id, 18, 50, 314, 34, 21, U.ink, Enum.TextXAlignment.Left).Font = U.fonts.display
 
-		U.focus(B(card, if v.on then "Unequip" else "Equip", 18, 98, 152, 50, if v.on then U.slate else U.green, function()
+		local eqBtn = B(card, if v.on then "Unequip" else "Equip", 18, 98, 152, 50, if v.on then U.slate else U.green, function()
 			send("Toggle", v.id)
-		end, { quiet = v.on }))
-		B(card, if v.lock then "Unlock" else "Lock", 180, 98, 152, 50, if v.lock then U.gold else U.slate, function()
+		end, { quiet = v.on })
+		eqBtn:SetAttribute("FocusKey", "PetToggle")
+		U.focus(eqBtn)
+		local lkBtn = B(card, if v.lock then "Unlock" else "Lock", 180, 98, 152, 50, if v.lock then U.gold else U.slate, function()
 			send("Lock", v.id)
 		end, { quiet = not v.lock })
+		lkBtn:SetAttribute("FocusKey", "PetLock")
 		local bestBtn = B(card, if hasBetterPet then "⚡ Equip Best!" else "Equip Best Pets", 18, 162, 314, 54, U.purple, function()
 			send("Best")
 		end, { font = U.fonts.display, textSize = 18 })
+		bestBtn:SetAttribute("FocusKey", "PetBest")
 		if hasBetterPet then
 			U.setPulse(bestBtn, true)
 		end
-		B(card, "Remove Pet", 96, 232, 158, 42, U.red, function()
+		local delPetBtn = B(card, "Remove Pet", 96, 232, 158, 42, U.red, function()
 			if v.lock then
 				U.toast("Unlock this pet first", U.red)
 				return
@@ -849,6 +1122,7 @@ function M.show(name, d, send, replay, keep, selection)
 				send("Delete", v.id)
 			end, { font = U.fonts.display, textSize = 20 })
 		end, { quiet = true })
+		delPetBtn:SetAttribute("FocusKey", "PetDelete")
 	elseif name == "Rebirth" then
 		local n = C.rebirthLevel(d.r)
 		if not n then
@@ -1129,11 +1403,31 @@ function M.show(name, d, send, replay, keep, selection)
 		L(footer, "Owned Passes: " .. ownedCount .. " / 3  ·  +" .. C.f(passBonusIq) .. "% IQ", 14, 6, 310, 24, 13, U.blue, Enum.TextXAlignment.Left).Font = U.fonts.display
 		L(footer, vipState, 330, 6, 252, 24, 13, if C.has(d, "VIP") then "059669" else U.textMuted, Enum.TextXAlignment.Right).Font = U.fonts.display
 	end
+	end
+	renderContent()
+	if keep and prevSelKey and U.usesGamepad() then
+		pcall(function()
+			for _, desc in p:GetDescendants() do
+				if desc:IsA("GuiButton") and (desc:GetAttribute("FocusKey") == prevSelKey or desc.Name == prevSelKey) then
+					U.focus(desc)
+					return
+				end
+			end
+		end)
+	end
 end
 
 local activeHatchClose
+local hatchCameraHook
+
+function M.setHatchCameraHook(fn)
+	hatchCameraHook = fn
+end
 
 local function closeHatchOverlay()
+	if hatchCameraHook then
+		hatchCameraHook(nil)
+	end
 	if activeHatchClose then
 		local fn = activeHatchClose
 		activeHatchClose = nil
@@ -1306,13 +1600,15 @@ function M.hatch(id, d, send, replay)
 	local glowHex = TIER_GLOW[tier] or U.gold
 	local coreHex = TIER_CORE[tier] or "FFFFFF"
 	local Motion = require(script.Parent.Parent.Effects.Motion)
+	local BoundsMod = require(script.Parent.Parent.Effects.Bounds)
 	local reduced = U.isReduced()
 	local allowShake = not reduced and (not d or not d.settings or d.settings.Shake ~= false)
 
+	local autoDeleted = d ~= nil and d.serial ~= nil and d.serial > 0 and (#d.pets == 0 or d.pets[#d.pets].id ~= d.serial)
 	local targetPet
 	local myBonus = C.bonus[id] or 0
 	local otherEqCount, minOtherBonus = 0, math.huge
-	if d and d.pets then
+	if not autoDeleted and d and d.pets then
 		for _, pet in d.pets do
 			if pet.kind == id and pet.university == (d.university == true) and (not targetPet or pet.id > targetPet.id) then
 				targetPet = pet
@@ -1325,7 +1621,7 @@ function M.hatch(id, d, send, replay)
 			end
 		end
 	end
-	local isNewBest = targetPet ~= nil and (otherEqCount < C.slots or myBonus > minOtherBonus)
+	local isNewBest = not autoDeleted and targetPet ~= nil and (otherEqCount < C.slots or myBonus > minOtherBonus)
 
 	local stageFolder = Instance.new("Folder")
 	stageFolder.Name = "_HatchStage3D"
@@ -1361,10 +1657,21 @@ function M.hatch(id, d, send, replay)
 	local function getCameraDist()
 		local vs = getViewportSize()
 		local aspect = if vs.X > 0 and vs.Y > 0 then vs.X / vs.Y else 1.77
-		if aspect < 1 then
-			return baseCamDist / math.max(0.52, aspect * 1.12)
-		end
-		return baseCamDist
+		local fov = if worldCam and worldCam.FieldOfView > 1 then worldCam.FieldOfView else 70
+		local fitSize = Vector3.new(
+			math.max(eggSize.X, petSize.X),
+			math.max(eggSize.Y, petSize.Y),
+			math.max(eggSize.Z, petSize.Z)
+		)
+		return math.max(baseCamDist, BoundsMod.frameDistance(fitSize, fov, aspect, 0.56))
+	end
+
+	if hatchCameraHook then
+		local campusRoot = if d and d.university then workspace:FindFirstChild("University") else workspace:FindFirstChild("Map")
+		local hatchList = if d and d.university then C.university.eggs else C.school.eggs
+		local standName = hatchList[eggIdx] and hatchList[eggIdx][1]
+		local hatchery = campusRoot and campusRoot:FindFirstChild("Hatchery")
+		hatchCameraHook(if hatchery and standName then hatchery:FindFirstChild(standName) else nil)
 	end
 
 	local stageCF = resolveClearStageCF(origCamCF, baseCamDist, span, stageFolder)
@@ -1798,7 +2105,12 @@ function M.hatch(id, d, send, replay)
 	local sizeConn = U.overlayGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitHud)
 
 	local badgeY = 0
-	if isNewBest then
+	if autoDeleted then
+		local delChip = U.pill(infoWrap, 200, 0, 180, 28, "FEE2E2", "EF4444")
+		delChip.ZIndex = 17
+		L(delChip, "AUTO-DELETED", 6, 2, 168, 24, 13, "B91C1C").Font = U.fonts.display
+		badgeY = 32
+	elseif isNewBest then
 		local bestChip = U.pill(infoWrap, 212, 0, 156, 28, "FEF3C7", "F59E0B")
 		bestChip.ZIndex = 17
 		L(bestChip, "★ NEW BEST!", 6, 2, 144, 24, 13, "B45309").Font = U.fonts.display
@@ -1820,7 +2132,7 @@ function M.hatch(id, d, send, replay)
 	nameLbl.ZIndex = 17
 	U.outline(nameLbl, 2.5)
 
-	local subLbl = L(infoWrap, "Added to your Pets!", 10, badgeY + 78, 560, 24, 15, "CBD5E1")
+	local subLbl = L(infoWrap, if autoDeleted then "Filtered out by Auto-Delete" else "Added to your Pets!", 10, badgeY + 78, 560, 24, 15, if autoDeleted then "FCA5A5" else "CBD5E1")
 	subLbl.Font = U.fonts.display
 	subLbl.ZIndex = 17
 	U.outline(subLbl, 1.4)
@@ -2403,7 +2715,7 @@ function M.mountEggBillboards(map, profile)
 		return lbl
 	end
 
-	local function addScalePetViewport(parent, petId, x, y, w, h, aspect, z, university)
+	local function addScalePetViewport(parent, petId, x, y, w, h, aspect, z, university, list)
 		local vp = Instance.new("ViewportFrame")
 		vp.Position = UDim2.fromScale(x, y)
 		vp.Size = UDim2.fromScale(w, h)
@@ -2429,6 +2741,9 @@ function M.mountEggBillboards(map, profile)
 			center + Vector3.new(math.sin(a) * math.sqrt(1.1764) * dist, 0.22 * dist, math.cos(a) * math.sqrt(1.1764) * dist),
 			center
 		)
+		if list then
+			table.insert(list, { cam = cam, center = center, dist = dist, baseAng = a })
+		end
 		return vp
 	end
 
@@ -2498,13 +2813,14 @@ function M.mountEggBillboards(map, profile)
 			local focusZ = if triggerAnchor then (baseCenter.Z + triggerAnchor.CFrame.Position.Z) * 0.5 else baseCenter.Z
 			local focusPos = Vector3.new(baseCenter.X, 3, focusZ)
 
+			local entryVps = {}
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "EggOdds_" .. standName
 			bb.Adornee = anchor
 			bb.Size = UDim2.fromScale(bbW, bbH)
 			bb.StudsOffset = Vector3.zero
 			bb.StudsOffsetWorldSpace = Vector3.zero
-			bb.MaxDistance = 42
+			bb.MaxDistance = 95
 			bb.LightInfluence = 0
 			bb.AlwaysOnTop = false
 			bb.Active = false
@@ -2549,7 +2865,7 @@ function M.mountEggBillboards(map, profile)
 				addBoardStuds(leftTile, bodyW * 0.42, bodyH * 0.86, 0.52, 0.10, 4, 0.48, "FFFFFF")
 				local oval = makeBox(leftTile, 0.22, 0.66, 0.56, 0.14, "090E1A", 0.5, 4)
 				oval.BackgroundTransparency = 0.78
-				addScalePetViewport(leftTile, passSpec.kind, 0.08, 0.05, 0.84, 0.68, 1.35, 5, passSpec.university)
+				addScalePetViewport(leftTile, passSpec.kind, 0.08, 0.05, 0.84, 0.68, 1.35, 5, passSpec.university, entryVps)
 				local pctPill = makeBox(leftTile, 0.14, 0.74, 0.72, 0.21, accentHex, 0.5, 5, U.ink, 1.6)
 				makeText(pctPill, "100%", 0.06, 0.06, 0.88, 0.88, "FFFFFF", Enum.TextXAlignment.Center, 6, 1.8, 34)
 
@@ -2591,7 +2907,7 @@ function M.mountEggBillboards(map, profile)
 
 					local oval = makeBox(slot, 0.24, 0.58, 0.52, 0.12, "090E1A", 0.5, 4)
 					oval.BackgroundTransparency = 0.78
-					addScalePetViewport(slot, petId, 0.10, 0.04, 0.80, 0.65, 1.55, 5)
+					addScalePetViewport(slot, petId, 0.10, 0.04, 0.80, 0.65, 1.55, 5, nil, entryVps)
 
 					local bonusBadge = makeBox(slot, 0.05, 0.05, 0.46, 0.20, "0F172A", 0.5, 5)
 					bonusBadge.BackgroundTransparency = 0.22
@@ -2649,6 +2965,9 @@ function M.mountEggBillboards(map, profile)
 				bbW = bbW,
 				bbH = bbH,
 				active = false,
+				lod = "sleep",
+				body = body,
+				viewports = entryVps,
 				isPass = isPass,
 				spec = passSpec or stdSpec,
 				accentHex = accentHex,
@@ -2666,6 +2985,34 @@ function M.mountEggBillboards(map, profile)
 	for i = 1, #C.passEggs do
 		createBoard(i, true)
 	end
+
+	local activeSpinEntry = nil
+	local spinAngle, lodAcc = 0, 0
+	local lodConn = RunService.RenderStepped:Connect(function(dt)
+		if not folder.Parent then
+			return
+		end
+		if not activeSpinEntry or not activeSpinEntry.active or activeSpinEntry.lod ~= "near_spin" or U.isReduced() then
+			return
+		end
+		lodAcc += dt
+		if lodAcc < 0.055 then
+			return
+		end
+		local stepDt = lodAcc
+		lodAcc = 0
+		spinAngle = (spinAngle + stepDt * 1.15) % (math.pi * 2)
+		for _, vpInfo in activeSpinEntry.viewports do
+			local a = vpInfo.baseAng + spinAngle
+			vpInfo.cam.CFrame = CFrame.lookAt(
+				vpInfo.center + Vector3.new(math.sin(a) * math.sqrt(1.1764) * vpInfo.dist, 0.22 * vpInfo.dist, math.cos(a) * math.sqrt(1.1764) * vpInfo.dist),
+				vpInfo.center
+			)
+		end
+	end)
+	folder.Destroying:Once(function()
+		lodConn:Disconnect()
+	end)
 
 	return function(d, playerPos, hidden)
 		local bestEntry = nil
@@ -2685,24 +3032,44 @@ function M.mountEggBillboards(map, profile)
 			end
 		end
 
+		activeSpinEntry = nil
 		local touch = U.usesTouch()
+		local bbScale = if U.computeLayout then U.computeLayout(U.gui).billboardScale else 1
 		for _, entry in boards do
-			local show = entry == bestEntry
-			if entry.active ~= show then
+			local dist = if playerPos then (playerPos - entry.focusPos).Magnitude else 999
+			local lod = if hidden or not playerPos or dist > 95
+				then "sleep"
+				elseif dist > 42 then "mid"
+				elseif dist <= 24 then "near_spin"
+				else "near"
+			entry.lod = lod
+			if entry.body and entry.body.Parent then
+				entry.body.Visible = lod ~= "mid"
+			end
+
+			local show = entry == bestEntry and lod ~= "sleep"
+			if show and lod == "near_spin" then
+				activeSpinEntry = entry
+			end
+			if entry.active ~= show or (show and entry.lastScale ~= bbScale) then
+				local newlyShown = show and not entry.active
 				entry.active = show
+				entry.lastScale = bbScale
 				if entry.bb and entry.bb.Parent then
 					entry.bb.Enabled = show
 					if show then
-						if not U.isReduced() then
-							entry.bb.Size = UDim2.fromScale(entry.bbW * 0.86, entry.bbH * 0.86)
-							U.tween(entry.bb, 0.16, { Size = UDim2.fromScale(entry.bbW, entry.bbH) }, Enum.EasingStyle.Back)
+						local tw = entry.bbW * bbScale
+						local th = entry.bbH * bbScale
+						if newlyShown and not U.isReduced() then
+							entry.bb.Size = UDim2.fromScale(tw * 0.86, th * 0.86)
+							U.tween(entry.bb, 0.16, { Size = UDim2.fromScale(tw, th) }, Enum.EasingStyle.Back)
 						else
-							entry.bb.Size = UDim2.fromScale(entry.bbW, entry.bbH)
+							entry.bb.Size = UDim2.fromScale(tw, th)
 						end
 					end
 				end
 				if entry.oldBb and entry.oldBb.Parent then
-					entry.oldBb.Enabled = not show
+					entry.oldBb.Enabled = not show and not hidden
 				end
 			end
 

@@ -121,4 +121,24 @@ function Bounds.bind(player,map,C,U)
 		end
 	end)
 end
+
+function Bounds.box(target: Instance): (Vector3, Vector3)
+	if target:IsA("Model") then
+		local cf, size = target:GetBoundingBox()
+		return cf.Position, size
+	elseif target:IsA("BasePart") then
+		return target.Position, target.Size
+	end
+	return Vector3.zero, Vector3.new(2, 2, 2)
+end
+
+function Bounds.frameDistance(size: Vector3, fovDeg: number, aspect: number, fill: number?): number
+	local eta = math.clamp(fill or 0.65, 0.35, 0.9)
+	local tanV = math.tan(math.rad(fovDeg) * 0.5)
+	local tanH = math.max(0.3, aspect) * tanV
+	local rV = size.Y * 0.5
+	local rH = math.sqrt(size.X * size.X + size.Z * size.Z) * 0.5
+	return math.max(rV / (eta * tanV), rH / (eta * tanH)) + size.Z * 0.5
+end
+
 return Bounds

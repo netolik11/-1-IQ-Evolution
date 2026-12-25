@@ -100,6 +100,41 @@ return function(U, A, C)
 		end)
 	end
 
+	local function buildMilestones(campus, offsetX, arches)
+		local existing = campus:FindFirstChild("Milestones")
+		if existing then
+			existing:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "Milestones"
+		folder.Parent = campus
+
+		for i, spec in arches do
+			local title, accent, lz = spec[1], spec[2], spec[3]
+			local arch = Instance.new("Model")
+			arch.Name = "Arch" .. i
+			arch.Parent = folder
+			for _, side in { -1, 1 } do
+				local colBase = piece(arch, "Base", F(offsetX + side * 23.5, 0.7, lz), V(3.0, 1.4, 2.8), "D6E2F5", Enum.Material.Marble)
+				colBase.CanCollide, colBase.CanQuery, colBase.CanTouch, colBase.CastShadow = false, false, false, false
+				local pillar = piece(arch, "Column", F(offsetX + side * 23.5, 9.5, lz), V(2.4, 17.0, 2.2), "EFF5FF", Enum.Material.SmoothPlastic)
+				pillar.CanCollide, pillar.CanQuery, pillar.CanTouch, pillar.CastShadow = false, false, false, false
+				local cap = piece(arch, "Capital", F(offsetX + side * 23.5, 18.3, lz), V(3.0, 0.8, 2.8), "D6E2F5", Enum.Material.Marble)
+				cap.CanCollide, cap.CanQuery, cap.CanTouch, cap.CastShadow = false, false, false, false
+				local finial = piece(arch, "Finial", F(offsetX + side * 23.5, 21.4, lz), V(1.6, 1.6, 1.6), accent, neon)
+				finial.CanCollide, finial.CanQuery, finial.CanTouch, finial.CastShadow = false, false, false, false
+			end
+			local lintel = piece(arch, "Lintel", F(offsetX, 19.8, lz), V(50.0, 1.6, 2.4), "1E2E52", Enum.Material.SmoothPlastic)
+			lintel.CanCollide, lintel.CanQuery, lintel.CanTouch, lintel.CastShadow = false, false, false, false
+			local trim = piece(arch, "Trim", F(offsetX, 20.8, lz), V(46.0, 0.4, 2.6), accent, neon)
+			trim.CanCollide, trim.CanQuery, trim.CanTouch, trim.CastShadow = false, false, false, false
+			local sign = piece(arch, "Sign", F(offsetX, 22.3, lz), V(22.0, 2.6, 1.4), "1E2E52", Enum.Material.SmoothPlastic)
+			sign.CanCollide, sign.CanQuery, sign.CanTouch, sign.CastShadow = false, false, false, false
+			A.text(sign, string.upper(title), 480, 90, nil, Enum.NormalId.Front).TextColor3 = rgb(accent)
+			A.text(sign, string.upper(title), 480, 90, nil, Enum.NormalId.Back).TextColor3 = rgb(accent)
+		end
+	end
+
 	-- Slots follow a single player. A late arrival can still see the active speed strip.
 	task.spawn(function()
 		local lane = A.model(workspace,"Runway")
@@ -118,14 +153,25 @@ return function(U, A, C)
 			if showcase then
 				for _, p in showcase:GetDescendants() do
 					if p:IsA("BasePart") then
+						p.CastShadow = false
 						pieces[p] = F(-center) * p.CFrame
 					end
 				end
 			else
 				for _, p in group:GetChildren() do
 					if p:IsA("BasePart") and (p.Name=="Crown" or p.Name=="Base" or p.Name=="Shell" or p.Name=="Band") then
+						p.CastShadow = false
 						pieces[p] = F(-center) * p.CFrame
 					end
+				end
+			end
+			for _, desc in group:GetDescendants() do
+				if desc:IsA("ParticleEmitter") then
+					desc:SetAttribute("OrigRate", desc:GetAttribute("OrigRate") or desc.Rate)
+				elseif desc:IsA("PointLight") or desc:IsA("SpotLight") or desc:IsA("SurfaceLight") then
+					desc:SetAttribute("OrigRange", desc:GetAttribute("OrigRange") or desc.Range)
+				elseif desc:IsA("BillboardGui") then
+					desc.MaxDistance = math.max(desc.MaxDistance, 85)
 				end
 			end
 			table.insert(eggs,{center,pieces,showcase~=nil})
@@ -137,6 +183,20 @@ return function(U, A, C)
 		local hall = uni:WaitForChild("Hatchery")
 		for _,v in C.university.eggs do addEgg(hall:WaitForChild(v[1])) end
 		for _,v in C.university.passEggs do addEgg(hall:WaitForChild(v.name)) end
+		buildMilestones(map, 0, {
+			{ "Yard", "2575FC", -43 },
+			{ "Class", "D97706", C.boardZ(4) + 13 },
+			{ "Lab", "0EA5A4", C.boardZ(7) + 13 },
+			{ "Tower", "0EA5E9", C.boardZ(10) + 13 },
+			{ "Academy", "8B5CF6", C.boardZ(13) + 13 },
+			{ "Graduation", "F59E0B", C.boardZ(15) - 14 },
+		})
+		buildMilestones(uni, C.universityX, {
+			{ "Archives", "CC8941", -43 },
+			{ "Engineering", "197973", C.boardZ(6) + 13 },
+			{ "Astronomy", "7469BE", C.boardZ(11) + 13 },
+			{ "Honors Hall", "F59E0B", C.boardZ(15) - 14 },
+		})
 		local exit = uni:WaitForChild("Dimension"):WaitForChild("Portal")
 		emitters[exit] = dust(exit,"59FFE1",true)
 		local portal = map:WaitForChild("Dimension"):WaitForChild("Portal")
