@@ -4,22 +4,49 @@ return function(map,lib,C,A,rb)
 	require("./portraits")(map,lib,C,A,rb)
 	require("./studios")(map,C,A,rb)
 	map.Skins.BillboardGui.TextLabel.Text="SCIENTISTS"
+	local passPets={Solar="Pet16",Lunar="Pet17"}
 	for i,name in {"School","Smart","Genius","Solar","Lunar"} do
 		local group=map.Hatchery[name]
 		local frame=group.Shell.CFrame
-		for _,p in group:GetChildren() do
-			if not table.find({"Plinth","Foot","Halo"},p.Name) then p:Destroy() end
-		end
 		local model=lib["Capsule"..i]:Clone()
 		model.Name="Egg"..i
 		lib[model.Name]:Destroy()
 		model.Parent=lib
-		for _,p in model:GetChildren() do
-			local q=p:Clone()
-			q.CFrame=frame*p.CFrame
-			q.Parent=group
+		for _,p in group:GetChildren() do
+			if not table.find({"Plinth","Foot","Halo"},p.Name) then p:Destroy() end
 		end
-		group.PrimaryPart=group.Shell
+		local petName=passPets[name]
+		if petName then
+			local center=group.Foot.CFrame.Position+V(0,3.45,0)
+			local anchor=rb.Instance.new("Part")
+			anchor.Name="Band"
+			anchor.Size=V(.2,.2,.2)
+			anchor.CFrame=F(center)
+			anchor.Transparency=1
+			anchor.Anchored,anchor.CanCollide,anchor.CanTouch,anchor.CanQuery,anchor.CastShadow=true,false,false,false,false
+			anchor.Parent=group
+			local pet=lib[petName]:Clone()
+			pet.Name="ShowcasePet"
+			local petFrame=F(center)
+			local scale=2.4
+			for _,p in pet:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CFrame=petFrame*F(p.CFrame.Position*scale)*p.CFrame.Rotation
+					p.Size*=scale
+					p.CanQuery,p.CanTouch,p.CanCollide=false,false,false
+					p.Anchored=true
+				end
+			end
+			pet.Parent=group
+			group.PrimaryPart=anchor
+		else
+			for _,p in model:GetChildren() do
+				local q=p:Clone()
+				q.CFrame=frame*p.CFrame
+				q.Parent=group
+			end
+			group.PrimaryPart=group.Shell
+		end
 	end
 	for _,p in map["Student services"]:GetChildren() do
 		if p:IsA("BasePart") and p.CFrame.X>0 and not table.find({"Dais","Rim","Path"},p.Name) then p:Destroy() end

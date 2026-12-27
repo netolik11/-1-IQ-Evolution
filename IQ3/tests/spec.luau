@@ -357,7 +357,7 @@ for _,row in C.zones do if not row[6] then freeMax=math.max(freeMax,row[3]) end 
 for i,row in C.zones do
 	if row[6] then
 		count+=1
-		assert(row[3]>=freeMax and row[3]>paid and C.passes[row[6]]~=nil)
+		assert(row[3]>freeMax and row[3]>paid and C.passes[row[6]]~=nil)
 		paid=row[3]
 		s.d.access={[row[6]]=true}
 		assert(not E.train(s,i,i*10))
@@ -500,13 +500,61 @@ local beforeWins = s.d.wins
 local ev, msg = E.run(s, "Hatch", 1, 0, t, 0)
 assert(ev == "Notice" and msg == "Pet inventory full" and #s.d.pets == C.capacity and s.d.wins == beforeWins)
 
--- Navigator bestZone tie-breaker: preserve index order without coords, pick nearest when coords are given.
+-- Archive outranks even the closest free station on both campuses.
 s = new()
 s.d.iq = 0.5
 assert(C.bestZone(s.d) == 1 and C.bestZone(s.d, 0, 0) == 1)
 s.d.r = 7
 s.d.access = { Archive = true }
 assert(C.bestZone(s.d) == 4)
-assert(C.bestZone(s.d, -90, 20) == 7 and C.bestZone(s.d, -42, -12) == 4)
+for _,university in {false,true} do
+	s.d.university=university
+	local zones=C.catalog(s.d).zones
+	assert(C.bestZone(s.d, -90, 20)==4 and C.bestZone(s.d, -42, -12)==4)
+	assert(zones[4][3]==(if university then 100 else 50))
+	assert(zones[7][3]<zones[4][3] and zones[4][3]<zones[6][3] and zones[6][3]<zones[8][3])
+end
 
 print("6-rarity odds, Egg 1/2 multipliers, eased R0-R5 tables and Phase 5 AutoDelete/capacity verified")
+
+-- Hints follow full board HP, including balance edits and Honors scaling.
+local function checkHints(index, scale, university)
+	for _,delta in {-0.01,0,0.01} do
+		s=new()
+		s.d.index,s.d.scale,s.d.university=index,scale,university
+		local hp=C.board(s.d)[1]
+		s.d.iq=hp*1.5+delta
+		assert(run("Start",index)=="Start")
+		assert(s.b.maxHP==hp and s.b.key==nil)
+		local pair=s.b.redChoices
+		if delta<0 then
+			assert(pair==nil)
+		else
+			assert(#pair==2 and pair[1]<pair[2] and pair[1]>=1 and pair[2]<=4)
+			assert(not table.find(pair,s.key))
+			local event, leakedAnswer = run("Answer",s.b.id,pair[1])
+			assert(event=="Miss" and leakedAnswer==nil and s.b.redChoices==pair)
+			t+=1
+			assert(run("Answer",s.b.id,pair[2])=="Miss" and s.b.redChoices==pair)
+			t+=1
+			local other=10-s.key-pair[1]-pair[2]
+			assert(run("Answer",s.b.id,other)=="Miss" and s.b.redChoices==pair)
+			assert(run("Exit")=="Return")
+			assert(run("Start",index)=="Start" and s.b.redChoices==pair)
+			assert(run("Answer",s.b.id,s.key)=="Victory")
+		end
+	end
+end
+for i in C.boards do
+	checkHints(i,1,false)
+	checkHints(i,2,true)
+end
+local originalHP=C.boards[1][1]
+C.boards[1][1]=137
+checkHints(1,3,false)
+C.boards[1][1]=originalHP
+s=new()
+s.d.iq=originalHP*.75
+assert(run("Start",1)=="Start" and not s.b.redChoices)
+assert(run("Answer",s.b.id,s.key)=="Hit" and s.b.hp==originalHP*.25 and not s.b.redChoices)
+print("Two incorrect hints at 1.5x full HP: all boards, retries, damage, Honors and altered HP passed")

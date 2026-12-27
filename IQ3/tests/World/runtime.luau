@@ -292,7 +292,9 @@ for _,level in {0,1,3,5,7,16,0} do
 		local locked = not C.canTrain(d,i)
 		assert(map["Target"..i].Highlight.Enabled == locked)
 		local sign=map["Study courts"][string.format("Bay %02d",i)].Station.SurfaceGui
-		assert(sign.Enabled~=locked and pad.BillboardGui.Enabled==locked)
+		assert(sign.Enabled~=locked and pad.BillboardGui.Enabled)
+		assert(pad.BillboardGui.AccessIcon.Visible==locked)
+		assert(pad.BillboardGui.IQMultiplier.Text=="×"..v[3].." IQ")
 		assert(pad.BillboardGui.TextLabel.Text==(if v[6] then "" else tostring(v[2])))
 		local source=rs.Library["Source"..i]
 		assert(source.PrimaryPart and source:FindFirstChild(if i==8 then "Key" elseif i==6 then "Selector" else "Leaf"))

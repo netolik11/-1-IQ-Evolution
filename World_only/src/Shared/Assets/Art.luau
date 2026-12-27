@@ -69,7 +69,7 @@ function A.book(parent, cf, col)
 	end
 	m:Destroy()
 end
-local PET_MODELS = { 1, 2, 3, 4, 5, 10, 6, 7, 8, 9, 14, 15, 16, 17 }
+local PET_MODELS = { 1, 2, 3, 4, 5, 10, 6, 7, 8, 9, 14, 15, 16, 17, 11, 12, 13 }
 function A.pet(parent, id, university)
 	local modelId = PET_MODELS[id] or id
 	local pet = A.copy("Pet" .. modelId, parent)

@@ -132,7 +132,9 @@ for _,reduced in {true,false} do
 				local h=math.tan(math.rad(fov/2))
 				for _,side in {-1,1} do
 					local ray=f.LookVector-f.UpVector*h+f.RightVector*(side*h*aspect)
-					assert(ray.Y>0,"ground exposed at "..u)
+					-- The lens eases into its full offset at Y=4.95+14.
+					assert(eye.Y+50*ray.Y>0,"ground in near view at "..u)
+					if here.Y>=18.95 and u<=.86 then assert(ray.Y>0,"ground exposed at "..u) end
 				end
 			end
 		end

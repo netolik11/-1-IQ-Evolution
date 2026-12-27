@@ -17,6 +17,59 @@ env.script={Parent={Quadrangle=quad}}
 env.require=function(m) return m end
 local clone=loadModule(world.University.Source)
 local u=clone(map,C,A)
+-- Validate the actual disks in both galleries, including the detached upper rims.
+local effectsFolder=data:GetService("StarterPlayer").StarterPlayerScripts.Campus.Effects
+local nav=loadModule(effectsFolder.Navigator.Source)
+for _,campus in {map,u} do
+	local d={university=campus==u,skin=1,owned={true},wins=0,r=0}
+	local catalog=C.catalog(d)
+	local paint=loadModule(effectsFolder.StandFloors.Source)(campus,C)
+	local original={}
+	for _,part in campus["Honor stands"]:GetDescendants() do
+		if part.Name=="Rim" or part.Name=="Pedestal" then original[part]=part.Color end
+	end
+	local function check(i,hex)
+		local count=0
+		for part,color in original do
+			if (part.CFrame.Position-campus["Look"..i].CFrame.Position).Magnitude<4 then
+				assert(part.Color==(if hex then rb.Color3.fromHex(hex) else color),campus.Name..i)
+				count+=1
+			end
+		end
+		assert(count==(if i>10 then 2 else 1),i)
+	end
+	paint(d)
+	check(1,"29D969")
+	for i=2,15 do
+		local figure=assert(nav.standPortrait(campus,i))
+		assert(figure.Name=="Portrait"..i and figure.Parent.Parent==campus["Honor stands"])
+		check(i,"F03845")
+		d.wins=catalog.skins[i][2]
+		paint(d)
+		check(i,"FFDD32")
+		if i<15 then check(i+1,"F03845") end
+		d.skin,d.owned[i],d.wins=i,true,0
+		paint(d)
+		check(i,"29D969")
+		check(i-1,nil)
+	end
+	C.displayCampus(d)
+	local show=loadModule(effectsFolder.Training.Source)(campus,C)
+	for _,r in {0,7} do
+		d.r=r
+		d.access=if r==7 then {Archive=true,Library=true,Computer=true} else {}
+		show(d)
+		for i,row in catalog.zones do
+			local gui=campus["Zone"..i].BillboardGui
+			local locked=not C.canTrain(d,i)
+			assert(gui.Enabled and gui.AccessIcon.Visible==locked)
+			assert(gui.IQMultiplier.Text=="×"..row[3].." IQ")
+			assert(gui.IQMultiplier.Position.Y.Offset==(if locked then 48 else 24))
+		end
+	end
+end
+C.displayCampus({})
+print("30 stand colors, upper rims, unlocks and 16 multiplier labels passed")
 assert(u.Dimension.Portal.ProximityPrompt.ObjectText=="School")
 assert(u["Sky Academy"].Observatory.University.SurfaceGui.TextLabel.Text=="UNIVERSITY")
 for i,v in C.skins do

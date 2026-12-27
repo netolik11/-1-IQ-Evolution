@@ -1,13 +1,13 @@
 -- Camera-facing lock indicator. The two arrows are drawn without an external asset ID.
-local function lockBadge(gui, paid)
-	gui.Size=UDim2.fromOffset(if paid then 48 else 98,46)
+local function lockBadge(gui, paid, gain)
+	gui.Size=UDim2.fromOffset(112,78)
 	gui.StudsOffsetWorldSpace=Vector3.new(0,7.9,0)
 	gui.MaxDistance=44
 	gui.AlwaysOnTop=true
 	local icon=Instance.new("Frame")
 	icon.Name="AccessIcon"
 	icon.Size=UDim2.fromOffset(44,44)
-	icon.Position=UDim2.fromOffset(2,1)
+	icon.Position=UDim2.fromOffset(if paid then 34 else 9,1)
 	icon.BackgroundTransparency=1
 	icon.Parent=gui
 	local function segment(x,y,w,h,angle,hex)
@@ -42,9 +42,29 @@ local function lockBadge(gui, paid)
 		end
 	end
 	local caption=gui.TextLabel
-	caption.Position=UDim2.fromOffset(46,0)
+	caption.Position=UDim2.fromOffset(53,0)
 	caption.Size=UDim2.fromOffset(50,44)
 	caption.TextStrokeTransparency=0
+	local multiplier=Instance.new("TextLabel")
+	multiplier.Name="IQMultiplier"
+	multiplier.Size=UDim2.fromOffset(108,28)
+	multiplier.BackgroundColor3=Color3.fromHex("111B38")
+	multiplier.BackgroundTransparency=.12
+	multiplier.BorderSizePixel=0
+	multiplier.Font=Enum.Font.GothamBlack
+	multiplier.TextSize=19
+	multiplier.TextColor3=Color3.fromHex("FFEA82")
+	multiplier.Text="×"..gain.." IQ"
+	multiplier.Parent=gui
+	local corner=Instance.new("UICorner")
+	corner.CornerRadius=UDim.new(0,12)
+	corner.Parent=multiplier
+	return function(locked)
+		gui.Enabled=true
+		icon.Visible=locked
+		caption.Visible=locked and not paid
+		multiplier.Position=UDim2.fromOffset(2,if locked then 48 else 24)
+	end
 end
 
 return function(map,C)
@@ -73,7 +93,7 @@ return function(map,C)
 		outline.Parent=target
 		local badge=pad:WaitForChild("BillboardGui")
 		badge:WaitForChild("TextLabel")
-		lockBadge(badge,v[6]~=nil)
+		local showBadge=lockBadge(badge,v[6]~=nil,v[3])
 		badge.TextLabel.Text=if v[6] then "" else tostring(v[2])
 		local sign=bay:WaitForChild("Station"):WaitForChild("SurfaceGui"):WaitForChild("TextLabel")
 		sign.Text=v[1].."  ×"..v[3]
@@ -100,7 +120,7 @@ return function(map,C)
 				p.MaterialVariant=if locked then "" else original[3]
 			end
 			for gui,enabled in labels do gui.Enabled=enabled and not locked end
-			badge.Enabled=locked
+			showBadge(locked)
 			sign.Parent.Enabled=not locked
 		end
 	end

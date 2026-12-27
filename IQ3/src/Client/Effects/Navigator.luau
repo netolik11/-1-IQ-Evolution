@@ -3,6 +3,14 @@ local Players = game:GetService("Players")
 
 local Navigator = {}
 
+-- Gallery bounds include the whole terrace. Highlight only the desired figure.
+function Navigator.standPortrait(map, index)
+	local gallery = map:FindFirstChild("Honor stands")
+	if not gallery then return nil end
+	local display = gallery:FindFirstChild(string.format("Look %02d", index)) or gallery:FindFirstChild("Look" .. index)
+	return display and display:FindFirstChild("Portrait" .. index)
+end
+
 local MAX_POINTS = 28
 local SEGMENT_COUNT = MAX_POINTS - 1
 local COMPUTE_INTERVAL = 0.25
@@ -678,7 +686,7 @@ function Navigator.new(U, C)
 						target = stand,
 						goalFloor = findClearApproach(info, cPos.X, cPos.Z, rootPos, halfR, 4.8, false),
 						arrowPos = Vector3.new(cPos.X, math.clamp(cPos.Y + cSize.Y * 0.5 + 1.2, baseY + 3.6, baseY + 6.4), cPos.Z),
-						adornees = collectNearbyTopItems(info, cPos.X, cPos.Z, 4.2, { stand }),
+						adornees = { Navigator.standPortrait(map, nextSk) },
 					}
 				end
 			end

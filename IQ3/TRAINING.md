@@ -24,7 +24,7 @@
 | 1 | Детский журнал (Kids Magazine) | ×1 | Сразу | — |
 | 2 | Учебник математики (Math Book) | ×3 | 1 перерождение | — |
 | 3 | Атлас (World Atlas) | ×7 | 3 перерождения | — |
-| 4 | Научный архив (Science Archive) | ×25 | 99 Robux | Archive |
+| 4 | Научный архив (Science Archive) | ×50 | 99 Robux | Archive |
 | 5 | Энциклопедия (Encyclopedia) | ×14 | 5 перерождений | — |
 | 6 | Электронная библиотека (Digital Library) | ×100 | 199 Robux | Library |
 | 7 | Научный журнал (Research Journal) | ×25 | 7 перерождений | — |

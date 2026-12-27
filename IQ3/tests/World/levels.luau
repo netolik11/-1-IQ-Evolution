@@ -44,6 +44,15 @@ for _,dims in {{1920,1080,false},{1280,720,false},{800,600,false},{844,390,true}
 	local width = bar.Size.X.Offset * bar.UIScale.Scale
 	assert(width < w and width > 260)
 	if not touch then assert((w-width)/2 > w*.015+268*s) end
+	-- Exercise the layout passed by Bootstrap, including the bottom safe area.
+	local available = w - 24
+	resize(s,touch,{
+		portrait=h>w, landscapeTouch=touch and w>h, h=h, availW=available,
+		corridorW=math.round(available*.52), levelOffsetX=0, safeTop=8, safeBot=21,
+	})
+	assert(bar.AnchorPoint.Y==1 and bar.Position.Y.Scale==1 and bar.Position.Y.Offset==-21)
+	assert(bar.Position.X.Scale==.5 and bar.Position.X.Offset==0)
+	assert(bar.Size.X.Offset*bar.UIScale.Scale<=available+0.01)
 end
 local panel = bar.Panel
 local d = {iq=0, r=0, pending=0}

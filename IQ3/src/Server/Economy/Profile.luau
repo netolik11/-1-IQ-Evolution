@@ -11,6 +11,7 @@ return function(C)
 			skin = 1,
 			owned = { true },
 			pets = {},
+			petCatalog = 2,
 			discovered = {},
 			autoDelete = {},
 			serial = 0,
@@ -39,6 +40,24 @@ return function(C)
 			assert(v == true)
 		end
 	end
+	-- Old three-egg IDs map to the same species, not the same slot in today's eggs.
+	-- 13/14 in the new catalog are pass-only and never stored in the regular bag.
+	local oldKinds = {1,2,3,4,5,7,8,9,10,6,15,16,17,11,12}
+	local function migratePets(d)
+		if d.petCatalog == 2 then return end
+		assert(d.petCatalog == nil or d.petCatalog == 1)
+		local old = d.petCatalog == 1 or (d.discovered == nil and d.autoDelete == nil)
+		for _,pet in d.pets do
+			local kind = pet.kind
+			if old or kind == 13 or kind == 14 or kind == 15 then
+				pet.kind = assert(oldKinds[kind], "Invalid legacy pet")
+				if d.discovered and (kind == 13 or kind == 14) then
+					d.discovered[C.petCode(pet):sub(1,1)..kind] = nil
+				end
+			end
+		end
+		d.petCatalog = 2
+	end
 	function P.read(d)
 		if d == nil then
 			return P.new()
@@ -61,6 +80,7 @@ return function(C)
 				assert(C.passEggByKey[key] ~= nil and type(value) == "boolean")
 			end
 		end
+		migratePets(d)
 		local inactive = d.otherCampus
 		if inactive then
 			local other = P.new()
@@ -68,6 +88,7 @@ return function(C)
 			other.university = not d.university
 			if inactive.pets ~= nil or inactive.serial ~= nil then
 				other.pets,other.serial = inactive.pets,inactive.serial
+				other.petCatalog = 1
 			end
 			P.read(other)
 		end
@@ -124,6 +145,7 @@ return function(C)
 			assert(type(p.university)=="boolean")
 			integer(p.id, d.serial)
 			integer(p.kind, #C.pets)
+			assert(p.kind ~= 13 and p.kind ~= 14, "Pass pet in regular inventory")
 			assert(p.kind > 0 and p.id > 0 and not seen[p.id] and type(p.on) == "boolean" and type(p.lock) == "boolean")
 			seen[p.id] = true
 			if p.on then

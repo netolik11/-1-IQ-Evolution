@@ -838,7 +838,7 @@ function M.show(name, d, send, replay, keep, selection)
 			spinConn:Disconnect()
 		end)
 	elseif name == "Pets" then
-		local sDisc, uDisc, totalDisc, maxDisc = C.indexCounts(d)
+		local sDisc, uDisc, totalDisc, maxDisc, schoolMax, uniMax = C.indexCounts(d)
 		local invBtn = B(
 			p,
 			"Inventory (" .. #(d.pets or {}) .. " / " .. C.capacity .. ")",
@@ -877,8 +877,8 @@ function M.show(name, d, send, replay, keep, selection)
 		if petsView == "Index" then
 			local filters = {
 				{ id = "All", text = "All (" .. totalDisc .. "/" .. maxDisc .. ")", x = 16, w = 188, colHex = U.blue },
-				{ id = "School", text = "School (" .. sDisc .. "/" .. #C.school.pets .. ")", x = 212, w = 196, colHex = U.green },
-				{ id = "University", text = "University (" .. uDisc .. "/" .. #C.university.pets .. ")", x = 416, w = 200, colHex = U.purple },
+				{ id = "School", text = "School (" .. sDisc .. "/" .. schoolMax .. ")", x = 212, w = 196, colHex = U.green },
+				{ id = "University", text = "University (" .. uDisc .. "/" .. uniMax .. ")", x = 416, w = 200, colHex = U.purple },
 			}
 			for _, fSpec in filters do
 				local selF = indexWorldFilter == fSpec.id
@@ -936,10 +936,11 @@ function M.show(name, d, send, replay, keep, selection)
 					local passEntry = if k > 12 then ws.catalog.passEggs[k - 12] else nil
 					local disc = (d.discovered ~= nil and d.discovered[code] == true)
 						or (passEntry ~= nil and C.has(d, passEntry.key))
+					if k > 14 and not disc then continue end
 					local rIdx = C.petRarity(k)
 					local rarColor = colors[rIdx] or "64748B"
 					local eggIdx = C.petEggIndex(k)
-					local srcLabel = if k > 12 then "Pass" else ("Egg " .. (eggIdx or 1))
+					local srcLabel = if k > 14 then "Legacy" elseif passEntry then "Pass" else ("Egg " .. (eggIdx or 1))
 					local card = U.card(scroll, 0, 0, 143, 132, {
 						bg = if disc then (U.cardBg or "FFFFFF") else (U.cardAlt or "EAF1FF"),
 						stroke = if disc then rarColor else (U.borderSubtle or "CBD8EE"),
@@ -1053,7 +1054,7 @@ function M.show(name, d, send, replay, keep, selection)
 			return
 		end
 		local v = d.pets[page]
-		local tier = (v.kind - 1) % #C.odds + 1
+		local tier = C.petRarity(v.kind)
 		local tierHex = colors[tier] or colors[1]
 		local petStage = U.viewport(p, A.pet(nil, v.kind, v.university), 16, yInv, 236, 244, tierHex)
 		local origin = U.pill(petStage, 10, 208, 120, 26, if v.university then "EDE9FE" else "DBEAFE", U.borderSubtle)

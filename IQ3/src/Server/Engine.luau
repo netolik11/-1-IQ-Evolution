@@ -43,6 +43,20 @@ return function(C, question)
 			}
 			s.challenge = q
 		end
+		-- Use the full, difficulty-adjusted board HP, never its remaining health.
+		b.redChoices = nil
+		if s.d.iq >= b.maxHP * 1.5 then
+			-- Keep the same pair when reopening an unanswered question. Only the two wrong indices go to the client.
+			if s.hintQuestion ~= q then
+				local wrong = {}
+				for i = 1, 4 do
+					if i ~= q.key then table.insert(wrong, i) end
+				end
+				table.remove(wrong, math.random(#wrong))
+				s.hintQuestion, s.hintPair = q, wrong
+			end
+			b.redChoices = s.hintPair
+		end
 		b.text, b.options, s.key, b.subject, b.level = q.text, q.options, q.key, q.subject, q.level
 	end
 	function E.tick(s, t, day)
@@ -111,11 +125,10 @@ return function(C, question)
 				return
 			end
 			local k = s.key
-			local was = b.options[k]
 			if k ~= y then
 				ask(s)
 				b.ready = t + 0.82
-				return "Miss", was
+				return "Miss"
 			end
 			s.challenge = nil
 			b.hp = math.max(0, math.round((b.hp - d.iq) * 1e5) / 1e5)
@@ -155,7 +168,8 @@ return function(C, question)
 			if d.iq <= 0 then
 				return "Notice", "Study first to gain IQ!"
 			end
-			s.b = { finish = t + C.duration, ready = t, hp = C.board(d)[1], index = x }
+			local hp = C.board(d)[1]
+			s.b = { finish = t + C.duration, ready = t, hp = hp, maxHP = hp, index = x }
 			d.step = math.max(4, d.step)
 			ask(s)
 			return "Start"

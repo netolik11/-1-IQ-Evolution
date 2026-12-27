@@ -790,7 +790,7 @@ end
 
 local modalTitle, clockLabel, timerPill, bar, hpLabel, problem, choices, busy, streakLbl, qStage, qPop
 local examStreak = 0
-local tileColors = { U.blue, U.purple, U.teal, U.pink }
+local tileColors = { U.blue, U.purple, U.teal, "EBA31A" }
 
 local function answer(i)
 	if not b or busy or U.mode ~= "Exam" then
@@ -798,7 +798,9 @@ local function answer(i)
 	end
 	busy = true
 	send("Answer", b.id, i)
-	U.setButtonColor(choices[i], U.gold)
+	if not b.redChoices or not table.find(b.redChoices, i) then
+		U.setButtonColor(choices[i], U.gold)
+	end
 	local id = b.id
 	task.delay(0.9, function()
 		if b and b.id == id then
@@ -816,13 +818,14 @@ local function question()
 	problem.Text = b.text .. (if b.text:find("?", 1, true) then "" else " ?")
 	for i, v in b.options do
 		U.setCaption(choices[i], tostring(v))
-		U.setButtonColor(choices[i], tileColors[i])
+		local marked = b.redChoices ~= nil and table.find(b.redChoices, i) ~= nil
+		U.setButtonColor(choices[i], if marked then "DC2036" else tileColors[i])
 	end
 	U.focus(choices[1])
 end
 
 local function health()
-	local max = C.board(d)[1]
+	local max = b.maxHP
 	local ratio = math.clamp(b.hp / max, 0, 1)
 	hpLabel.Text = f(b.hp) .. " / " .. f(max) .. " HP"
 	bar.BackgroundColor3 = col(if ratio > 0.5 then U.green elseif ratio > 0.22 then U.gold else U.red)
@@ -868,7 +871,7 @@ local function exam()
 			textSize = 23,
 			radius = 12,
 			lip = 5,
-			skinKey = "answer" .. i,
+			skinKey = if i == 4 then nil else "answer" .. i,
 			pillShape = true,
 		})
 	end
@@ -901,7 +904,10 @@ local function exam()
 end
 
 local stands = {}
+local bindFloors = require(script.Parent.Effects.StandFloors)
+local updateFloors
 local function updateStands()
+	updateFloors(d)
 	local nextSkin = C.nextSkin(d)
 	for i, prompt in stands do
 		local owned = d.owned[i]
@@ -943,12 +949,13 @@ mountCampus = function()
 	updateEggBoards = M.mountEggBillboards(map,d)
 	nav.mountCampus(map)
 	if bindings[map] then
-		stands, updateTraining = table.unpack(bindings[map])
+		stands, updateTraining, updateFloors = table.unpack(bindings[map])
 		return
 	end
 	stands = {}
 	updateTraining = bindTraining(map,C)
-	bindings[map] = {stands,updateTraining}
+	updateFloors = bindFloors(map,C)
+	bindings[map] = {stands,updateTraining,updateFloors}
 	for i, v in C.zones do
 		if v[6] then
 			local pad = map:WaitForChild("Zone" .. i)
@@ -1119,12 +1126,11 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 				qStage.Position = D(22, 110)
 				U.tween(qStage, 0.18, { Position = D(16, 110) }, Enum.EasingStyle.Back)
 			end
-			problem.Text = "Correct:  " .. value
 		end
 		U.cue(if hit then "correct" else "mistake")
-		for _, o in choices do
+		for i, o in choices do
 			if U.getButtonColor(o) == U.gold then
-				U.setButtonColor(o, if hit then U.green else U.red)
+				U.setButtonColor(o, if hit then U.green elseif b.redChoices then tileColors[i] else U.red)
 			end
 		end
 		local id = b.id

@@ -161,7 +161,7 @@ held.ZIndex = 2
 local TILE_SZ = 92
 local TILE_GAP = 8
 local DOCK_W = TILE_SZ * 2 + TILE_GAP
-local SHOP_H = 46
+local SHOP_H = 54
 local SHOP_LIP = 4
 local dockWrap = anchor(0.015, 0.41, 0, 0.5, DOCK_W, (SHOP_H + SHOP_LIP) + TILE_GAP + (TILE_SZ + 6) * 3 + TILE_GAP * 2, U.navy)
 dockWrap.Name = "LeftDock"
@@ -187,9 +187,9 @@ end, TILE_SZ, {
 	lip = SHOP_LIP,
 	radius = 13,
 	label = "SHOP",
-	iconSize = 32,
-	iconX = 44,
-	textSize = 22,
+	iconSize = 36,
+	iconX = 12,
+	textSize = 44,
 	horizontal = true,
 })
 shopTile.Name = "ShopButton"
@@ -295,7 +295,7 @@ local function updateInputMode()
 		local topLimit = safeTop + tipH
 		local botLimit = h - safeBot - math.round(174 * sLeft)
 		local freeH = math.max(120, botLimit - topLimit - 8)
-		local sDock = math.min(sLeft, freeH / 368)
+		local sDock = math.min(sLeft, freeH / 376)
 		local leftColW = math.max(268 * sLeft, DOCK_W * sDock)
 		lay.corridorW = w - 2 * (safeSide + leftColW + 16)
 		lay.levelOffsetX = 0
@@ -370,12 +370,12 @@ iqCard.Active = true
 winCard.Active = true
 
 local dockSpecs = {
-	{ name = "Rewards", label = "Rewards", icon = "gift", color = U.green, skinKey = "rewards" },
-	{ name = "Rebirth", label = "Rebirth", icon = "sparkles", color = U.purple, skinKey = "rebirth" },
-	{ name = "VIP", label = "×3 Wins", icon = "trophy", color = U.purple, textSize = 17 },
-	{ name = "Pets", label = "Pets", icon = "paw", color = U.gold, skinKey = "pets" },
-	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 66 },
-	{ name = "Honors", label = "Badges", icon = "trophy", color = U.blue, skinKey = "eggs", textSize = 18 },
+	{ name = "Rewards", label = "Rewards", icon = "gift", color = U.green, skinKey = "rewards", textSize = 22 },
+	{ name = "Rebirth", label = "Rebirth", icon = "sparkles", color = U.purple, skinKey = "rebirth", textSize = 22 },
+	{ name = "Index", label = "Index", icon = "book", color = U.teal, iconSize = 48, iconY = 21, textSize = 24 },
+	{ name = "Pets", label = "Pets", icon = "paw", color = U.gold, skinKey = "pets", textSize = 24 },
+	{ name = "Settings", label = "Settings", icon = "gear", color = "5B6B88", skinKey = "settings", iconSize = 64, textSize = 21 },
+	{ name = "Honors", label = "Badges", icon = "trophy", color = U.blue, skinKey = "eggs", textSize = 23 },
 }
 shopTile.SelectionGained:Connect(function()
 	lastDockBtn = shopTile
@@ -393,7 +393,8 @@ for i, spec in dockSpecs do
 		label = spec.label,
 		skinKey = spec.skinKey,
 		iconSize = spec.iconSize,
-		textSize = spec.textSize or 18,
+		iconY = spec.iconY,
+		textSize = spec.textSize or 23,
 	})
 	btn.LayoutOrder = i
 	btn.SelectionGained:Connect(function()
@@ -761,6 +762,14 @@ local function refresh()
 				stLbl.Text = if rebPct ~= nil then (rebPct .. "%") else "MAX"
 				stLbl.TextColor3 = col(if rebPct == nil or rebPct >= 100 then "4ADE80" elseif rebPct >= 50 then "FDE047" else "FFFFFF")
 			end
+		elseif btn.Name == "Index" then
+			local stLbl = btn:FindFirstChild("Status")
+			if stLbl and stLbl:IsA("TextLabel") then
+				local _, _, totalDisc, maxDisc = C.indexCounts(d)
+				stLbl.Visible = true
+				stLbl.Text = totalDisc .. "/" .. maxDisc
+				stLbl.TextColor3 = col(if totalDisc >= maxDisc then "4ADE80" else "CCFBF1")
+			end
 		end
 		if btn.Name == "Rebirth" or btn.Name == "Rewards" or btn.Name == "Pets" then
 			U.setPulse(btn, showAlert)
@@ -781,7 +790,7 @@ end
 
 local modalTitle, clockLabel, timerPill, bar, hpLabel, problem, choices, busy, streakLbl, qStage, qPop
 local examStreak = 0
-local tileColors = { U.blue, U.purple, U.teal, U.pink }
+local tileColors = { U.blue, U.purple, U.teal, "EBA31A" }
 
 local function answer(i)
 	if not b or busy or U.mode ~= "Exam" then
@@ -789,7 +798,9 @@ local function answer(i)
 	end
 	busy = true
 	send("Answer", b.id, i)
-	U.setButtonColor(choices[i], U.gold)
+	if not b.redChoices or not table.find(b.redChoices, i) then
+		U.setButtonColor(choices[i], U.gold)
+	end
 	local id = b.id
 	task.delay(0.9, function()
 		if b and b.id == id then
@@ -807,13 +818,14 @@ local function question()
 	problem.Text = b.text .. (if b.text:find("?", 1, true) then "" else " ?")
 	for i, v in b.options do
 		U.setCaption(choices[i], tostring(v))
-		U.setButtonColor(choices[i], tileColors[i])
+		local marked = b.redChoices ~= nil and table.find(b.redChoices, i) ~= nil
+		U.setButtonColor(choices[i], if marked then "DC2036" else tileColors[i])
 	end
 	U.focus(choices[1])
 end
 
 local function health()
-	local max = C.board(d)[1]
+	local max = b.maxHP
 	local ratio = math.clamp(b.hp / max, 0, 1)
 	hpLabel.Text = f(b.hp) .. " / " .. f(max) .. " HP"
 	bar.BackgroundColor3 = col(if ratio > 0.5 then U.green elseif ratio > 0.22 then U.gold else U.red)
@@ -859,7 +871,7 @@ local function exam()
 			textSize = 23,
 			radius = 12,
 			lip = 5,
-			skinKey = "answer" .. i,
+			skinKey = if i == 4 then nil else "answer" .. i,
 			pillShape = true,
 		})
 	end
@@ -892,7 +904,10 @@ local function exam()
 end
 
 local stands = {}
+local bindFloors = require(script.Parent.Effects.StandFloors)
+local updateFloors
 local function updateStands()
+	updateFloors(d)
 	local nextSkin = C.nextSkin(d)
 	for i, prompt in stands do
 		local owned = d.owned[i]
@@ -934,12 +949,13 @@ mountCampus = function()
 	updateEggBoards = M.mountEggBillboards(map,d)
 	nav.mountCampus(map)
 	if bindings[map] then
-		stands, updateTraining = table.unpack(bindings[map])
+		stands, updateTraining, updateFloors = table.unpack(bindings[map])
 		return
 	end
 	stands = {}
 	updateTraining = bindTraining(map,C)
-	bindings[map] = {stands,updateTraining}
+	updateFloors = bindFloors(map,C)
+	bindings[map] = {stands,updateTraining,updateFloors}
 	for i, v in C.zones do
 		if v[6] then
 			local pad = map:WaitForChild("Zone" .. i)
@@ -1110,12 +1126,11 @@ RS.Feed.OnClientEvent:Connect(function(event, value, data, fight, clickId, earne
 				qStage.Position = D(22, 110)
 				U.tween(qStage, 0.18, { Position = D(16, 110) }, Enum.EasingStyle.Back)
 			end
-			problem.Text = "Correct:  " .. value
 		end
 		U.cue(if hit then "correct" else "mistake")
-		for _, o in choices do
+		for i, o in choices do
 			if U.getButtonColor(o) == U.gold then
-				U.setButtonColor(o, if hit then U.green else U.red)
+				U.setButtonColor(o, if hit then U.green elseif b.redChoices then tileColors[i] else U.red)
 			end
 		end
 		local id = b.id
@@ -1278,7 +1293,7 @@ end)
 
 
 RunService.RenderStepped:Connect(function(dt)
-	if nav.step then nav.step() end
+	nav.step()
 	focusCam.step(dt, { d = d, map = map, starting = starting, stop = stop })
 end)
 

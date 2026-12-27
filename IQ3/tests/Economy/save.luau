@@ -132,7 +132,7 @@ migrated.autoDelete["6"] = true
 local roundDisc = profile(C).read(serde.decode("json", serde.encode("json", migrated)))
 assert(roundDisc.discovered.S2 == true and roundDisc.discovered.U5 == true and roundDisc.autoDelete["1"] == true and roundDisc.autoDelete["6"] == true)
 
-for _, badCode in { "X99", "S15", "S0", "U15" } do
+for _, badCode in { "X99", "S18", "S0", "U18" } do
 	local bad = profile(C).new()
 	bad.discovered[badCode] = true
 	assert(not pcall(profile(C).read, bad), "Expected failure on code: " .. badCode)
@@ -148,3 +148,55 @@ badFiltFloat.autoDelete["1.0"] = true
 assert(not pcall(profile(C).read, badFiltFloat))
 
 print("Both legacy inventory directions, ID collisions, 240 pets, Pet Index migration and repeat JSON rejoin passed")
+
+-- Old three-egg saves. Check identity in both worlds, not just inventory size.
+local function same(a,b)
+	if type(a)~="table" then assert(a==b) return end
+	for k,v in a do same(v,b[k]) end
+	for k in b do assert(a[k]~=nil) end
+end
+local function copyData(v)
+	return serde.decode("json",serde.encode("json",v))
+end
+local oldPets={
+	{"Pencil Pet","Eraser Pet","Notebook Pet","Calculator Pet","Golden Book","Smart Owl","Mini Teacher","Science Frog","Robot Assistant","Diamond Brain","Genius Cat","Professor Dog","Atom Pet","Quantum Robot","Galaxy Brain Pet"},
+	{"Quill Scout","Chalk Puff","Thesis Tome","Graph Bot","Laurel Codex","Library Owl","Tiny Dean","Pond Scholar","Lab Droid","Sapphire Mind","Campus Lynx","Alumni Hound","Ion Sprite","Photon Bot","Cosmic Mind"},
+}
+local P=profile(C)
+local d=P.new()
+d.petCatalog,d.discovered,d.autoDelete=nil,nil,nil
+d.iq,d.peak,d.wins,d.r,d.pending,d.index,d.best=512.75,999,543,3,12,4,15
+d.skin,d.owned,d.serial,d.settings.Reduced=2,{true,true},30,true
+d.otherCampus={skin=1,owned={true},best=3,index=1,scale=1}
+for id=1,30 do
+	d.pets[id]={kind=(id-1)%15+1,id=id,on=id%10==0,lock=id%2==0,university=id>15}
+end
+local fixed=P.read(copyData(d))
+for k,v in d do if k~="pets" then same(v,fixed[k]) end end
+for i,pet in fixed.pets do
+	local original=d.pets[i]
+	assert(C.petName(pet)==oldPets[if i>15 then 2 else 1][original.kind])
+	assert(pet.on==original.on and pet.lock==original.lock and pet.id==i and pet.university==original.university)
+	assert(fixed.discovered[C.petCode(pet)] and C.petBonus(pet)>0)
+end
+assert(#fixed.pets==30 and fixed.petCatalog==2)
+same(fixed,P.read(copyData(fixed)))
+local _,_,found,total=C.indexCounts(fixed)
+assert(found==30 and total==34)
+-- Current saves from the Index release have no petCatalog yet.
+local indexed=P.new()
+indexed.petCatalog=nil
+indexed.serial=12
+for k=1,12 do
+	indexed.pets[k]={kind=k,id=k,university=true,on=false,lock=true}
+	indexed.discovered["U"..k]=true
+end
+local current=P.read(copyData(indexed))
+same(indexed.pets,current.pets)
+same(indexed.discovered,current.discovered)
+local split=P.new()
+split.petCatalog,split.discovered,split.autoDelete=nil,nil,nil
+split.otherCampus={skin=1,owned={true},best=0,index=1,scale=1,serial=1,pets={{id=1,kind=15,on=true,lock=true}}}
+local merged=P.read(split)
+assert(C.petName(merged.pets[1])=="Cosmic Mind" and merged.pets[1].on)
+print("30 pre-rebalance pets, current IDs, split bags, repeat loads and unrelated progress preserved")

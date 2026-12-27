@@ -357,7 +357,7 @@ for _,row in C.zones do if not row[6] then freeMax=math.max(freeMax,row[3]) end 
 for i,row in C.zones do
 	if row[6] then
 		count+=1
-		assert(row[3]>=freeMax and row[3]>paid and C.passes[row[6]]~=nil)
+		assert(row[3]>freeMax and row[3]>paid and C.passes[row[6]]~=nil)
 		paid=row[3]
 		s.d.access={[row[6]]=true}
 		assert(not E.train(s,i,i*10))
@@ -398,7 +398,12 @@ local other=new()
 s.d.wins=500
 run("Skin",2)
 local initialGain=C.gain(s.d)
-assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2])
+local okLock, reasonLock = E.travel(s)
+assert(not okLock and reasonLock and reasonLock:find("0 / 15", 1, true))
+s.d.best = #C.boards - 1
+assert(not E.travel(s))
+s.d.best = #C.boards
+assert(E.travel(s) and s.d.university and s.d.skin==1 and not s.d.owned[2] and s.d.best==0)
 assert(C.gain(other.d)==.5 and C.gain(s.d,1)==2)
 assert(run("Skin",3)=="Notice")
 assert(run("Skin",2)=="Outfit" and s.d.wins==497)
@@ -416,7 +421,7 @@ for i=1,15 do
 end
 local px,pz=C.pad(15)
 assert(E.step(s,px,3,pz,true)=="Final")
-assert(s.d.best==15 and E.travel(s) and s.d.best==0 and #s.d.pets==1)
+assert(s.d.best==15 and E.travel(s) and s.d.best==15 and #s.d.pets==1)
 assert(E.travel(s) and s.d.best==15)
 print("Shared pets, separate courses, 15 university victories and return passed")
 
@@ -428,6 +433,8 @@ local pet=s.d.pets[1]
 local schoolName,schoolBonus=C.petName(pet),C.petBonus(pet)
 assert(run("Toggle",pet.id)=="Pets" and pet.on)
 run("Lock",pet.id)
+assert(not E.travel(s))
+s.d.best=#C.boards
 assert(E.travel(s) and #s.d.pets==1 and pet.on and pet.lock)
 C.displayCampus(s.d)
 assert(C.petName(pet)==schoolName and C.petBonus(pet)==schoolBonus)
@@ -466,4 +473,88 @@ for lvl, raw in expectedBase19 do
 	accR3 = math.round((accR3 + raw * 1.05 * 0.25) * 1e5) / 1e5
 	assert(C.iqForLevel(lvl, 3) == accR3, "R3 level " .. lvl)
 end
-print("6-rarity odds, Egg 1/2 multipliers and eased R0-R5 tables verified")
+
+-- Phase 5: AutoDelete, hatch cooldown spam guard, discovered tracking and 240 capacity ceiling.
+s = new()
+s.d.wins = 1000
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == true)
+for rar = 2, #C.rarity do
+	assert(run("AutoDelete", rar) == "Filter" and s.d.autoDelete[tostring(rar)] == true)
+end
+assert(run("Hatch", 1) == "Hatched")
+assert(s.d.wins == 1000 - C.eggs[1][2] and s.d.serial == 1 and #s.d.pets == 0)
+local sCnt, uCnt, totCnt, maxCnt = C.indexCounts(s.d)
+assert(sCnt == 1 and uCnt == 0 and totCnt == 1 and maxCnt == 28)
+assert(run("Hatch", 1) == nil and s.d.serial == 1) -- Cooldown block (t < s.hatch)
+t += C.hatchCooldown
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == nil)
+for rar = 2, #C.rarity do
+	run("AutoDelete", rar)
+end
+for k = 1, C.capacity do
+	table.insert(s.d.pets, { kind = 1, university = false, id = k + 10, on = false, lock = false })
+end
+s.d.serial = C.capacity + 10
+assert(run("AutoDelete", 1) == "Filter" and s.d.autoDelete["1"] == true)
+local beforeWins = s.d.wins
+local ev, msg = E.run(s, "Hatch", 1, 0, t, 0)
+assert(ev == "Notice" and msg == "Pet inventory full" and #s.d.pets == C.capacity and s.d.wins == beforeWins)
+
+-- Archive outranks even the closest free station on both campuses.
+s = new()
+s.d.iq = 0.5
+assert(C.bestZone(s.d) == 1 and C.bestZone(s.d, 0, 0) == 1)
+s.d.r = 7
+s.d.access = { Archive = true }
+assert(C.bestZone(s.d) == 4)
+for _,university in {false,true} do
+	s.d.university=university
+	local zones=C.catalog(s.d).zones
+	assert(C.bestZone(s.d, -90, 20)==4 and C.bestZone(s.d, -42, -12)==4)
+	assert(zones[4][3]==(if university then 100 else 50))
+	assert(zones[7][3]<zones[4][3] and zones[4][3]<zones[6][3] and zones[6][3]<zones[8][3])
+end
+
+print("6-rarity odds, Egg 1/2 multipliers, eased R0-R5 tables and Phase 5 AutoDelete/capacity verified")
+
+-- Hints follow full board HP, including balance edits and Honors scaling.
+local function checkHints(index, scale, university)
+	for _,delta in {-0.01,0,0.01} do
+		s=new()
+		s.d.index,s.d.scale,s.d.university=index,scale,university
+		local hp=C.board(s.d)[1]
+		s.d.iq=hp*1.5+delta
+		assert(run("Start",index)=="Start")
+		assert(s.b.maxHP==hp and s.b.key==nil)
+		local pair=s.b.redChoices
+		if delta<0 then
+			assert(pair==nil)
+		else
+			assert(#pair==2 and pair[1]<pair[2] and pair[1]>=1 and pair[2]<=4)
+			assert(not table.find(pair,s.key))
+			local event, leakedAnswer = run("Answer",s.b.id,pair[1])
+			assert(event=="Miss" and leakedAnswer==nil and s.b.redChoices==pair)
+			t+=1
+			assert(run("Answer",s.b.id,pair[2])=="Miss" and s.b.redChoices==pair)
+			t+=1
+			local other=10-s.key-pair[1]-pair[2]
+			assert(run("Answer",s.b.id,other)=="Miss" and s.b.redChoices==pair)
+			assert(run("Exit")=="Return")
+			assert(run("Start",index)=="Start" and s.b.redChoices==pair)
+			assert(run("Answer",s.b.id,s.key)=="Victory")
+		end
+	end
+end
+for i in C.boards do
+	checkHints(i,1,false)
+	checkHints(i,2,true)
+end
+local originalHP=C.boards[1][1]
+C.boards[1][1]=137
+checkHints(1,3,false)
+C.boards[1][1]=originalHP
+s=new()
+s.d.iq=originalHP*.75
+assert(run("Start",1)=="Start" and not s.b.redChoices)
+assert(run("Answer",s.b.id,s.key)=="Hit" and s.b.hp==originalHP*.25 and not s.b.redChoices)
+print("Two incorrect hints at 1.5x full HP: all boards, retries, damage, Honors and altered HP passed")

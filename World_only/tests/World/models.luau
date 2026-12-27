@@ -132,7 +132,9 @@ draw(dynamic,999)
 assert(head.Transparency==0 and #world:GetChildren()==0)
 print("Dynamic head, camera cleanup and missing expression fallback passed")
 for i = 1, 17 do
-	assert(A.pet(nil, i).PrimaryPart)
+	local pet = A.pet(nil,i)
+	local modelIds = {1,2,3,4,5,10,6,7,8,9,14,15,16,17,11,12,13}
+	assert(pet.PrimaryPart and pet.Name=="Pet"..modelIds[i])
 end
 for i = 1, 15 do
 	assert(A.copy("Look" .. i).Head)
