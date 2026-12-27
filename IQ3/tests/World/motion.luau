@@ -140,6 +140,24 @@ local function check(file,strict)
 			for joint,rest in classic do assert(change(joint.C0,rest)<.001) end
 		end
 	end
+	for _,rig in {joints,classic} do
+		for i=0,60 do
+			local root=Flight.crash(rig,i/60,false,3)
+			assert(root.Y>=-2.2 and root.Y<=.4)
+			if i==0 or i==60 then
+				assert(root.Position.Magnitude<.001 and change(root,F())<.001)
+				for joint,rest in rig do assert(change(joint.C0,rest)<.001) end
+			end
+		end
+		for i=0,60 do
+			local root=Flight.dustOff(rig,i/60,false)
+			assert(root.Y>=-.25 and root.Y<=0)
+			if i==0 or i==60 then
+				assert(root.Position.Magnitude<.001 and change(root,F())<.001)
+				for joint,rest in rig do assert(change(joint.C0,rest)<.001) end
+			end
+		end
+	end
 	print("Gait contacts, dialogue timing and limb recovery passed")
 end
 local prior=require("@lune/process").args[1]

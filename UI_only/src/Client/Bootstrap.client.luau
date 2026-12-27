@@ -259,9 +259,7 @@ local function updateInputMode()
 
 	if lay.portrait then
 		resizeLevel(1, true, lay)
-		local lvlBar = hud:FindFirstChild("LevelBar")
-		local lvlH = if lvlBar then math.round(88 * lvlBar.UIScale.Scale) else 64
-		local y2 = safeTop + lvlH + 6
+		local y2 = safeTop
 		local sWallet = math.clamp(availW / 540, 0.48, 0.85)
 		local sDock = math.clamp((availW - 268 * sWallet - 10) / 292, 0.46, 0.82)
 		walletScale.Scale = sWallet
@@ -277,10 +275,8 @@ local function updateInputMode()
 	elseif lay.landscapeTouch then
 		local sWallet = math.clamp(math.min(availW / 980, (0.48 * h - 6) / 166), 0.38, 0.82)
 		local sDock = math.clamp(math.min((0.54 * availH) / 262, availW / 1060), 0.38, 0.78)
-		local leftColW = 268 * sWallet
-		local rightColW = 292 * sDock
-		lay.corridorW = availW - leftColW - rightColW - 16
-		lay.levelOffsetX = math.round((leftColW - rightColW) * 0.5)
+		lay.corridorW = math.round(availW * 0.52)
+		lay.levelOffsetX = 0
 		resizeLevel(sWallet, true, lay)
 		walletScale.Scale = sWallet
 		bankScale.Scale = sWallet

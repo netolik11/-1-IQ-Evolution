@@ -70,39 +70,63 @@ function Launcher.build(machine,classroom,A)
 	return charge,tilt
 end
 
--- The lens travels ahead of the student through the open double doors.
--- The last camera offset and body pose match the first outdoor frame.
-function Launcher.path(u,reduced)
-	local arc=math.sin(math.pi*u)
-	local travel=u*u*(1.34-.34*u)
-	local here=V(0,3.08+1.12*smooth(u)+1.54*arc*(1-u),13.55*travel)
-	local t=smooth(u)
-	local eye=here+V(3.28*(1-t),1.15-4.2*t,7.65+6.55*t)
-	local pitch=.13-.01*t+(if reduced then .065 else .2)*arc^2
-	local roll=if reduced then 0 else -.06*arc^2
-	return here,eye,R(pitch,0,roll),56-19*t
+Launcher.duration = 0.72
+
+-- Spring impulse accelerates the student off the seat and cleanly past the
+-- classroom double doors (z = 14 -> 16.8), matching the first outdoor frame.
+function Launcher.path(u, reduced, exitY)
+	local targetY = exitY or 4.95
+	local w = 0.20
+	local norm = 1 - w * (1 - 2 / math.pi)
+	local s = if u < w
+		then (2 * w / math.pi) * (1 - math.cos(math.pi * u / (2 * w)))
+		else u - w * (1 - 2 / math.pi)
+	local travel = s / norm
+	local here = V(
+		0,
+		3.08 + (targetY - 3.08) * travel + 0.28 * math.sin(math.pi * u) * (1 - 0.5 * u),
+		16.8 * travel
+	)
+	local t = smooth(u)
+	local tX = smooth(math.min(1, u / 0.72))
+	local lagZ = if reduced then 0 else -1.15 * math.sin(math.pi * u) * (1 - u) ^ 1.5
+	local eye = here + V(3.28 * (1 - tX), 1.15 - 4.20 * t, 7.65 + 6.55 * t + lagZ)
+	local scale = if reduced then 0.35 else 1
+	local endPitch = math.rad(34 * scale)
+	local endYaw = math.rad(-12 * scale)
+	local endRoll = math.rad(6 * scale)
+	local kickEase = smooth(math.min(1, u / 0.34))
+	local whip = math.sin(math.pi * math.min(1, u / 0.72)) ^ 2 * (1 - u)
+	local pitch = 0.13 + (endPitch - 0.13) * kickEase + (if reduced then 0.04 else 0.20) * whip
+	local yaw = endYaw * t
+	local roll = endRoll * t + (if reduced then 0 else 0.05) * whip
+	local fov = 56 - 19 * t + (if reduced then 0 else 5.2 * math.sin(math.pi * u) * (1 - u) ^ 2)
+	return here, eye, R(0, yaw, 0) * R(pitch, 0, roll), fov
 end
 
-function Launcher.burst(room,A,pos,reduced)
-	local origin=pos(0,1.56,0)
-	local pieces={}
-	local count=if reduced then 0 else 9
-	for i=1,count do
-		local p=A.part(room,"Jet",V(.086,.086,.5),F(origin),"FFD780",Enum.Material.Neon)
-		p.CastShadow=false
-		local angle=i*math.pi*2/count
-		local dir=V(1.45*math.cos(angle),.26+.7*(i%3),.78*math.sin(angle)).Unit
-		pieces[i]={p,dir}
+function Launcher.burst(room, A, pos, reduced)
+	local origin = pos(0, 1.56, 0)
+	local pieces = {}
+	local count = if reduced then 0 else 12
+	for i = 1, count do
+		local p = A.part(room, "Jet", V(0.086, 0.086, 0.55), F(origin), "FFD780", Enum.Material.Neon)
+		p.CastShadow = false
+		local angle = i * math.pi * 2 / count
+		local dir = V(1.3 * math.cos(angle), 0.55 + 0.75 * (i % 3), 0.95 + 0.75 * math.sin(angle)).Unit
+		pieces[i] = { p, dir }
 	end
 	return function(t)
-		for i,pair in pieces do
-			local p,dir=pair[1],pair[2]
-			local u=math.min(1,t/(.31+.038*(i%5)))
-			local point=origin+dir*(1.2+(3+i%3)*u)-V(0,1.1*u*u,0)
-			p.CFrame=CFrame.lookAt(point,point+dir)
-			p.Size=V(.085,.085,.18+1.06*math.sin(u*math.pi))
-			p.Transparency=u*u
-			if u>=1 then p:Destroy() pieces[i]=nil end
+		for i, pair in pieces do
+			local p, dir = pair[1], pair[2]
+			local u = math.min(1, t / (0.26 + 0.032 * (i % 5)))
+			local point = origin + dir * (1.1 + (4.2 + i % 3) * u) - V(0, 1.4 * u * u, 0)
+			p.CFrame = CFrame.lookAt(point, point + dir)
+			p.Size = V(0.085, 0.085, 0.22 + 1.25 * math.sin(u * math.pi))
+			p.Transparency = u * u
+			if u >= 1 then
+				p:Destroy()
+				pieces[i] = nil
+			end
 		end
 	end
 end

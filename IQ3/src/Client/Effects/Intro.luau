@@ -92,6 +92,9 @@ return function(done,finale)
 		for object,enabled in disabled do
 			if object.Parent then object.Enabled=enabled end
 		end
+		if U.releaseFace and U.cinemaActor and U.cinemaActor.Parent then
+			U.releaseFace(U.cinemaActor)
+		end
 		U.cinemaActor=nil
 		U.cinemaMouth=nil
 		U.cinemaPOV=false
@@ -326,6 +329,7 @@ return function(done,finale)
 			U.schoolAudio(key,cinema)
 		end
 		local heroLine,heroStart=nil,0
+		local mouthOverride=nil
 		local function respond(key)
 			heroLine,heroStart=key,os.clock()-(if key=="launchCry" then U.cryOffset else 0)
 			return U.schoolAudio(key,cinema)
@@ -334,7 +338,7 @@ return function(done,finale)
 			local t=os.clock()
 			local jaw=Acting.mouth(line,t-started)
 			teacher.Mouth.Size=V(.34+.038*jaw,.065+.168*jaw,.05)
-			U.cinemaMouth=Acting.mouth(heroLine,t-heroStart)
+			U.cinemaMouth=if mouthOverride~=nil then mouthOverride else Acting.mouth(heroLine,t-heroStart)
 			for p,entry in writers do p.CFrame=entry[2]+Acting.pen(t,entry[1]) end
 		end
 		local headHeight = teacher.Head.Position.Y - teacher.Jacket.Position.Y
@@ -730,35 +734,48 @@ return function(done,finale)
 		end
 		A.part(room,"Exit landing",V(42,.22,18),F(pos(0,-.11,23)),"9A7759",Enum.Material.WoodPlanks)
 		-- A single release cue drives all three events, including at low frame rates.
-		local sparks=Launcher.burst(room,A,pos,reduced)
-		local rush,cried
-		local released=false
-		if not animate(1.28,function(u)
-			if not released then
-				released=true
-				if not U.schoolAudio("buttonBlast",cinema) then U.cue("launch",cinema) end
-				rush=U.schoolAudio("skyRush",cinema)
-				if typeof(rush)=="Instance" then carry[rush]=true end
-				flash()
-				U.tween(grade,.58,{TintColor=Color3.fromHex("EBF8FF"),Contrast=.02})
-			end
-			if not cried and u>=.13 then
-				cried=true
-				if not respond("launchCry") then U.schoolAudio("yell",cinema) end
-			end
-			local here,eye,rotation,fov=Launcher.path(u,reduced)
-			local spring=ease(math.min(1,u/.205))
-			tilt(.13-.62*spring+.45*ease(math.clamp((u-.22)/.51,0,1)),1)
-			sparks(u*1.28)
-			Flight.pose(joints,1.28*(u-1),reduced)
-			actor:PivotTo(F(pos(here.X,here.Y,here.Z))*rotation)
-			shotAt(pos(eye.X,eye.Y,eye.Z),pos(here.X,here.Y,here.Z),fov+(framing(fov)-fov)*(1-ease(u)))
-		end) then return end
 		local root = char.HumanoidRootPart
 		local goal = if (root.Position - Vector3.new(0, 3, 4)).Magnitude < 9
 			then root.Position
 			else Vector3.new(0, 3.4, 4)
-		local launch = V(0, 4.2, C.schoolZ + 1)
+		local slideDist = if reduced then 0 else Flight.crashSlide
+		local impact = goal - V(0, 0, slideDist)
+		local launchY = Flight.height(C, 0, impact.Y)
+		local launch = V(0, launchY, C.schoolZ + 1)
+		local launchDur = Launcher.duration
+		local sparks = Launcher.burst(room, A, pos, reduced)
+		local rush, cry
+		local released, cried = false, false
+		if not animate(launchDur, function(u)
+			if not released then
+				released = true
+				if not U.schoolAudio("buttonBlast", cinema) then U.cue("launch", cinema) end
+				rush = U.schoolAudio("skyRush", cinema)
+				if typeof(rush) == "Instance" then carry[rush] = true end
+				flash()
+				U.tween(grade, 0.54, { TintColor = Color3.fromHex("EBF8FF"), Contrast = 0.02 })
+			end
+			if not cried and u >= 0.13 then
+				cried = true
+				cry = respond("launchCry") or U.schoolAudio("yell", cinema)
+				if typeof(cry) == "Instance" then carry[cry] = true end
+			end
+			local here, eye, rotation, fov = Launcher.path(u, reduced, launchY)
+			local spring = ease(math.min(1, u / 0.22))
+			local rebound = ease(math.clamp((u - 0.24) / 0.56, 0, 1))
+			tilt(0.13 - 0.69 * spring + 0.50 * rebound, 1)
+			sparks(u * launchDur)
+			Flight.pose(joints, launchDur * (u - 1), reduced)
+			actor:PivotTo(F(pos(here.X, here.Y, here.Z)) * rotation)
+			shotAt(pos(eye.X, eye.Y, eye.Z), pos(here.X, here.Y, here.Z), fov + (framing(fov) - fov) * (1 - ease(u)))
+			if U.settings.Shake and not reduced and u < 0.36 then
+				local jolt = math.sin(u * 26) * (1 - u / 0.36) ^ 2
+				cam.CFrame *= R(0.012 * jolt, 0, 0.018 * jolt)
+			end
+			if not reduced then
+				grade.Brightness = if u > 0.78 then 0.22 * ease((u - 0.78) / 0.22) else 0
+			end
+		end) then return end
 		if not reduced then
 			local trail = Instance.new("Trail")
 			for i = 0, 1 do
@@ -771,28 +788,32 @@ return function(done,finale)
 			trail.Transparency = NumberSequence.new(0.56, 1)
 			trail.Parent = actor.HumanoidRootPart
 		end
-		local movePapers,flightSet=Flight.scenery(room,A,C,launch,goal,reduced)
-		-- Tuck, catch the air, then extend the legs before landing.
+		local movePapers, flightSet = Flight.scenery(room, A, C, launch, impact, reduced)
+		-- Climb along launch vector, crest the apex, stabilize in descent, then hit the tiles at full speed.
 		local function fly(time)
-			local u=Flight.progress(time)
-			local line = launch:Lerp(goal, u)
-			local here = V(line.X, Flight.height(C,u,goal.Y), line.Z)
-			Flight.pose(joints,time*Flight.duration,reduced)
-			actor:PivotTo(F(here)*Flight.glide(time,reduced))
-			local eye,aim,fov=Flight.camera(here,u,reduced)
-			movePapers(here,u)
-			cam.FieldOfView=fov
-			focus.FocusDistance=(eye-aim).Magnitude
-			cam.CFrame=CFrame.lookAt(eye,aim)
+			local u = Flight.progress(time)
+			local line = launch:Lerp(impact, u)
+			local here = V(line.X, Flight.height(C, u, impact.Y), line.Z)
+			Flight.pose(joints, time * Flight.duration, reduced)
+			actor:PivotTo(F(here) * Flight.glide(time, reduced))
+			local eye, aim, fov = Flight.camera(here, u, reduced)
+			movePapers(here, u)
+			if not reduced then
+				grade.Brightness = if time < 0.08 then 0.22 * (1 - ease(time / 0.08)) else 0
+			end
+			cam.FieldOfView = fov
+			focus.FocusDistance = (eye - aim).Magnitude
+			cam.CFrame = CFrame.lookAt(eye, aim)
 		end
-		if typeof(rush)=="Instance" then carry[rush]=nil end
-		if not rush then rush=U.schoolAudio("rush",cinema) end
-		if not rush then U.cue("lift",cinema) end
+		if typeof(rush) == "Instance" then carry[rush] = nil end
+		if typeof(cry) == "Instance" then carry[cry] = nil end
+		if not rush then rush = U.schoolAudio("rush", cinema) end
+		if not rush then U.cue("lift", cinema) end
 		if not animate(Flight.duration, fly) then return end
 		flightSet:Destroy()
 		if not reduced then
 			for i = 1, 12 do
-				local dust = A.part(room,"Paper",V(.36,.06,.62),F(goal.X,1,goal.Z),"FFE3A8")
+				local dust = A.part(room, "Paper", V(.36, .06, .62), F(impact.X, 1, impact.Z), "FFE3A8")
 				U.tween(
 					dust,
 					0.65,
@@ -802,42 +823,198 @@ return function(done,finale)
 					}
 				)
 			end
-		end
-		if not reduced then
 			U.burst(24)
-			local wave = A.part(room, "Landing", V(0.09, 1, 1), F(goal.X, 0.38, goal.Z) * R(0, math.pi / 4, math.pi / 2),
+			local wave = A.part(room, "Landing", V(0.09, 1, 1), F(impact.X, 0.38, impact.Z) * R(0, math.pi / 4, math.pi / 2),
 				"FFDE82", Enum.Material.Neon, false, Enum.PartType.Block)
 			U.tween(wave, 0.52, { Size = V(0.09, 19, 19), Transparency = 1 })
 		end
 		U.cue("stamp", cinema)
 		caption.Text = "STARTING IQ: 0   /   15 GATES"
-		local settled=false
-		local landingFrame=cam.CFrame
-		local landingLens=cam.FieldOfView
-		if not animate(1.62,function(u)
-			local t=ease(u)
+
+		local function puff(origin, count, spread)
+			if reduced then return end
+			for i = 1, count do
+				local angle = i * math.pi * 2 / count + math.random() * 0.6
+				local mote = A.part(room, "Dust", V(0.16, 0.16, 0.16), F(origin), "F5EAD6", Enum.Material.SmoothPlastic, false, Enum.PartType.Ball)
+				mote.CastShadow = false
+				mote.Transparency = 0.32
+				U.tween(mote, 0.40, {
+					Position = origin + V(math.cos(angle) * spread, 0.25 + math.random() * 0.45, math.sin(angle) * spread),
+					Size = V(0.38, 0.38, 0.38),
+					Transparency = 1,
+				})
+			end
+		end
+
+		local hum = actor:FindFirstChildOfClass("Humanoid")
+		local rigHeight = if hum then hum.HipHeight + actor.HumanoidRootPart.Size.Y * 0.5 else 3
+		if hum and hum.RigType == Enum.HumanoidRigType.R6 and actor:FindFirstChild("Left Leg") then
+			rigHeight += actor["Left Leg"].Size.Y
+		end
+		local landingFrame = cam.CFrame
+		local landingLens = cam.FieldOfView
+		local startDelta = landingFrame.Position - impact
+		local startAz = math.atan2(startDelta.X, startDelta.Z)
+		local startR = math.sqrt(startDelta.X * startDelta.X + startDelta.Z * startDelta.Z)
+		local startY = landingFrame.Position.Y
+
+		local crashDur = Flight.crashDuration
+		local dustDur = Flight.dustDuration
+		local holdDur = 0.62
+		local totalDur = crashDur + dustDur + holdDur
+		local settled = false
+		local rollCued, catchCued, stepCued = false, false, false
+		local bL1, bL2, bR1, bR2, bLegR, bLegL = false, false, false, false, false, false
+		if not reduced then
+			focus.InFocusRadius = 8
+			focus.FarIntensity = 0
+			focus.NearIntensity = 0
+			focus.Enabled = true
+		end
+
+		if not animate(totalDur, function(u)
+			local el = u * totalDur
+			local actorY = goal.Y
+			local legDip = 0
 			if not settled then
-				local contact=math.min(1,u*1.62/.46)
-				actor:PivotTo(F(goal)*Flight.land(joints,contact,reduced))
-				if contact>=1 then
-					settled=true
-					if U.releaseFace then U.releaseFace(actor) end
-					U.cinemaActor=char
-					actor:Destroy()
-					for part, v in hide do
-						if part.Parent then
-							part.LocalTransparencyModifier = v
-						end
+				if el < crashDur then
+					local crashT = el / crashDur
+					local crashCF, slide = Flight.crash(joints, crashT, reduced, rigHeight)
+					local basePos = impact:Lerp(goal, slide)
+					local finalCF = F(basePos) * crashCF
+					actor:PivotTo(finalCF)
+					actorY = finalCF.Position.Y
+					if not rollCued and crashT >= 0.14 then
+						rollCued = true
+						local snd = U.schoolAudio("scuff", cinema)
+						if typeof(snd) == "Instance" then snd.PlaybackSpeed = 0.94 elseif not snd then U.cue("land", cinema) end
+						puff(V(basePos.X, math.max(0.45, goal.Y - rigHeight + 0.35), basePos.Z), 3, 0.95)
 					end
-					table.clear(hide)
+					if not catchCued and crashT >= 0.42 then
+						catchCued = true
+						local snd = U.schoolAudio("scuff", cinema)
+						if typeof(snd) == "Instance" then snd.PlaybackSpeed = 1.08 elseif not snd then U.cue("land", cinema) end
+						puff(V(goal.X, math.max(0.45, goal.Y - rigHeight + 0.3), goal.Z - 0.55), 3, 0.85)
+					end
+					if not stepCued and crashT >= 0.64 then
+						stepCued = true
+						local tap = U.schoolAudio("floorStep", cinema)
+						if typeof(tap) == "Instance" then tap.PlaybackSpeed = 0.94 end
+					end
+					if crashT < 0.16 then
+						mouthOverride = 0.52 * math.sin(math.pi * crashT / 0.16)
+					elseif crashT > 0.42 and crashT < 0.56 then
+						mouthOverride = 0.24 * math.sin(math.pi * (crashT - 0.42) / 0.14)
+					else
+						mouthOverride = 0
+					end
+				else
+					local dustT = math.min(1, (el - crashDur) / dustDur)
+					local dustCF = Flight.dustOff(joints, dustT, reduced)
+					local handoff = ease(math.clamp((dustT - 0.78) / 0.22, 0, 1))
+					local livePos = if root.Parent and (root.Position - goal).Magnitude < 1.5 then root.Position else goal
+					local flatLook = if root.Parent then V(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z) else V(0, 0, -1)
+					local targetYaw = if flatLook.Magnitude > 0.01 then math.atan2(-flatLook.X, -flatLook.Z) else 0
+					local finalCF = F(goal:Lerp(livePos, handoff)) * R(0, targetYaw * handoff, 0) * dustCF
+					actor:PivotTo(finalCF)
+					actorY = finalCF.Position.Y
+					local legU = math.clamp((dustT - 0.58) / 0.28, 0, 1)
+					legDip = math.sin(math.pi * legU) ^ 2
+
+					if not bL1 and dustT >= 0.25 then
+						bL1 = true
+						puff(finalCF.Position + V(-0.95, 0.65, -0.25), 2, 0.55)
+					end
+					if not bL2 and dustT >= 0.34 then
+						bL2 = true
+						puff(finalCF.Position + V(-0.9, 0.45, -0.35), 2, 0.45)
+					end
+					if not bR1 and dustT >= 0.47 then
+						bR1 = true
+						puff(finalCF.Position + V(0.95, 0.6, -0.25), 2, 0.55)
+					end
+					if not bR2 and dustT >= 0.55 then
+						bR2 = true
+						puff(finalCF.Position + V(0.85, 0.4, -0.35), 2, 0.45)
+					end
+					if not bLegR and dustT >= 0.69 then
+						bLegR = true
+						puff(finalCF.Position + V(0.45, -0.75, -0.45), 2, 0.55)
+					end
+					if not bLegL and dustT >= 0.76 then
+						bLegL = true
+						puff(finalCF.Position + V(-0.45, -0.75, -0.45), 2, 0.55)
+					end
+					if dustT > 0.04 and dustT < 0.20 then
+						mouthOverride = 0.22 * math.sin(math.pi * (dustT - 0.04) / 0.16)
+					elseif dustT > 0.82 and dustT < 0.95 then
+						mouthOverride = 0.14 * math.sin(math.pi * (dustT - 0.82) / 0.13)
+					else
+						mouthOverride = 0
+					end
+
+					if dustT >= 1 then
+						settled = true
+						mouthOverride = nil
+						U.cinemaMouth = 0
+						for part, v in hide do
+							if part.Parent then
+								part.LocalTransparencyModifier = v
+							end
+						end
+						table.clear(hide)
+						if U.releaseFace then U.releaseFace(actor) end
+						U.cinemaActor = char
+						if U.syncCinemaFace then U.syncCinemaFace() end
+						actor:Destroy()
+						caption.Text = "MISSION   /   REACH GENIUS RANK"
+					end
 				end
 			end
-			local endFrame=CFrame.lookAt(root.Position+V(0,4.7,13.4),root.Position+V(0,.85,-3))
-			cam.CFrame=landingFrame:Lerp(endFrame,t)
-			cam.FieldOfView=landingLens+(old-landingLens)*t
+
+			local liveRootPos = if root.Parent then root.Position else goal
+			local endEye = liveRootPos + V(0, 4.7, 13.4)
+			local endAim = liveRootPos + V(0, 0.85, -3)
+			local inT = ease(math.clamp(el / (crashDur + 0.15), 0, 1))
+			local outT = ease(math.clamp((el - (crashDur + dustDur * 0.68)) / (dustDur * 0.32 + holdDur), 0, 1))
+			local drift = ease(math.clamp((el - crashDur) / (dustDur * 0.68), 0, 1))
+			local heroAz = if reduced then 0.48 else 2.05 - 0.18 * drift
+			local heroR = if reduced then 9.4 else 6.6 - 0.25 * math.sin(math.pi * drift) + 0.30 * drift
+			local heroY = (if reduced then goal.Y + 2.2 else goal.Y + 0.95 - 0.28 * legDip)
+			local heroFov = if reduced then landingLens + (old - landingLens) * 0.5 else 44
+
+			local az = startAz + (heroAz - startAz) * inT + (0 - heroAz) * outT
+			local r = startR + (heroR - startR) * inT + (13.4 - heroR) * outT
+			local eyeY = startY + (heroY - startY) * inT + (endEye.Y - heroY) * outT
+			local pivT = ease(math.clamp(el / (crashDur * 0.56), 0, 1))
+			local piv = impact:Lerp(goal, pivT):Lerp(liveRootPos, outT)
+			local eye = V(piv.X + r * math.sin(az), eyeY, piv.Z + r * math.cos(az))
+			local heroAim = goal + V(0, 0.36 - 0.34 * legDip + (actorY - goal.Y) * 0.45, 0)
+			local aim = impact:Lerp(heroAim, inT):Lerp(endAim, outT)
+			local fov = landingLens + (heroFov - landingLens) * inT + (old - heroFov) * outT
+
+			cam.FieldOfView = fov
+			cam.CFrame = CFrame.lookAt(eye, aim)
+			if U.settings.Shake and not reduced then
+				if el < crashDur * 0.22 then
+					local k = 1 - el / (crashDur * 0.22)
+					local jolt = math.sin(el * 52) * k * k
+					cam.CFrame *= R(0.018 * jolt, 0, 0.024 * jolt)
+				elseif el > crashDur * 0.40 and el < crashDur * 0.52 then
+					local k = math.sin(math.pi * (el - crashDur * 0.40) / (crashDur * 0.12))
+					cam.CFrame *= R(-0.008 * k, 0, 0.009 * k)
+				end
+			end
+			if not reduced then
+				local dofIn = ease(math.clamp((el - crashDur * 0.65) / (crashDur * 0.40), 0, 1))
+				local dofOut = 1 - ease(math.clamp((el - (crashDur + dustDur * 0.66)) / (dustDur * 0.30), 0, 1))
+				local dof = dofIn * dofOut
+				focus.FarIntensity = 0.16 * dof
+				focus.NearIntensity = 0.08 * dof
+				focus.FocusDistance = (eye - aim).Magnitude
+			end
 		end) then return end
-		caption.Text = "MISSION   /   REACH GENIUS RANK"
-		waitFor(1.38)
+		focus.Enabled = false
 	end
 	task.defer(function()
 		local ok, err = pcall(sequence)

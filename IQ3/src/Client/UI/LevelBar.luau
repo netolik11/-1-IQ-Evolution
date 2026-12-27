@@ -19,7 +19,7 @@ return function(hud, U, C)
 			root.Position = UDim2.new(0.5, 0, 1, -math.max(9, math.round(15 * scale.Scale)))
 			return
 		end
-		root.AnchorPoint = Vector2.new(0.5, 0)
+		root.AnchorPoint = Vector2.new(0.5, 1)
 		local targetScale
 		local offsetX = layout.levelOffsetX or 0
 		if layout.portrait then
@@ -32,7 +32,8 @@ return function(hud, U, C)
 			targetScale = math.clamp(math.min(s * 0.95, corridor / width), 0.58, 1.12)
 		end
 		scale.Scale = targetScale
-		root.Position = UDim2.new(0.5, offsetX, 0, layout.safeTop)
+		local bottomOffset = layout.safeBot or math.max(9, math.round(15 * targetScale))
+		root.Position = UDim2.new(0.5, offsetX, 1, -bottomOffset)
 	end
 
 	local function title(parent, name, x, y, w, h, size, color, align, z)
